@@ -10,12 +10,12 @@ let scene = new T.Scene(),
   cam = new T.PerspectiveCamera(25, 1, 0.01, 30),
   renderer = new T.WebGLRenderer({ antialias: true });
 renderer.setSize(240, 240);
-renderer.setClearColor(0x424045);
-scene.add(new T.HemisphereLight(0xfff5ee, 0xe3cfcb, 1.15));
+renderer.setClearColor(0x353334);
+scene.add(new T.HemisphereLight(0xfff5ee, 0xe3cfcb, 0.76));
 for (let [x, y, z, p] of [
-  [-3, 4, 4, 2],
+  [-1, 5, 3, 2.75],
   [3, 3, -3, 3],
-  [4, 1, 2, 0.65],
+  [4, 1, 2, 0.35],
 ]) {
   let l = new T.DirectionalLight(0xfff5ee, p);
   l.position.set(x, y, z);
@@ -39,23 +39,28 @@ for (const id of [...Object.keys(looks), ...footwear])
     key: footwear.includes(id) ? "Shoes" : "Clothes",
     values: [],
   });
+for (let i = 0; i < 3; i++)
+  items.push({ key: "Frame", id: "frame" + i, values: [], gender: i / 2 });
 export const render = async (i) => {
   const { key, values, id } = items[i],
     body = ["Glutes", "Abdomen", "Body"].includes(key);
   let d = {
-    gender: body ? 0.68 : 0,
+    gender: items[i].gender ?? (body ? 0.68 : 0),
+    eyebrows: items[i].eyebrows ?? "eyebrow001",
     age: 0.5,
     weight: key === "Abdomen" ? 1.55 : 0.48,
     height: 0.5,
     muscle: 0.45,
-    skin: "young_caucasian_female",
-    hair: "ponytail01",
+    skin: items[i].gender ? "young_caucasian_male" : "young_caucasian_female",
+    hair: key === "Frame" && items[i].gender ? "short03" : "ponytail01",
     outfit:
-      key === "Clothes"
-        ? id
-        : body || key === "Shoes"
-          ? "lounge"
-          : "female_casualsuit01",
+      key === "Frame"
+        ? "lounge"
+        : key === "Clothes"
+          ? id
+          : body || key === "Shoes"
+            ? "lounge"
+            : "female_casualsuit01",
     shoes: key === "Shoes" ? id : "none",
     modifiers: {},
   };
@@ -74,9 +79,10 @@ export const render = async (i) => {
   });
   addVolume(h, d.weight, d);
   const [yaw, x, y, z] = {
+    Frame: [-0.29, -0.02, h.height * 0.139, h.height * 0.705],
     Clothes: [-0.22, 0, h.height * 0.49, h.height * 2.32],
     Shoes: [-0.75, 0, h.height - 0.151, 1.33],
-    Nose: [-0.73, -0.096, 0.134, 0.32],
+    Nose: [-0.64, -0.084, 0.132, 0.298],
     Eyes: [0, 0.033, 0.108, 0.207],
     Mouth: [0, 0, 0.155, 0.264],
     Ears: [-1.45, -0.043, 0.111, 0.285],

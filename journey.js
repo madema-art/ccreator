@@ -6,7 +6,7 @@ export const chapters = [
   "Identity",
 ];
 export const steps = [
-  [0, "Frame", "Choose a starting frame", "body"],
+  [0, "Frame", "Choose your frame", "body"],
   [0, "Body", "Choose a build", "body"],
   [0, "Height", "Set their height", "body"],
   [0, "Age", "How old are they?", "body"],

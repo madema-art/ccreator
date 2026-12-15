@@ -34,7 +34,7 @@ const selectTab = (label) =>
     .click();
 const choose = (name) =>
   p.locator('.picker button[title="' + name + '"]').click();
-assert.equal(await p.locator(".picker img").count(), 12);
+assert.equal(await p.locator(".picker img").count(), 24);
 // Only sample the stage so the category rail and slider values do not
 // influence comparisons of the camera before and after each gesture.
 const view = () =>

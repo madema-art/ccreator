@@ -1,3 +1,7 @@
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/newsreader";
+import { library, preset, unpack } from "./library.js";
+import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
 import { looks, footwear } from "./wardrobe.js";
 import { defaults, sections, options, beards } from "./shaping.js";
 import { bodyHair } from "./fur.js";
@@ -13,6 +17,7 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  eyebrows: "eyebrow001",
   breastSize: 0.5,
   breastFirmness: 0.5,
   facialHair: "none",
@@ -57,6 +62,12 @@ import {
   Shield,
 } from "lucide";
 const icons = {
+  FolderOpen,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Palette,
+  Gem,
   MousePointer2,
   Undo2,
   Redo2,
@@ -95,6 +106,26 @@ function lamp(color, power, x, y, z) {
 lamp(0xffeee1, 2.05, -3, 4, 4);
 lamp(0xffddbc, 3, 3, 3, -3);
 lamp(0xc5deff, 0.65, 4, 1, 2);
+// A soft contact shadow stays on the floor as the camera moves.
+const shadowTexture = document.createElement("canvas");
+shadowTexture.width = shadowTexture.height = 128;
+const floor = shadowTexture.getContext("2d");
+const falloff = floor.createRadialGradient(64, 64, 0, 64, 64, 64);
+falloff.addColorStop(0, "#0a0604ba");
+falloff.addColorStop(0.54, "#0a060449");
+falloff.addColorStop(1, "#0a060400");
+floor.fillStyle = falloff;
+floor.fillRect(0, 0, 128, 128);
+const shadow = new T.Mesh(
+  new T.PlaneGeometry(1.45, 0.8),
+  new T.MeshBasicMaterial({
+    map: new T.CanvasTexture(shadowTexture),
+    transparent: true,
+    depthWrite: false,
+  }),
+);
+shadow.rotation.x = -Math.PI / 2;
+scene.add(shadow);
 import { viewport } from "./viewport.js";
 let hero,
   busy = false,
@@ -140,6 +171,10 @@ async function update() {
         animations: "none",
         detail: "high",
       });
+      if (current !== revision) {
+        dispose(next.scene);
+        continue;
+      }
       await bodyHair(next, settings);
       addVolume(next, weight, settings);
       if (hero) {
@@ -208,7 +243,7 @@ function sync() {
   $("#undo").disabled = !history.length;
   $("#redo").disabled = !future.length;
   try {
-    localStorage.forma = JSON.stringify({ data, title: $("#title").value });
+    localStorage.forma = JSON.stringify(preset(data, $("#title").value));
   } catch {}
   clearTimeout(timer);
   $("#export").disabled = true;
@@ -216,7 +251,7 @@ function sync() {
   else timer = setTimeout(update, 140);
 }
 try {
-  let saved = JSON.parse(localStorage.forma);
+  let saved = unpack(JSON.parse(localStorage.forma), base);
   step = -1;
   Object.assign(data, saved.data);
   data.age = Math.max(ageValue(18), data.age);
@@ -441,12 +476,15 @@ function featurePicker(aside, fields) {
     options.length +
     " options</small></summary>";
   wrap.dataset.feature = tab;
-  const selected = options.find((o) =>
-    o.values.every(([j, v]) => Math.abs(fields[j].value - v) < 0.00001),
+  const selected = options.find(
+    (o) =>
+      (!o.eyebrows || o.eyebrows === data.eyebrows) &&
+      o.values.every(([j, v]) => Math.abs(fields[j].value - v) < 0.00001),
   );
   gallery(wrap, options, selected?.id, (id) => {
     const option = options.find((x) => x.id === id);
     change(() => {
+      if (option.eyebrows) data.eyebrows = option.eyebrows;
       for (const [j, v] of option.values) fields[j].set(v);
     });
   });
@@ -533,6 +571,7 @@ function panel() {
   $("#recover").hidden = !previous;
   if (step >= 0) return guided();
 
+  $(".tracker").replaceChildren();
   const oldPicker = $(".picker");
   const collapsed = oldPicker?.dataset.feature === tab && !oldPicker.open;
   const fineOpen =
@@ -559,6 +598,7 @@ function panel() {
       fields.forEach((f) => f.reset());
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
       if (tab === "Face") shape(0);
+      if (tab === "Brows") data.eyebrows = base.eyebrows;
       if (tab === "Facial hair") data.facialHair = "none";
     });
   extraPanel(aside, fields);
@@ -787,7 +827,7 @@ function begin() {
 }
 function recover() {
   if (!previous) return;
-  Object.assign(data, previous.data);
+  Object.assign(data, structuredClone(base), previous.data);
   $("#title").value = previous.title;
   previous = null;
   history = [];
@@ -796,31 +836,46 @@ function recover() {
   finish();
   sync();
 }
+library(
+  () => preset(snapshot(), $("#title").value),
+  (file) => {
+    const entry = unpack(file, base);
+    entry.data.age = Math.min(1, Math.max(ageValue(18), entry.data.age));
+    previous = preset(snapshot(), $("#title").value);
+    Object.assign(data, entry.data);
+    $("#title").value = entry.title;
+    history = [];
+    future = [];
+    collection = null;
+    finish();
+    sync();
+  },
+);
 $("#new").onclick = begin;
 $("#recover").onclick = recover;
 function guided() {
   const [level, key, question] = steps[step],
     last = step === steps.length - 1;
   const aside = $("aside");
-  aside.innerHTML =
-    '<div class="quest"><div class="tracker"></div><progress max="' +
-    steps.length +
-    '" value="' +
-    (step + 1) +
-    '"></progress><small>' +
-    chapters[level] +
-    " · " +
-    (step + 1) +
-    " / " +
-    steps.length +
-    "</small><h2>" +
-    question +
-    '</h2><div id="pick"></div></div><div class="journeyActions"><button id="roll"><i data-lucide="dices"></i>Surprise me</button><div><button id="back">Back</button><button id="next">' +
-    (last ? "Finish character ✓" : "Next →") +
-    '</button></div><button id="free">Open full editor</button></div>';
+  const hint =
+    {
+      Frame: "Pick a starting point. Every feature and outfit stays available.",
+      Body: "Start with a silhouette. You can shape individual regions in the editor.",
+      Height: "Set the overall scale. The camera follows your character.",
+      Age: "Choose an adult age. Fine-tune skin and aging in the editor.",
+      Muscle: "Adjust muscle definition without changing the frame.",
+      Hair: "Choose a cut. Color and grooming are available in the editor.",
+      Name: "Review your choices and give your character a name.",
+    }[key] || "";
+  $(".tracker").replaceChildren();
+  aside.innerHTML = `<div class="quest"><div class="chapter"><small>${chapters[level]}</small><span>Step ${step + 1} of ${steps.length}</span></div>
+    <progress aria-label="Creation progress" max="${steps.length}" value="${step + 1}"></progress>
+    <h2>${question}</h2>${hint ? `<p class="hint">${hint}</p>` : ""}<div id="pick"></div></div>
+    <div class="journeyActions"><button id="roll"><i data-lucide="dices"></i>Surprise me</button><div><button id="back"><i data-lucide="arrow-left"></i>Back</button><button id="next">${last ? 'Finish character <i data-lucide="check"></i>' : 'Continue <i data-lucide="arrow-right"></i>'}</button></div><button id="free">Open full editor</button></div>`;
   chapters.forEach((name, i) => {
     const badge = document.createElement("button");
-    badge.textContent = i < level ? "✓" : String(i + 1);
+    badge.innerHTML = `<em>${i < level ? "✓" : i + 1}</em>${name}`;
+    if (i === level) badge.setAttribute("aria-current", "step");
     badge.title = name;
     badge.setAttribute("aria-label", name);
     badge.className = i === level ? "now" : i < level ? "earned" : "";
@@ -844,7 +899,7 @@ function guided() {
     input.oninput = () => {
       $("#title").value = input.value;
       try {
-        localStorage.forma = JSON.stringify({ data, title: input.value });
+        localStorage.forma = JSON.stringify(preset(data, input.value));
       } catch {}
     };
     input.onkeydown = (e) => {
@@ -855,6 +910,29 @@ function guided() {
       "beforeend",
       "<p>All five chapters complete. Finish to keep editing or export your character.</p>",
     );
+    for (const [label, value, index] of [
+      [
+        "Frame",
+        ["Feminine", "Balanced", "Masculine"][Math.round(data.gender * 2)],
+        0,
+      ],
+      ["Age", ageYears(data.age) + " years", 3],
+      ["Hair", itemName(data.hair), 14],
+      [
+        "Outfit",
+        data.outfit === "none" ? "Base layers" : itemName(data.outfit),
+        16,
+      ],
+    ]) {
+      const link = document.createElement("button");
+      link.className = "review";
+      link.textContent = label;
+      const detail = document.createElement("span");
+      detail.textContent = value + "  ↗";
+      link.append(detail);
+      link.onclick = () => move(index);
+      pick.append(link);
+    }
     dice.onclick = () => {
       input.value = [
         "Morgan Vale",
@@ -931,13 +1009,16 @@ function guided() {
     } else if (recipes[key]) {
       list = choices(key);
       const fields = groups[key].slice(1).map(field);
-      selected = list.find((o) =>
-        o.values.every(([i, v]) => Math.abs(fields[i].value - v) < 0.00001),
+      selected = list.find(
+        (o) =>
+          (!o.eyebrows || o.eyebrows === data.eyebrows) &&
+          o.values.every(([i, v]) => Math.abs(fields[i].value - v) < 0.00001),
       )?.id;
-      apply = (id) =>
-        list
-          .find((o) => o.id === id)
-          .values.forEach(([i, v]) => fields[i].set(v));
+      apply = (id) => {
+        const option = list.find((o) => o.id === id);
+        if (option.eyebrows) data.eyebrows = option.eyebrows;
+        option.values.forEach(([i, v]) => fields[i].set(v));
+      };
     } else if (key === "Face") {
       list = starts;
       selected = list.find(
@@ -993,6 +1074,7 @@ function guided() {
         const b = document.createElement("button");
         b.textContent = name;
         b.className = "frameChoice";
+        b.innerHTML = `<img alt="" src="/thumbs/frame${id}.webp"><span>${name}</span><em><i data-lucide="check"></i></em>`;
         b.setAttribute("aria-pressed", String(id === selected));
         b.onclick = () => choose(id);
         pick.append(b);

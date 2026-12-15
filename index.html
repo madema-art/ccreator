@@ -4,7 +4,10 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   /><link rel="icon" href="data:," /><title>Forma • Character Studio</title
-  ><link rel="stylesheet" href="/style.css" />
+  ><link rel="stylesheet" href="/style.css" /><link
+    rel="stylesheet"
+    href="/studio.css"
+  />
   <body>
     <header>
       <strong
@@ -25,7 +28,12 @@
         value="Avery Morgan"
         aria-label="Character name"
         maxlength="36"
-      /><i data-lucide="pencil"></i><span></span><button id="new">+ New</button
+      /><i data-lucide="pencil"></i>
+      <div class="tracker"></div>
+      <span></span
+      ><button id="library" title="Characters" aria-label="Characters">
+        <i data-lucide="folder-open"></i></button
+      ><button id="new">+ New</button
       ><button id="recover" title="Restore previous character">Restore</button
       ><button id="undo" title="Undo"><i data-lucide="undo-2"></i></button
       ><button id="redo" title="Redo"><i data-lucide="redo-2"></i></button
@@ -36,7 +44,8 @@
     </header>
     <nav></nav>
     <main>
-      <div id="status">Building character…</div>
+      <div id="viewLabel"><b></b> Studio preview</div>
+      <div id="status" role="status">Building character…</div>
       <footer>
         <i data-lucide="mouse-pointer-2"></i>Drag to orbit · Right-drag to pan ·
         Scroll to zoom · Double-click to focus
