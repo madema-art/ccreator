@@ -3,7 +3,16 @@
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
   const shape = { ...defaults, ...settings };
+  const chestSize = settings.breastSize ?? 0.5;
+  const seatSize =
+    ((settings.modifiers?.["buttocks/buttocks-volume"] ?? 0) + 1) / 2;
+  const chestExtra = Math.max(0, chestSize - 1) / 2;
+  const seatExtra = Math.max(0, seatSize - 1) / 2;
+  const flatten = Math.max(0, 1 - seatSize * 4);
   if (
+    !chestExtra &&
+    !seatExtra &&
+    !flatten &&
     weight <= 0.68 &&
     ["projection", "lift", "seatWidth", "roundness"].every(
       (k) => shape[k] === 0.5,
@@ -88,6 +97,22 @@ export function addVolume(hero, weight, settings = {}) {
           rear * intensity * (0.014 * hip + 0.008 * waist) -
           projection * seat -
           glute);
+    // These additions extend the native morphs beyond their supported range.
+    // Apply the same continuous transform to clothing and the skin beneath it.
+    const chest =
+      chestExtra *
+      gate((v - 0.018) * 48) *
+      bell((t - 0.714) / 0.068) *
+      bell((side / 0.091) ** 2) *
+      (0.84 + 0.16 * bell((side - 0.05) / 0.032));
+    const back =
+      seatExtra *
+      rear *
+      bell((t - center) / 0.086) *
+      (0.87 + 0.13 * bell((side - 0.047) / 0.038));
+    out[2] += h * (0.145 * chest - 0.155 * back + 0.022 * flatten * seat);
+    out[0] += x * (0.67 * chest + 0.68 * back);
+    out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
   }
   function warp(pos, norm, bounds) {
     const q = [],

@@ -149,3 +149,16 @@ test("wardrobe looks preserve footwear and use individual garment IDs", () => {
   for (const id of [...Object.keys(looks), ...footwear])
     assert(existsSync("public/thumbs/" + id + ".webp"), id);
 });
+test("extreme sizes use valid native inputs while keeping original values", () => {
+  const settings = {
+    ...initial,
+    weight: 0.5,
+    breastSize: 3,
+    modifiers: { "buttocks/buttocks-volume": 5 },
+  };
+  const native = buildParams(settings, catalog);
+  assert.equal(native.breastSize, 1);
+  assert.equal(native.modifiers["buttocks/buttocks-volume"], 1);
+  assert.equal(settings.breastSize, 3);
+  assert.equal(settings.modifiers["buttocks/buttocks-volume"], 5);
+});

@@ -24,6 +24,10 @@ export function buildParams(data, catalog) {
   const { heritage, ...p } = structuredClone(data);
   for (const k in defaults) delete p[k];
   dress(p);
+  if (p.breastSize != null) p.breastSize = clamp(p.breastSize);
+  const seat = "buttocks/buttocks-volume";
+  if (p.modifiers[seat] != null)
+    p.modifiers[seat] = clamp(p.modifiers[seat], -1, 1);
   const extra =
     p.weight < 0 ? p.weight / 0.5 : p.weight > 1 ? (p.weight - 1) / 0.8 : 0;
   p.weight = clamp(p.weight);

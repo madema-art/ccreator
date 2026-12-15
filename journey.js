@@ -1,0 +1,35 @@
+export const chapters = [
+  "Foundation",
+  "Proportions",
+  "Features",
+  "Style",
+  "Identity",
+];
+export const steps = [
+  [0, "Frame", "Choose a starting frame", "body"],
+  [0, "Body", "Choose a build", "body"],
+  [0, "Height", "Set their height", "body"],
+  [0, "Age", "How old are they?", "body"],
+  [1, "Muscle", "Set muscle tone", "body"],
+  [1, "Breast size", "Set breast size", "front"],
+  [1, "Butt size", "Set backside size", "rear"],
+  [2, "Face", "Choose a starting face", "head"],
+  [2, "Eyes", "Shape the eyes", "head"],
+  [2, "Brows", "Choose a brow shape", "head"],
+  [2, "Nose", "Shape the nose", "head"],
+  [2, "Mouth", "Choose a mouth shape", "head"],
+  [2, "Jaw", "Shape the jaw", "head"],
+  [2, "Ears", "Choose ear shape", "head"],
+  [3, "Hair", "Choose a hairstyle", "head"],
+  [3, "Facial hair", "Choose facial hair", "head"],
+  [3, "Outfit", "Choose an outfit", "body"],
+  [3, "Shoes", "Choose footwear", "body"],
+  [4, "Name", "Name your character", "body"],
+];
+export const measurements = {
+  Height: ["height", 0, 100, "Short", "Tall"],
+  Age: ["age", 18, 90, "18 years", "90 years"],
+  Muscle: ["muscle", 0, 100, "Soft", "Defined"],
+  "Breast size": ["breastSize", 0, 300, "Minimal", "Extreme"],
+  "Butt size": [22, 0, 300, "Minimal", "Extreme"],
+};

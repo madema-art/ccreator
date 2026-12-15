@@ -12,6 +12,7 @@ p.on("response", (r) => {
   if (r.status() >= 400) console.log(r.url());
 }).on("requestfailed", (r) => console.log(r.url()));
 await p.goto("http://localhost:3000");
+await p.click("#free");
 await p.waitForSelector("#export:enabled", { timeout: 90000 });
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -113,14 +114,15 @@ const build = (label) =>
     .locator(".builds")
     .getByRole("button", { name: label, exact: true })
     .click();
-await p.fill("#slider5", "65");
-await p.fill("#slider6", "81");
-await part("Glutes");
+await part("Breasts");
+await p.fill("#slider0", "250");
+await part("Backside");
+await p.fill("#slider4", "81");
 assert.equal(await p.inputValue("#slider4"), "81");
 await part("Abdomen");
 await build("Low & full");
 assert.equal(await p.inputValue("#slider1"), "84");
-await part("Glutes");
+await part("Backside");
 await build("Lifted");
 assert.equal(await p.inputValue("#slider1"), "84");
 await p.fill("#slider1", "78");
@@ -134,7 +136,7 @@ await p.waitForSelector("#export:enabled", { timeout: 90000 });
 const dressed = await p.evaluate(() => JSON.parse(localStorage.forma).data);
 assert.equal(dressed.outfit, "street");
 assert.equal(dressed.shoes, "sneakers");
-assert.equal(dressed.breastSize, 0.65);
+assert.equal(dressed.breastSize, 2.5);
 await part("Outfit");
 await p.click(".basepick");
 await selectTab("Hair");
@@ -187,4 +189,43 @@ for (let i = 0; i < positions.count * 3; i++) {
       v <= positions.max[i % 3],
   );
 }
+const original = await p.inputValue("#title");
+await p.click("#new");
+await p.click('button.frameChoice:text("Balanced")');
+await p.click("#next");
+await p.click("#back");
+assert.equal(
+  await p.locator(".frameChoice[aria-pressed=true]").textContent(),
+  "Balanced",
+);
+for (let i = 0; i < 19; i++) {
+  assert.equal(
+    await p.locator(".quest progress").getAttribute("value"),
+    String(i + 1),
+  );
+  if (i === 5 || i === 6) {
+    await p.fill("#pick input", "300");
+    assert.equal(await p.locator("#pick output").textContent(), "300");
+  }
+  if (i === 8) await p.click("#roll");
+  if (i === 18) await p.fill("#pick input", "Rae");
+  await p.click("#next");
+}
+assert.equal(await p.inputValue("#title"), "Rae");
+await p.waitForSelector("#export:enabled", { timeout: 90000 });
+const [extreme] = await Promise.all([
+  p.waitForEvent("download"),
+  p.click("#export"),
+]);
+const extremeBytes = await readFile(await extreme.path());
+const extremeModel = JSON.parse(
+  extremeBytes.toString("utf8", 20, 20 + extremeBytes.readUInt32LE(12)),
+);
+const shape =
+  extremeModel.accessors[
+    extremeModel.meshes[0].primitives[0].attributes.POSITION
+  ];
+assert(shape.min[2] < -0.22 && shape.max[2] > 0.31);
+await p.click("#recover");
+assert.equal(await p.inputValue("#title"), original);
 await b.close();

@@ -14,6 +14,7 @@ import {
 const data = {
   ...defaults,
   breastSize: 0.5,
+  breastFirmness: 0.5,
   facialHair: "none",
   beardColor: "#502f21",
   heritage: "",
@@ -193,6 +194,7 @@ const menus = {
     shoes: ["Footwear", [...footwear, ...catalog.shoes.map((x) => x.id)]],
   },
 };
+let step = 0;
 let tab = "Face",
   history = [],
   future = [],
@@ -215,6 +217,7 @@ function sync() {
 }
 try {
   let saved = JSON.parse(localStorage.forma);
+  step = -1;
   Object.assign(data, saved.data);
   data.age = Math.max(ageValue(18), data.age);
   $("#title").value = saved.title;
@@ -320,7 +323,8 @@ function gallery(parent, items, selected, pick) {
     img.alt = "";
     b.title = name;
     b.setAttribute("aria-pressed", String(selected === id));
-    b.append(img, document.createTextNode(name));
+    if (id !== "none" || name === "Bald") b.append(img);
+    b.append(document.createTextNode(name));
     b.onclick = () => pick(id);
     grid.append(b);
   }
@@ -459,7 +463,7 @@ function featurePicker(aside, fields) {
 }
 const subgroups = {
   Outfit: ["Outfit", "Shoes"],
-  Body: ["Body", "Abdomen", "Glutes"],
+  Body: ["Body", "Abdomen", "Breasts", "Glutes"],
   Hair: ["Hair", "Facial hair", "Body hair"],
 };
 const parentTab = () =>
@@ -471,7 +475,14 @@ function extraPanel(aside, fields) {
   tabs.className = "tabs parts";
   for (let k of row) {
     const b = document.createElement("button");
-    b.textContent = k === "Body" ? "Build" : k === "Hair" ? "Head hair" : k;
+    b.textContent =
+      k === "Glutes"
+        ? "Backside"
+        : k === "Body"
+          ? "Build"
+          : k === "Hair"
+            ? "Head hair"
+            : k;
     b.classList.toggle("active", tab === k);
     b.onclick = () => openTab(k);
     tabs.append(b);
@@ -518,8 +529,12 @@ function extraPanel(aside, fields) {
 }
 
 function panel() {
-  const previous = $(".picker");
-  const collapsed = previous?.dataset.feature === tab && !previous.open;
+  document.body.classList.toggle("guided", step >= 0);
+  $("#recover").hidden = !previous;
+  if (step >= 0) return guided();
+
+  const oldPicker = $(".picker");
+  const collapsed = oldPicker?.dataset.feature === tab && !oldPicker.open;
   const fineOpen =
     $("aside > details:last-child")?.open &&
     $("nav .active")?.textContent === tab;
@@ -532,17 +547,10 @@ function panel() {
   let aside = $("aside"),
     fields = (sections[tab] || groups[tab]?.slice(1) || []).map(field),
     menu = menus[tab] || {};
-  if (tab === "Body")
-    fields.splice(
-      5,
-      0,
-      field(["Breast size", "breastSize"]),
-      field(["Butt size", 22, 0]),
-    );
-  const visibleCount = tab === "Body" ? 7 : tab === "Glutes" ? 5 : 4;
+  const visibleCount = ["Body", "Breasts", "Glutes"].includes(tab) ? 5 : 4;
   aside.innerHTML =
     "<h2>" +
-    tab +
+    (tab === "Glutes" ? "Backside" : tab) +
     '<button title="Reset ' +
     tab +
     '"><i data-lucide="rotate-ccw"></i></button></h2>';
@@ -591,11 +599,13 @@ function panel() {
       $("section").append(b);
     });
   }
-  if (recipes[tab]) {
-    featurePicker(
-      aside,
-      tab === "Body" ? [...fields.slice(0, 5), ...fields.slice(7)] : fields,
+  if (tab === "Breasts" || tab === "Glutes")
+    aside.insertAdjacentHTML(
+      "beforeend",
+      "<p>Above 100, exaggerated proportions can distort clothing and poses.</p>",
     );
+  if (recipes[tab]) {
+    featurePicker(aside, fields);
     if (collapsed) $(".picker").open = false;
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
@@ -659,6 +669,13 @@ function panel() {
     container.append(label, range);
     const mass = f.name === "Body size",
       age = f.name === "Age";
+    if (["Breast size", "Butt size"].includes(f.name)) {
+      range.max = 300;
+      container.insertAdjacentHTML(
+        "beforeend",
+        '<div class="ends">Minimal<span>100 · Natural limit</span>Extreme</div>',
+      );
+    }
     if (mass) {
       range.min = -50;
       range.max = 180;
@@ -705,6 +722,7 @@ function panel() {
   createIcons({ icons });
 }
 function pickFeature(hit) {
+  if (step >= 0) return;
   const point = hero.scene.worldToLocal(hit.point.clone());
   const x = Math.abs(point.x),
     d = hero.height - point.y;
@@ -715,11 +733,13 @@ function pickFeature(hit) {
   else if (d > 0.27) {
     const t = point.y / hero.height;
     key =
-      x < hero.height * 0.14 && t > 0.405 && t < 0.59 && point.z < 0
-        ? "Glutes"
-        : x < hero.height * 0.14 && t > 0.49 && t < 0.695 && point.z > 0
-          ? "Abdomen"
-          : "Body";
+      t > 0.695 && t < 0.785 && point.z > 0 && x < hero.height * 0.11
+        ? "Breasts"
+        : x < hero.height * 0.14 && t > 0.405 && t < 0.59 && point.z < 0
+          ? "Glutes"
+          : x < hero.height * 0.14 && t > 0.49 && t < 0.695 && point.z > 0
+            ? "Abdomen"
+            : "Body";
   } else if (d < 0.045) key = "Hair";
   else if (d < 0.085) key = "Forehead";
   else if (x > 0.066 && d < 0.183) key = "Ears";
@@ -731,5 +751,266 @@ function pickFeature(hit) {
   else key = "Cheeks";
   openTab(key);
 }
+import { steps, chapters, measurements } from "./journey.js";
+let previous = null;
+function saveGuide() {
+  try {
+    localStorage.formaGuide = JSON.stringify({ step, previous });
+  } catch {}
+}
+function move(index) {
+  step = index;
+  saveGuide();
+  panel();
+  $("aside").scrollTop = 0;
+  if (step >= 0) refresh.focus(steps[step][3]);
+}
+function finish() {
+  step = -1;
+  saveGuide();
+  tab = "Face";
+  panel();
+  $("aside").scrollTop = 0;
+  refresh.focus("head");
+}
+function begin() {
+  previous = { data: snapshot(), title: $("#title").value };
+  Object.assign(data, structuredClone(base));
+  $("#title").value = "New character";
+  history = [];
+  future = [];
+  collection = null;
+  description.text = "";
+  description.feedback = "";
+  move(0);
+  sync();
+}
+function recover() {
+  if (!previous) return;
+  Object.assign(data, previous.data);
+  $("#title").value = previous.title;
+  previous = null;
+  history = [];
+  future = [];
+  collection = null;
+  finish();
+  sync();
+}
+$("#new").onclick = begin;
+$("#recover").onclick = recover;
+function guided() {
+  const [level, key, question] = steps[step],
+    last = step === steps.length - 1;
+  const aside = $("aside");
+  aside.innerHTML =
+    '<div class="quest"><div class="tracker"></div><progress max="' +
+    steps.length +
+    '" value="' +
+    (step + 1) +
+    '"></progress><small>' +
+    chapters[level] +
+    " · " +
+    (step + 1) +
+    " / " +
+    steps.length +
+    "</small><h2>" +
+    question +
+    '</h2><div id="pick"></div></div><div class="journeyActions"><button id="roll"><i data-lucide="dices"></i>Surprise me</button><div><button id="back">Back</button><button id="next">' +
+    (last ? "Finish character ✓" : "Next →") +
+    '</button></div><button id="free">Open full editor</button></div>';
+  chapters.forEach((name, i) => {
+    const badge = document.createElement("button");
+    badge.textContent = i < level ? "✓" : String(i + 1);
+    badge.title = name;
+    badge.setAttribute("aria-label", name);
+    badge.className = i === level ? "now" : i < level ? "earned" : "";
+    badge.disabled = i > level;
+    badge.onclick = () => move(steps.findIndex((s) => s[0] === i));
+    $(".tracker").append(badge);
+  });
+  const pick = $("#pick");
+  $("#back").disabled = !step;
+  $("#back").onclick = () => move(step - 1);
+  $("#next").onclick = () => (last ? finish() : move(step + 1));
+  $("#free").onclick = finish;
+  const dice = $("#roll");
+  if (last) {
+    const input = document.createElement("input");
+    input.maxLength = 36;
+    input.placeholder = "Character name";
+    input.setAttribute("aria-label", "Character name");
+    input.value =
+      $("#title").value === "New character" ? "" : $("#title").value;
+    input.oninput = () => {
+      $("#title").value = input.value;
+      try {
+        localStorage.forma = JSON.stringify({ data, title: input.value });
+      } catch {}
+    };
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") finish();
+    };
+    pick.append(input);
+    pick.insertAdjacentHTML(
+      "beforeend",
+      "<p>All five chapters complete. Finish to keep editing or export your character.</p>",
+    );
+    dice.onclick = () => {
+      input.value = [
+        "Morgan Vale",
+        "Tess Arden",
+        "Rae Quinn",
+        "Alex Moss",
+        "Sam Beck",
+        "Eden Park",
+      ][Math.floor(Math.random() * 6)];
+      input.oninput();
+    };
+  } else if (measurements[key]) {
+    const [prop, min, max, left, right] = measurements[key];
+    const f = field([key, prop, 0]);
+    const range = document.createElement("input");
+    range.type = "range";
+    range.min = min;
+    range.max = max;
+    range.setAttribute("aria-label", key);
+    range.value = key === "Age" ? ageYears(f.value) : Math.round(f.value * 100);
+    const out = document.createElement("output");
+    const paint = () => {
+      out.textContent = range.value + (key === "Age" ? " years" : "");
+      range.style.setProperty(
+        "--x",
+        (100 * (range.value - min)) / (max - min) + "%",
+      );
+    };
+    pick.append(out, range);
+    pick.insertAdjacentHTML(
+      "beforeend",
+      '<div class="ends">' +
+        left +
+        (max === 300 ? "<span>100 · Natural limit</span>" : "") +
+        "<span>" +
+        right +
+        "</span></div>",
+    );
+    if (max === 300)
+      pick.insertAdjacentHTML(
+        "beforeend",
+        "<p>Try values above 100 for exaggerated proportions. Clothing may stretch.</p>",
+      );
+    let active = false;
+    range.oninput = () => {
+      if (!active) remember();
+      active = true;
+      f.set(key === "Age" ? ageValue(+range.value) : range.value / 100);
+      paint();
+      sync();
+    };
+    range.onchange = () => (active = false);
+    dice.onclick = () => {
+      range.value =
+        min + Math.floor(Math.random() * (Math.min(100, max) - min + 1));
+      range.oninput();
+      active = false;
+    };
+    paint();
+  } else {
+    let list, selected, apply;
+    if (key === "Frame") {
+      list = ["Feminine", "Balanced", "Masculine"].map((name, i) => ({
+        id: String(i),
+        name,
+      }));
+      selected = String(Math.round(data.gender * 2));
+      apply = (id) => {
+        data.gender = +id / 2;
+        data.skin =
+          "young_caucasian_" + (data.gender >= 0.5 ? "male" : "female");
+        data.makeup = data.gender === 0 ? 0.28 : 0;
+      };
+    } else if (recipes[key]) {
+      list = choices(key);
+      const fields = groups[key].slice(1).map(field);
+      selected = list.find((o) =>
+        o.values.every(([i, v]) => Math.abs(fields[i].value - v) < 0.00001),
+      )?.id;
+      apply = (id) =>
+        list
+          .find((o) => o.id === id)
+          .values.forEach(([i, v]) => fields[i].set(v));
+    } else if (key === "Face") {
+      list = starts;
+      selected = list.find(
+        (o) =>
+          o.params.skin === data.skin &&
+          Object.entries(o.params.modifiers).every(
+            ([k, v]) => data.modifiers[k] === v,
+          ),
+      )?.id;
+      apply = (id) => {
+        const p = list.find((o) => o.id === id).params;
+        // Keep frame and any detail choices made in later steps.
+        const ids = new Set(
+          [1, 2, 17, 18].flatMap((g) =>
+            catalog.sliders[g].sliders.map((s) => s.id),
+          ),
+        );
+        for (const k of ids) delete data.modifiers[k];
+        for (const [k, v] of Object.entries(p.modifiers))
+          if (ids.has(k)) data.modifiers[k] = v;
+        data.skin = p.skin;
+        data.eyes = p.eyes;
+      };
+      pick.insertAdjacentHTML(
+        "beforeend",
+        "<p>Sets complexion, face shape and eye color. Your frame and individual feature choices stay in place.</p>",
+      );
+    } else if (key === "Facial hair") {
+      list = Object.entries(beards).map(([k, name]) => ({
+        id: "beard-" + k,
+        name,
+      }));
+      selected = "beard-" + data.facialHair;
+      apply = (id) => (data.facialHair = id.slice(6));
+    } else {
+      const prop = key.toLowerCase();
+      list = menus[key][prop][1].map((id) => ({ id, name: itemName(id) }));
+      if (key !== "Hair")
+        list.unshift({
+          id: "none",
+          name: key === "Outfit" ? "Base layers" : "Barefoot",
+        });
+      selected = data[prop];
+      apply = (id) => (data[prop] = id);
+    }
+    const choose = (id) => {
+      const y = $(".quest").scrollTop;
+      change(() => apply(id));
+      $(".quest").scrollTop = y;
+    };
+    if (key === "Frame") {
+      for (const { name, id } of list) {
+        const b = document.createElement("button");
+        b.textContent = name;
+        b.className = "frameChoice";
+        b.setAttribute("aria-pressed", String(id === selected));
+        b.onclick = () => choose(id);
+        pick.append(b);
+      }
+    } else gallery(pick, list, selected, choose);
+    dice.onclick = () => {
+      const rest = list.filter((o) => o.id !== selected);
+      choose(rest[Math.floor(Math.random() * rest.length)].id);
+    };
+  }
+  createIcons({ icons });
+}
+
+try {
+  const saved = JSON.parse(localStorage.formaGuide);
+  if (steps[saved.step] || saved.step === -1) step = saved.step;
+  previous = saved.previous || null;
+} catch {}
 panel();
+if (step >= 0) refresh.focus(steps[step][3]);
 sync();

@@ -93,8 +93,10 @@ export function viewport({ camera, renderer, stage, scene, current, select }) {
     target.addScaledVector(dir.normalize(), head ? -0.065 : -0.11);
     frame(target, dir, head ? 0.47 : 1.6);
   });
-  return function refresh(oldHeight) {
+  let pending;
+  function refresh(oldHeight) {
     const h = current().height;
+    if (!oldHeight && pending) return refresh.focus(pending);
     if (!oldHeight) {
       frame(
         new T.Vector3(0, h - 0.149, 0),
@@ -111,5 +113,26 @@ export function viewport({ camera, renderer, stage, scene, current, select }) {
       orbit.update();
       render();
     }
+  }
+
+  refresh.focus = (mode) => {
+    if (!current()) {
+      pending = mode;
+      return;
+    }
+    const h = current().height;
+    if (mode === "body") return fit();
+    if (mode === "head")
+      return frame(
+        new T.Vector3(0, h - 0.149, 0),
+        new T.Vector3(0.12, 0, 1),
+        1.04 * Math.max(1, 0.72 / camera.aspect),
+      );
+    frame(
+      new T.Vector3(0, h * (mode === "front" ? 0.64 : 0.51), 0),
+      new T.Vector3(0.95, 0, mode === "front" ? 1 : -1),
+      h * 1.52,
+    );
   };
+  return refresh;
 }

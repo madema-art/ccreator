@@ -14,6 +14,12 @@ Human base mesh only. Picking estimates regions from the model height and can mi
 
 [Ara3D](https://www.npmjs.com/package/ara3d) provides character generation and GLB export. [ara3d-data](https://www.npmjs.com/package/ara3d-data) identifies its MakeHuman data as CC0. Review asset provenance before commercial distribution. Icons by Lucide.
 
+## Guided creation
+
+New visitors start in a 19-step guide. From an existing draft, use **+ New** to start fresh. Choose a frame, build and proportions, refine individual features, then style and name the character. **Surprise me** rolls the current step. Back and the chapter markers revisit earlier choices. Press Next to accept the current setting or **Open full editor** to finish early. In the full editor, the existing camera controls and direct picking remain available.
+
+The browser remembers your current step and one previous character. **Restore** replaces the current character with the draft saved at the last **+ New**. Starting another new character overwrites that backup. Download a GLB before replacing any character you want to keep.
+
 ## Starting points
 
 Open Face → Starting faces for 10 female and 10 male templates. Each replaces facial morphs, skin, eyes, makeup and the frame slider. Age, body size, hairstyle and clothing stay editable. Hair and Outfit display reference thumbnails rendered with Ara3D on a standard body. Fit and color can change with the current character.
@@ -39,12 +45,12 @@ To update the reference images after editing features.js, start the dev server o
 New drafts start barefoot in charcoal two-piece undergarments. Existing drafts with a chosen outfit keep that selection. Choose Outfit → Undergarments & bare feet to switch. The base includes a fitted layer baked into the skin atlas, so coverage follows the rig even when the clothing generator drops a piece.
 
 - Body → Abdomen changes projection, hang and pelvic fullness above a body size of 68. The controls change the resting shape. They do not run a soft-body simulation.
-- Body → Glutes has six starting shapes plus projection, lift, width, roundness and volume. A click on the rear hip region also selects this panel.
+- Body → Backside has six starting shapes plus projection, lift, width, roundness and volume. A click on the rear hip region also selects this panel.
 - Hair → Facial hair offers a clean shave and seven beard or mustache styles. Hair → Body hair has four density presets and independent arm, leg, chest and back sliders. The strokes are baked into the skin texture, visible where clothing exposes that skin. This can increase export size.
 - The extreme sliders deform the mesh and its clothing together. The rig is unchanged. Check animation and clothing fit in the target game.
 
 ## Size controls and wardrobe
 
-Body → Build → Adjust sliders exposes Breast size and Butt size. Butt size is also available in Glutes. Both access the same volume morph. The generator blends breast size with the body frame, so the most masculine frames have a reduced response.
+Body → Breasts and Body → Backside each have a size control from 0 through 300. The first 100 points use the normal generator range. Higher values extend the mesh and clothing in both the preview and the exported GLB. Very large values can stretch materials and cause intersections during poses. The body frame influences the starting shape.
 
 Outfit has separate Outfit and Shoes tabs with 39 clothed looks and 15 footwear options. The original tank and shorts are available as Tank & shorts. Select clothes and shoes independently, or choose the base layer button to restore both defaults. Run `node scripts/render-previews.mjs Clothes,Shoes` against the dev server to regenerate the additional wardrobe thumbnails.

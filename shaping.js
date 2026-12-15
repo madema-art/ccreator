@@ -18,6 +18,13 @@ export const sections = {
     ["Lower belly hang", "hang"],
     ["Pelvic fullness", "pelvis"],
   ],
+  Breasts: [
+    ["Breast size", "breastSize"],
+    ["Firmness", "breastFirmness"],
+    ["Spacing", 0, 1],
+    ["Height", 0, 0],
+    ["Shape", 0, 2],
+  ],
   Glutes: [
     ["Projection", "projection"],
     ["Lift", "lift"],
