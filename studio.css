@@ -682,3 +682,30 @@ aside label {
 .makeupGrid img[src] + span {
   display: none;
 }
+.portraits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.portraits small {
+  grid-column: 1/-1;
+  text-transform: uppercase;
+  color: #c1bcb4;
+  letter-spacing: 0.11em;
+  margin-top: 13px;
+}
+.portraits button {
+  background: #252629;
+  flex-direction: column-reverse;
+  overflow: hidden;
+  padding: 0 0 7px;
+}
+.portraits img {
+  width: 100%;
+  object-fit: cover;
+  max-height: 132px;
+}
+.portraits button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}

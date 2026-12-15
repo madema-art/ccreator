@@ -11,6 +11,7 @@ import { skinPanel, makeupPanel } from "./palette.js";
 import { bodyHair, bake } from "./fur.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
+import { structures, heritagePanel } from "./heritage.js";
 import { faces } from "./faces.js";
 import {
   ageValue,
@@ -21,6 +22,7 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  portraits: { a: 0, b: 1, target: "a", amount: 0 },
   layers: {},
   accessories: [],
   earrings: "none",
@@ -165,7 +167,7 @@ function dispose(root) {
   });
 }
 function shapeKey() {
-  const { surface, skinTint, ...shape } = data;
+  const { surface, skinTint, portraits, ...shape } = data;
   return JSON.stringify(shape);
 }
 async function update() {
@@ -180,7 +182,7 @@ async function update() {
     current = revision;
     try {
       const settings = snapshot();
-      const { surface, skinTint, ...shape } = settings;
+      const { surface, skinTint, portraits, ...shape } = settings;
       const key = JSON.stringify(shape);
       if (hero?.key === key) {
         paintSurface(hero, settings);
@@ -228,9 +230,10 @@ async function update() {
 }
 $("#export").onclick = async () => {
   let a = document.createElement("a");
+  const title = $("#title").value;
   const bytes = await bake(hero);
   a.href = URL.createObjectURL(new Blob([bytes]));
-  a.download = ($("#title").value || "Character") + ".glb";
+  a.download = (title || "Character") + ".glb";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
@@ -380,6 +383,7 @@ for (let [key, [icon]] of Object.entries(groups)) {
   $("nav").append(b);
 }
 const starts = faces(catalog);
+const portraits = structures(catalog);
 let collection = null;
 function gallery(parent, items, selected, pick) {
   const grid = document.createElement("div");
@@ -460,7 +464,10 @@ function description(parent) {
     }
     collection = (patch.gender ?? data.gender) >= 0.5 ? 1 : 0;
     presets.open = false;
-    change(() => Object.assign(data, patch));
+    change(() => {
+      Object.assign(data, patch);
+      if (patch.skinTint) delete data.surface.tone;
+    });
   };
   if (data.heritage) {
     const note = document.createElement("input");
@@ -672,6 +679,7 @@ function panel() {
   if (tab === "Face") {
     description(aside);
     presets(aside);
+    heritagePanel(ui(aside, { change, remember, sync }), data, portraits);
   }
   if (tab === "Face") {
     aside.insertAdjacentHTML(
@@ -759,10 +767,15 @@ function panel() {
         new Option(
           ["hairTint", "bodyTint", "beardColor"].includes(k)
             ? Object.keys(tints).find((key) => tints[key] === v)
-            : v.replaceAll("_", " "),
+            : k === "eyelashes"
+              ? "Style " + Number(v.slice(-2))
+              : v.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase()),
           v,
         ),
       );
+    if (k === "hairTint" || k === "beardColor" || k === "bodyTint") {
+      if (!options.includes(data[k])) select.add(new Option("Custom", data[k]));
+    }
     select.value = data[k] ?? "#ffffff";
     select.onchange = () => change(() => (data[k] = select.value));
   }

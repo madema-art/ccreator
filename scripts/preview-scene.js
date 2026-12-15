@@ -46,6 +46,9 @@ for (const id of cuts) items.push({ id, key: "Cuts", values: [] });
 for (const [slot, ids] of Object.entries(pieces))
   for (const id of ids)
     items.push({ id: "part-" + id, slot, key: "Parts", values: [] });
+import { structures } from "../heritage.js";
+for (const item of structures(c))
+  items.push({ ...item, key: "Portraits", values: [] });
 export const render = async (i) => {
   const { key, values, id } = items[i],
     body = ["Glutes", "Abdomen", "Body"].includes(key);
@@ -67,7 +70,7 @@ export const render = async (i) => {
             ? "lounge"
             : "female_casualsuit01",
     shoes: key === "Shoes" ? id : "none",
-    modifiers: {},
+    modifiers: items[i].modifiers || {},
   };
   for (let [j, v] of values) {
     let [, g, k, p] = sections[key]?.[j] || groups[key][j + 1];
@@ -96,6 +99,7 @@ export const render = async (i) => {
   addVolume(h, d.weight, d);
   const [yaw, x, y, z] = {
     Frame: [-0.29, -0.02, h.height * 0.139, h.height * 0.705],
+    Portraits: [-0.18, -0.017, 0.134, 0.715],
     Cuts: [-0.29, -0.014, 0.125, 0.73],
     Parts: [
       -0.22,

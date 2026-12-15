@@ -6,7 +6,11 @@ const b = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 const p = await b.newPage({ viewport: { width: 1420, height: 870 } });
-p.on("pageerror", console.error).on("console", (m) => {
+const errors = [];
+p.on("response", (r) => {
+  if (r.status() >= 400) errors.push(r.url());
+});
+p.on("pageerror", (e) => errors.push(e.message)).on("console", (m) => {
   if (m.type() === "error") console.log(m.text().slice(0, 200));
 });
 p.setDefaultTimeout(120000);
@@ -27,6 +31,10 @@ try {
   await p.goto("http://localhost:3000");
   await p.click("#free");
   await ready();
+  await p.locator('summary:text("Facial heritage")').click();
+  await press("Sofia");
+  await p.getByRole("slider", { name: "Blend portraits" }).fill("36");
+  assert.equal((await draft()).portraits.amount, 0.36);
   await nav("Skin");
   await p.locator(".hex").fill("#9752db");
   await p.locator(".hex").press("Enter");
@@ -38,6 +46,7 @@ try {
   await nav("Makeup");
   await press("Old Hollywood");
   await ready();
+  await p.waitForSelector(".makeupGrid img[src]");
   await shot("look");
   await nav("Body");
   await press("Distribution");
@@ -82,6 +91,7 @@ try {
   await p.locator("dialog input").setInputFiles(await d.path());
   await ready();
   assert.deepEqual(await draft(), json.data);
+  assert.deepEqual(errors, []);
   console.log("extended browser tests passed");
 } finally {
   await b.close();

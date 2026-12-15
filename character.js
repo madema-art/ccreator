@@ -21,7 +21,7 @@ export const tints = {
 // Keep edits in the native range unchanged. Blend extra regional morphs
 // beyond the end stops on a copy so fine edits and undo remain independent.
 export function buildParams(data, catalog) {
-  const { heritage, tissue, surface, ...p } = structuredClone(data);
+  const { heritage, tissue, surface, portraits, ...p } = structuredClone(data);
   for (const k in defaults) delete p[k];
   dress(p);
   if (p.hairTint && p.hairTint !== "#ffffff") p.hairColor = p.hairTint;

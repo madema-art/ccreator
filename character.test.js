@@ -162,3 +162,86 @@ test("extreme sizes use valid native inputs while keeping original values", () =
   assert.equal(settings.breastSize, 3);
   assert.equal(settings.modifiers["buttocks/buttocks-volume"], 5);
 });
+
+import { structures, mix } from "./heritage.js";
+import { unpack, preset } from "./library.js";
+import { pieces, cuts } from "./garments.js";
+import { looks as makeup, recipe } from "./surface.js";
+import { anatomy, deformation } from "./tissue.js";
+
+test("structural profiles blend without pigment or frame changes", () => {
+  const list = structures(catalog);
+  assert.equal(list.length, 20);
+  for (const item of list) {
+    assert(existsSync("public/thumbs/" + item.id + ".webp"));
+    assert(
+      Object.keys(item.modifiers).every((k) =>
+        catalog.sliders.some((g) => g.sliders.some((s) => s.id === k)),
+      ),
+    );
+  }
+  const mixed = mix(list[0], list[1], 0.5);
+  for (const [k, v] of Object.entries(mixed))
+    assert(
+      Math.abs(v - (list[0].modifiers[k] + list[1].modifiers[k]) * 0.5) <
+        0.0001,
+    );
+});
+test("wardrobe state survives hide and solo without losing colors", () => {
+  const d = {
+    ...initial,
+    outfit: "none",
+    layers: {
+      top: "tank_top",
+      bottom: "resort_shorts",
+      jacket: "overcoat",
+      styles: { tank_top: { color: "#123456" } },
+    },
+    shoes: "sneakers",
+  };
+  for (const id of Object.values(pieces).flat())
+    assert(existsSync("public/thumbs/part-" + id + ".webp"));
+  for (const cut of cuts) assert(existsSync("public/thumbs/" + cut + ".webp"));
+  d.layers.hidetop = true;
+  assert.equal(buildParams(d, catalog).top, "bikini_top");
+  d.layers.solo = "top";
+  let result = buildParams(d, catalog);
+  assert.equal(result.top, "tank_top");
+  assert.equal(result.shoes, "none");
+  assert.equal(result.jacket, "none");
+  assert.equal(result.bottom, "bikini_bottom");
+  assert.equal(result.garmentStyles.tank_top.color, "#123456");
+  assert.equal(d.layers.bottom, "resort_shorts");
+});
+test("legacy and v2 editable characters, malformed data and makeup recipes", () => {
+  const base = {
+    modifiers: {},
+    tissue: {},
+    surface: {},
+    layers: {},
+    weight: 0.5,
+  };
+  assert.equal(
+    unpack({ data: { weight: 0.77 }, title: "old" }, base).data.weight,
+    0.77,
+  );
+  assert.equal(Object.keys(makeup).length, 16);
+  for (const name of Object.keys(makeup)) {
+    const data = { ...base, surface: { paint: recipe(name), tone: "#112244" } };
+    assert.deepEqual(unpack(preset(data, name), base).data, data);
+  }
+  assert.throws(() =>
+    unpack({ data: { surface: { tone: "oops" } }, title: "invalid" }, base),
+  );
+  assert.throws(() => unpack({ ...preset(base, "Future"), version: 3 }, base));
+});
+test("all regional displacements are finite, localized and nonzero", () => {
+  for (const group of Object.values(anatomy))
+    for (const [key, lobes] of Object.entries(group)) {
+      const f = deformation({ [key]: 1 }),
+        out = [0, 0, 0];
+      const [x, y, z] = lobes[0] || (f.rigged ? [111, 784, 0] : [43, 610, 74]);
+      f.apply(x / 1000, y / 1000, z / 1000, 1.7, out);
+      assert(out.every(Number.isFinite) && Math.hypot(...out) > 0.0001, key);
+    }
+});

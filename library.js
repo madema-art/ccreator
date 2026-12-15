@@ -25,6 +25,56 @@ export function unpack(file, base) {
   }
   if (!Object.values(copy.modifiers).every(Number.isFinite))
     throw Error("Invalid face settings");
+  const record = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const hex = (v) => /^#[a-f0-9]{6}$/i.test(v);
+  if (copy.portraits) {
+    const { a, b, target, amount } = copy.portraits;
+    if (
+      ![a, b].every((i) => Number.isInteger(i) && i >= 0 && i < 20) ||
+      !["a", "b"].includes(target) ||
+      !(amount >= 0 && amount <= 1)
+    )
+      throw Error("Invalid portrait selection");
+  }
+  if (copy.surface) {
+    const { details, paint, tone } = copy.surface;
+    if (
+      (tone != null && !hex(tone)) ||
+      (details != null && !record(details)) ||
+      (paint != null && !record(paint))
+    )
+      throw Error("Invalid surface");
+    if (!Object.values(details || {}).every(Number.isFinite))
+      throw Error("Invalid skin details");
+    for (const [k, v] of Object.entries(paint || {})) {
+      if (
+        k === "name"
+          ? typeof v !== "string"
+          : k.endsWith("Color")
+            ? !hex(v)
+            : !Number.isFinite(v)
+      )
+        throw Error("Invalid makeup");
+    }
+  }
+  if (copy.layers) {
+    for (const slot of ["top", "bottom", "jacket", "dress"])
+      if (copy.layers[slot] && !/^[a-z0-9_]+$/.test(copy.layers[slot]))
+        throw Error("Invalid layer");
+    if (
+      copy.layers.styles &&
+      (!record(copy.layers.styles) ||
+        !Object.values(copy.layers.styles).every(record))
+    )
+      throw Error("Invalid styles");
+  }
+  if (
+    copy.tissue &&
+    !Object.values(copy.tissue).every(
+      (n) => Number.isFinite(n) && n >= 0 && n <= 1,
+    )
+  )
+    throw Error("Invalid tissue");
   return { data: copy, title: file.title.slice(0, 36) };
 }
 export function library(read, open) {
