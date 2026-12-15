@@ -137,6 +137,8 @@ const tests = {
     },
   },
 };
+// The top trim reaches waistband height in this pose.
+tests.lowTrim = { ...tests.apron, height: 0.5, age: 1, breastFirmness: 0 };
 try {
   for (const key of process.argv.length > 2
     ? process.argv.slice(2)
@@ -179,7 +181,7 @@ try {
       await p.mouse.up();
       await shot(label);
     }
-    if (key === "apron") {
+    if (key === "apron" || key === "lowTrim") {
       await p.click("#home");
       await p.mouse.move(400, 350);
       await p.mouse.down();

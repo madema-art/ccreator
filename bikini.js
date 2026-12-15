@@ -1,4 +1,4 @@
-// Bind the front panel and its edging to the continuous skin before it folds.
+// Bind the front panel and its waist ties to the continuous skin before it folds.
 // Following triangles through the deformation avoids snapping to the lip of
 // the apron, which would be the first hit on the finished silhouette.
 export function bindBottom(json, indices, pos, h, hip, strength) {
@@ -49,7 +49,7 @@ export function bindBottom(json, indices, pos, h, hip, strength) {
   }
   const bindings = [];
   for (const p of parts) {
-    if (p !== bottom && name(p) !== "Bikini strings") continue;
+    if (p !== bottom && name(p) !== "Bikini waist ties") continue;
     for (const index of new Set(indices(p))) {
       const i = index * 3,
         x = pos[i],
@@ -100,7 +100,7 @@ export function bindBottom(json, indices, pos, h, hip, strength) {
 // editor. The triangle order is shared, even when the vertex IDs differ.
 export function copyFittedBottom(mesh, json, indices, pos, norm) {
   const name = mesh.material?.name;
-  if (name !== "Bikini bottom" && name !== "Bikini strings") return false;
+  if (name !== "Bikini bottom" && name !== "Bikini waist ties") return false;
   const {
     index,
     attributes: { position, normal },

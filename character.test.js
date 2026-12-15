@@ -313,10 +313,16 @@ test("the waistband stretches with its skin anchors without changing the body", 
     { material: 0, indices: [0, 1, 2, 1, 3, 2] },
     { material: 1, indices: [4, 5, 6] },
     { material: 2, indices: [7, 8, 9] },
+    { material: 3, indices: [10, 11, 12] },
   ];
   const model = {
     meshes: [{ primitives: parts }],
-    materials: ["Skin", "Bikini bottom", "Bikini strings"].map((name) => ({
+    materials: [
+      "Skin",
+      "Bikini bottom",
+      "Bikini waist ties",
+      "Bikini strings",
+    ].map((name) => ({
       name,
     })),
   };
@@ -331,6 +337,10 @@ test("the waistband stretches with its skin anchors without changing the body", 
     [0.02, 0.56, 0.103],
     [0.02, 0.56, -0.05],
     [0.02, 0.72, 0.11],
+    // The top trim can be at the same position as a waist tie.
+    [0.02, 0.56, 0.103],
+    [0, 0.56, 0.103],
+    [0.02, 0.57, 0.103],
   ];
   const pos = new Float32Array(points.flat());
   const normals = new Float32Array(points.flatMap(() => [0, 0, 1]));
@@ -347,7 +357,8 @@ test("the waistband stretches with its skin anchors without changing the body", 
   fit(pos, normals);
   assert.deepEqual(pos.slice(0, 12), before.slice(0, 12));
   assert.deepEqual(pos.slice(18, 21), before.slice(18, 21));
-  assert.deepEqual(pos.slice(24), before.slice(24));
+  assert.deepEqual(pos.slice(24, 30), before.slice(24, 30));
+  assert.deepEqual(pos.slice(30), before.slice(30), "top trim stays in place");
   assert(Math.abs(pos[15] - 0.03) < 1e-6);
   assert(pos[16] < 0.52 && pos[16] > 0.46);
   assert(Math.abs(pos[17] - 0.167) < 1e-6);

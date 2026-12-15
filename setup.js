@@ -61,4 +61,11 @@ replaceOnce(
   "let y=(e,t)=>V(rp(e).map(e=>z.madd(e,t,R(.06))),R(.1),!0,5);v.push({mesh:B([y(f,ep.front),y(p,ep.back)]),material:Yh(t)});let b=kf(n,G),x=Xh(n,G),S=[];",
   "let b=kf(n,G),x=Xh(n,G),S=[];/* untrimmed bikini panels */",
 );
+// Ara calls both the cup trim and the side ties "Bikini strings". Mark
+// the ties at construction so the waistband fitter can leave the top alone
+// even when both garments reach the same height.
+replaceOnce(
+  "v.push({mesh:B(S),material:Yh(t)})",
+  "v.push({mesh:B(S),material:{...Yh(t),name:`Bikini waist ties`}})",
+);
 if (worker !== original) writeFileSync(file, worker);

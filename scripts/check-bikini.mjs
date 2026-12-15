@@ -46,11 +46,23 @@ function checkSeams(bytes, model, start, path) {
     30,
     path + " has an open bikini seam",
   );
-  assert.equal(
-    named("Bikini strings").length,
-    3,
-    path + " should have only the side ties and two top trims",
-  );
+  assert.equal(named("Bikini waist ties").length, 1, path);
+  const trim = named("Bikini strings");
+  assert.equal(trim.length, 2, path + " should have two top trims");
+  // A strip pulled down onto the apron can still have the right vertex count.
+  function lowestPoint(part) {
+    const positions = stream(part.attributes.POSITION, 3);
+    let low = Infinity;
+    for (const id of stream(part.indices, 1))
+      low = Math.min(low, positions[3 * id + 1]);
+    return low;
+  }
+  const top = lowestPoint(named("Bikini top")[0]);
+  for (const part of trim)
+    assert(
+      lowestPoint(part) >= top - height * 0.02,
+      path + " has bikini top trim pulled below the cups",
+    );
 }
 
 const files = process.argv.slice(2);
