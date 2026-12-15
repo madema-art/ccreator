@@ -1,3 +1,4 @@
+import { defaults as areolaDefaults } from "./areola.js";
 import { pieces, textiles, heels } from "./intimates.js";
 export const preset = (data, title) => ({
   format: "forma",
@@ -46,6 +47,20 @@ export function unpack(file, base) {
       (paint != null && !record(paint))
     )
       throw Error("Invalid surface");
+    const { areola } = copy.surface;
+    if (
+      areola !== undefined &&
+      (!record(areola) ||
+        Object.entries(areola).some(([key, value]) =>
+          key === "color"
+            ? !hex(value)
+            : !Object.hasOwn(areolaDefaults, key) ||
+              !Number.isFinite(value) ||
+              value < 0 ||
+              value > 1,
+        ))
+    )
+      throw Error("Invalid areola settings");
     if (!Object.values(details || {}).every(Number.isFinite))
       throw Error("Invalid skin details");
     for (const [k, v] of Object.entries(paint || {})) {

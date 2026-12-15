@@ -25,7 +25,7 @@ export const footwear = [
   "flipflops",
 ];
 // Keep the previous "none" value as the bikini for existing saves.
-// The illustrated outfit starts from the same fully fitted mesh.
+// The unclothed character uses the same fully fitted mesh.
 export const noClothing = "no_clothing";
 export function dress(p) {
   if (p.outfit === noClothing) {

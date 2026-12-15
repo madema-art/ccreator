@@ -1,4 +1,4 @@
-import { illustratedAtlas, exportIllustration } from "./illustration.js";
+import { matteAtlas, exportMatte } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
 import { legacyShoe } from "./intimates.js";
 import { exportDrape } from "./drape.js";
@@ -83,7 +83,7 @@ export async function bodyHair(hero, settings) {
       type: image.mimeType,
     }),
   );
-  if (settings.outfit === noClothing) bitmap = await illustratedAtlas(bitmap);
+  if (settings.outfit === noClothing) bitmap = await matteAtlas(bitmap);
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
@@ -306,8 +306,7 @@ export async function bake(hero) {
     );
   }
   const sourceAtlas = json.bufferViews[image.bufferView];
-  if (hero.atlas.illustrated)
-    exportIllustration(json, bytes.subarray(start), append);
+  if (hero.atlas.chest) exportMatte(json);
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
@@ -320,7 +319,7 @@ export async function bake(hero) {
   result.fill(32, 20, offset - 8);
   result.set(encoded, 20);
   result.set(bytes.subarray(start - 8), offset - 8);
-  if (hero.atlas.illustrated) {
+  if (hero.atlas.chest) {
     // Discard the superseded texture bytes in the exported copy as well.
     const first = offset + (sourceAtlas.byteOffset || 0);
     result.fill(0, first, first + sourceAtlas.byteLength);

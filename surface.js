@@ -1,3 +1,4 @@
+import { paintAreolas } from "./areola.js";
 // Fixed MakeHuman UV atlas. Coordinates below are local to the rotated face island.
 export const details = {
   Imperfections: [
@@ -472,6 +473,13 @@ export function paintSurface(hero, settings) {
   line(197, 348, 242, 344, 283, 348, "#340f18", level("Lipstick") * 0.48, 2);
   spot(239, 365, 30, 6, color("Gloss"), level("Gloss") * 0.85, true);
   ctx.restore();
+  if (hero.atlas.chest)
+    paintAreolas(
+      ctx,
+      hero.atlas.chest,
+      settings.surface.areola,
+      settings.gender,
+    );
   ctx.drawImage(overlay, 0, 0, w, h);
   if (hero.atlas.knit) ctx.drawImage(hero.atlas.knit, 0, 0);
   material.color.set(tone ? "#ffffff" : settings.skinTint);

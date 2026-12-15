@@ -1,0 +1,76 @@
+import { MeshLambertMaterial } from "three";
+import { chestFrames } from "./areola.js";
+
+// Flatten the body to a single pigment. The face occupies its own region of
+// Ara's 2048² UV layout, also used by the makeup brushes in surface.js.
+export async function matteAtlas(bitmap) {
+  const canvas = document.createElement("canvas");
+  const { width, height } = bitmap;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(width / 2048, height / 2048);
+  ctx.drawImage(bitmap, 0, 0, 2048, 2048);
+  const patch = ctx.getImageData(
+    Math.round(width * 0.79),
+    Math.round(height * 0.51),
+    12,
+    12,
+  ).data;
+  const rgb = [0, 0, 0];
+  for (let i = 0; i < patch.length; i += 4)
+    for (let j = 0; j < 3; j++) rgb[j] += patch[i + j] / 144;
+  const color = rgb.map(Math.round).join(",");
+  const fill = ctx.createRadialGradient(1720, 1058, 191, 1720, 1058, 320);
+  fill.addColorStop(0, "rgba(" + color + ",0)");
+  fill.addColorStop(1, "rgb(" + color + ")");
+  ctx.fillStyle = fill;
+  ctx.fillRect(0, 0, 2048, 2048);
+  bitmap.close();
+  return createImageBitmap(canvas);
+}
+
+const garment = (name) => /^Bikini\b/.test(name);
+
+// Use the studio lights on a plain diffuse surface. Keep the original
+// rig, sculpted normals and UVs so edits and poses still move the detail.
+export function applyMatte(hero) {
+  const { material } = hero.atlas;
+  const matte = new MeshLambertMaterial({ name: "Skin", map: material.map });
+  const remove = [];
+  hero.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    if (garment(o.material.name)) remove.push(o);
+    if (o.material !== material) return;
+    hero.atlas.chest = chestFrames(o.geometry.attributes);
+    o.material = matte;
+  });
+  for (const o of remove) {
+    o.removeFromParent();
+    o.geometry.dispose();
+    o.material.dispose();
+  }
+  material.dispose();
+  hero.atlas.material = matte;
+}
+
+export function exportMatte(json) {
+  const ids = new Map();
+  json.materials = json.materials.filter((m, i) => {
+    if (garment(m.name)) return false;
+    ids.set(i, ids.size);
+    if (m.name === "Skin") {
+      delete m.normalTexture;
+      delete m.occlusionTexture;
+      const pbr = m.pbrMetallicRoughness;
+      delete pbr.metallicRoughnessTexture;
+      pbr.roughnessFactor = 1;
+      pbr.metallicFactor = 0;
+    }
+    return true;
+  });
+  for (const mesh of json.meshes) {
+    mesh.primitives = mesh.primitives.filter((p) => ids.has(p.material));
+    for (const p of mesh.primitives) p.material = ids.get(p.material);
+  }
+}

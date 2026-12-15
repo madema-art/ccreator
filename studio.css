@@ -738,3 +738,15 @@ aside label {
   color: var(--gold);
   border: 1px solid #594a3e;
 }
+
+.areola .swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.areola .swatches button:first-child {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.areola .chips button {
+  flex-grow: 1;
+}

@@ -522,3 +522,63 @@ test("No clothing clears garment effects, saves and restores without losing edit
   assert.equal(d.outfit, "none");
   assert.equal(selection(d, "hose").id, "stay");
 });
+
+import { Float32BufferAttribute } from "three";
+import { chestFrames, styles, defaults as pigmentDefaults } from "./areola.js";
+
+test("areola controls round-trip, reject malformed edits and leave older characters alone", () => {
+  const base = { ...initial, surface: {} };
+  assert.deepEqual(unpack(preset(initial, "Old"), base).data, base);
+  for (const style of Object.values(styles)) {
+    const areola = {
+      ...pigmentDefaults,
+      ...style,
+      color: "#884455",
+      balance: 0.14,
+      angle: 0.86,
+    };
+    const saved = preset({ ...base, surface: { areola } }, "Pigment");
+    assert.deepEqual(unpack(saved, base).data.surface.areola, areola);
+  }
+  for (const areola of [
+    null,
+    [],
+    { size: 1.1 },
+    { shape: -1 },
+    { color: "rose" },
+    { strength: NaN },
+    { unknown: 0.1 },
+  ]) {
+    assert.throws(
+      () => unpack(preset({ ...base, surface: { areola } }, "Bad"), base),
+      /Invalid areola/,
+    );
+  }
+});
+
+test("areola frames compensate for local stretching and shear on each side", () => {
+  const coords = [],
+    points = [];
+  for (const x of [666.45, 892.2]) {
+    for (let i = 0; i < 16; i++) {
+      const u = 18 * Math.cos((i * Math.PI) / 8),
+        v = 18 * Math.sin((i * Math.PI) / 8);
+      coords.push((x + u) / 2048, (619 + v) / 2048);
+      points.push(
+        x < 700 ? (2 * u + 0.5 * v) / 1000 : u / 1000,
+        1.2 - v / 1000,
+        0.1,
+      );
+    }
+  }
+  const [left, right] = chestFrames({
+    position: new Float32BufferAttribute(points, 3),
+    uv: new Float32BufferAttribute(coords, 2),
+  });
+  assert.equal(left.side, -right.side);
+  assert(Math.abs(left.scaleX * 2 - left.scaleY) < 0.001);
+  assert(Math.abs(left.shear * 2 + 0.5 * left.scaleY) < 0.001);
+  assert(Math.abs(right.scaleX - 1) < 0.001);
+  assert(Math.abs(right.scaleY - 1) < 0.001);
+  assert(Math.abs(right.shear) < 0.001);
+});

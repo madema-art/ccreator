@@ -16,7 +16,8 @@ import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
 import { bodyHair, bake } from "./fur.js";
-import { illustrate } from "./illustration.js";
+import { applyMatte } from "./matte.js";
+import { areolaPanel } from "./areola-panel.js";
 import { drape } from "./drape.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
@@ -239,7 +240,7 @@ async function update() {
       }
       await bodyHair(next, settings);
       addVolume(next, weight, settings);
-      if (settings.outfit === noClothing) illustrate(next);
+      if (settings.outfit === noClothing) applyMatte(next);
       else drape(next, settings);
       next.key = key;
       paintSurface(next, settings);
@@ -708,6 +709,7 @@ function panel() {
         data.layers = {};
         data.outfit = "none";
       }
+      if (tab === "Breasts") delete data.surface.areola;
       if (tab === "Skin") {
         delete data.surface.tone;
         delete data.surface.lipTone;
@@ -748,7 +750,14 @@ function panel() {
     );
     if (data.outfit === noClothing) {
       const previous = history.findLast((entry) => entry.outfit !== noClothing);
-      const note = kit.el(aside, "div", "Illustrated skin", "outfitNote");
+      const note = kit.el(aside, "div", null, "outfitNote");
+      kit.button(note, "Edit areolas", () => {
+        openTab("Breasts");
+        refresh.focus("chest");
+        const fold = $("aside .areola");
+        fold.open = true;
+        fold.scrollIntoView({ block: "start" });
+      });
       if (previous)
         kit.button(note, "Restore outfit", () =>
           change(() => restoreOutfit(data, previous)),
@@ -927,6 +936,13 @@ function panel() {
     range.ondblclick = () => change(f.reset);
   });
   if (fields.length > visibleCount) aside.append(details);
+  if (tab === "Breasts")
+    areolaPanel(
+      kit,
+      data,
+      history.findLast((item) => item.outfit !== noClothing),
+      () => refresh.focus("chest"),
+    );
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
   if (tab === "Wardrobe")
