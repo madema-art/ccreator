@@ -192,6 +192,9 @@ export function makeupPanel(ui, data) {
         }),
       p.name === style.name,
     );
+    const img = el(b, "img");
+    img.alt = "";
+    img.styleData = style;
     const sample = el(b, "span");
     for (const k of ["Lipstick", "Shadow", "Blush"])
       el(sample, "i").style.background =

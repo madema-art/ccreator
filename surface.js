@@ -113,7 +113,7 @@ export function paintSurface(hero, settings) {
   const ctx = canvas.getContext("2d", { willReadFrequently: true }),
     w = canvas.width,
     h = canvas.height;
-  ctx.drawImage(bitmap, 0, 0);
+  ctx.drawImage(bitmap, 0, 0, w, h);
   if (tone) {
     // Normalize around the forehead's local luminance, retaining source detail.
     const pixels = ctx.getImageData(0, 0, w, h),
@@ -467,7 +467,7 @@ export function paintSurface(hero, settings) {
   line(197, 348, 242, 344, 283, 348, "#340f18", level("Lipstick") * 0.48, 2);
   spot(239, 365, 30, 6, color("Gloss"), level("Gloss") * 0.85, true);
   ctx.restore();
-  ctx.drawImage(overlay, 0, 0);
+  ctx.drawImage(overlay, 0, 0, w, h);
   material.color.set(tone ? "#ffffff" : settings.skinTint);
   material.roughness =
     0.86 + 0.14 * amt("Roughness") - 0.1 * level("Highlighter");

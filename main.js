@@ -107,6 +107,8 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(25, 1, 0.01, 50);
 const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+import { previewQueue } from "./previews.js";
+const previews = previewQueue(renderer, scene);
 const canvas = renderer.domElement;
 stage.append(canvas);
 scene.add(new T.HemisphereLight(0xfff5ee, 0xe3cfcb, 1.15));
@@ -222,6 +224,7 @@ async function update() {
     }
   } while (current !== revision);
   busy = false;
+  previews(hero, data);
 }
 $("#export").onclick = async () => {
   let a = document.createElement("a");
@@ -605,7 +608,10 @@ import { ui, regions, anatomyPanel } from "./controls.js";
 function panel() {
   document.body.classList.toggle("guided", step >= 0);
   $("#recover").hidden = !previous;
-  if (step >= 0) return guided();
+  if (step >= 0) {
+    previews(null, data);
+    return guided();
+  }
 
   $(".tracker").replaceChildren();
   const openFolds = [...document.querySelectorAll("aside .fold[open]")].map(
@@ -853,6 +859,7 @@ function panel() {
     for (const e of aside.querySelectorAll(".fold"))
       e.open = openFolds.includes(e.firstChild.textContent);
   createIcons({ icons });
+  previews(hero, data);
 }
 function pickFeature(hit) {
   if (step >= 0) return;
