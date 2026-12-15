@@ -639,3 +639,125 @@ test("linked nipple placement mirrors the mesh, preserves relief and resets exac
   assert.deepEqual(position.array, original);
   assert.deepEqual(normal.array, originalNormals);
 });
+
+import { Bone, Group, Vector3 } from "three";
+import { salon } from "./salon.js";
+import { stanceRig } from "./stance.js";
+import { gradePanel, garmentMaterial } from "./grading.js";
+import { briefCut, fittedBrief, removeExportPanels } from "./fit.js";
+import { textiles } from "./intimates.js";
+
+test("Salon and fitting fields round-trip without reaching Ara", () => {
+  const base = {
+    ...initial,
+    stance: 0,
+    gusset: 0.5,
+    hairDesign: {},
+    hair: "none",
+    weight: 0.5,
+  };
+  for (const hair of Object.keys(salon)) {
+    assert(existsSync("public/thumbs/" + hair + ".webp"), hair);
+    const edited = {
+      ...base,
+      hair,
+      stance: 0.83,
+      gusset: 0.66,
+      hairDesign: { length: 0.6, volume: 0.1, highlights: 0.9 },
+    };
+    assert.deepEqual(unpack(preset(edited, "Studio"), base).data, edited);
+    const model = buildParams(edited, catalog);
+    assert.equal(model.hair, "none");
+    for (const key of ["hairDesign", "stance", "gusset"])
+      assert(!(key in model));
+  }
+  for (const patch of [
+    { hairDesign: { length: 1.1 } },
+    { stance: -1 },
+    { gusset: 1.1 },
+  ])
+    assert.throws(() => unpack(preset({ ...base, ...patch }, "Invalid"), base));
+});
+test("inspection widens the stance symmetrically, keeps feet level and restores rest without drift", () => {
+  const scene = new Group(),
+    feet = [];
+  for (const [side, x] of [
+    ["Left", 0.08],
+    ["Right", -0.08],
+  ]) {
+    const hip = new Bone(),
+      foot = new Bone();
+    hip.name = side + "UpLeg";
+    foot.name = side + "Foot";
+    hip.position.set(x, 0.91, 0);
+    foot.position.set(0, -0.91, 0);
+    hip.add(foot);
+    scene.add(hip);
+    feet.push(foot);
+  }
+  const pose = stanceRig({ scene });
+  for (const amount of [0.55, 1, 0.13, 1, 0]) {
+    pose(amount);
+    const [left, right] = feet.map((f) => f.getWorldPosition(new Vector3()));
+    assert(Math.abs(left.x + right.x) < 1e-6);
+    assert(Math.abs(left.y) + Math.abs(right.y) < 1e-6);
+    assert(amount ? left.x > 0.08 : left.x === 0.08);
+    assert(Math.abs(feet[0].getWorldDirection(new Vector3()).z - 1) < 1e-6);
+  }
+  assert.equal(scene.position.y, 0);
+});
+test("all brief cuts have a continuous center and supported finishes", () => {
+  for (const piece of Object.values(lingerie)) {
+    assert(textiles.includes(piece.fabric), piece.id);
+    assert.match(piece.color, /^#[0-9a-f]{6}$/i);
+    assert(piece.opacity > 0 && piece.opacity <= 1);
+    if (piece.slot !== "brief") continue;
+    for (const front of [true, false])
+      for (const width of [0, 0.5, 1])
+        for (let i = 0; i < 50; i++)
+          assert(
+            briefCut(piece, 0, -0.075 + i * 0.001, front, width, 0.077),
+            piece.id,
+          );
+  }
+  const thong = lingerie.thong;
+  assert.equal(briefCut(thong, 0.022, -0.07, true, 0, 0.077), 0);
+  assert(briefCut(thong, 0.022, -0.07, true, 1, 0.077));
+  const params = { bottom: "bikini_bottom" };
+  assert(!fittedBrief({ weight: 0.5 }, params));
+  assert(fittedBrief({ weight: 1.8 }, params));
+  assert(fittedBrief({ weight: 0.5, gusset: 0.3 }, params));
+  assert(!fittedBrief({ weight: 1.8 }, { bottom: "trousers" }));
+  const gltf = {
+    materials: ["Bikini bottom", "Skin", "Bikini waist ties", "Hair"].map(
+      (name) => ({ name }),
+    ),
+    meshes: [{ primitives: [0, 1, 2, 3].map((material) => ({ material })) }],
+  };
+  removeExportPanels(gltf);
+  assert.deepEqual(
+    gltf.materials.map((m) => m.name),
+    ["Skin", "Hair"],
+  );
+  assert.deepEqual(
+    gltf.meshes[0].primitives.map((p) => p.material),
+    [0, 1],
+  );
+});
+test("grading adds ease once and scales repeats with panel width", () => {
+  assert(garmentMaterial("Pencil skirt"));
+  assert(!garmentMaterial("Bikini top"));
+  const rest = [0, 0.5, 0.06, 0.08, 0.5, 0.06, 0, 0.6, 0.06];
+  const points = rest.slice();
+  points[3] = 0.12;
+  const uv = [0, 0, 1, 0, 0, 1];
+  const done = new Uint8Array(3);
+  const panel = () => gradePanel([0, 1, 2], rest, points, uv, 1, 1, done);
+  panel();
+  assert(points[3] > 0.12);
+  assert(uv[2] > 1.49 && uv[2] < 1.65);
+  assert.equal(uv[5], 1);
+  const snapshot = [...points, ...uv];
+  panel();
+  assert.deepEqual([...points, ...uv], snapshot);
+});

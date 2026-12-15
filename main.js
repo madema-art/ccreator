@@ -3,6 +3,8 @@ import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
 import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
 import { boutique, shoePanel, editPiece } from "./boutique.js";
+import { salon } from "./salon.js";
+import { coiffure } from "./coiffure.js";
 import { cuts } from "./garments.js";
 import { wardrobePanel, jewelryPanel } from "./closet.js";
 import {
@@ -15,6 +17,7 @@ import {
 import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
+import { stanceRig, pelvisPanel, pelvisFields } from "./stance.js";
 import { bodyHair, bake } from "./fur.js";
 import { applyMatte } from "./matte.js";
 import { areolaPanel } from "./areola-panel.js";
@@ -41,6 +44,8 @@ const data = {
   eyelashes: "eyelashes01",
   browShave: "none",
   surface: {},
+  stance: 0,
+  gusset: 0.5,
   tissue: {},
   eyebrows: "eyebrow001",
   breastSize: 0.5,
@@ -55,7 +60,8 @@ const data = {
   weight: 0.48,
   muscle: 0.45,
   height: 0.5,
-  hair: "ponytail01",
+  hair: "salonWaves",
+  hairDesign: {},
   skin: "young_caucasian_female",
   eyes: "green",
   outfit: "none",
@@ -203,9 +209,37 @@ function dispose(root) {
     }
   });
 }
-function shapeKey() {
-  const { surface, skinTint, portraits, ...shape } = data;
+function shapeKey(settings = data) {
+  const { surface, skinTint, portraits, stance, hairDesign, ...shape } =
+    settings;
+  if (Object.hasOwn(salon, shape.hair)) {
+    shape.hair = "none";
+    shape.hairTint = "#ffffff";
+  }
   return JSON.stringify(shape);
+}
+function styleHair(model, settings) {
+  const key = JSON.stringify([
+    settings.hair,
+    settings.hairTint,
+    settings.hairDesign,
+  ]);
+  if (model.styleKey === key) return;
+  if (model.salon) {
+    model.salon.removeFromParent();
+    dispose(model.salon);
+    delete model.salon;
+  }
+  coiffure(model, settings);
+  model.styleKey = key;
+}
+// Pose and Salon edits don't invalidate the high-resolution skin atlas.
+function finishSkin(model, settings) {
+  const key = JSON.stringify([settings.surface, settings.skinTint]);
+  if (model.surfaceKey === key) return;
+  model.atlas.nipples?.update(settings.surface.areola);
+  paintSurface(model, settings);
+  model.surfaceKey = key;
 }
 async function update() {
   revision++;
@@ -219,11 +253,12 @@ async function update() {
     current = revision;
     try {
       const settings = snapshot();
-      const { surface, skinTint, portraits, ...shape } = settings;
-      const key = JSON.stringify(shape);
+      const { stance } = settings;
+      const key = shapeKey(settings);
       if (hero?.key === key) {
-        hero.atlas.nipples?.update(settings.surface.areola);
-        paintSurface(hero, settings);
+        styleHair(hero, settings);
+        hero.pose(stance);
+        finishSkin(hero, settings);
         refresh(hero.height);
         status.textContent = "";
         $("#export").disabled = reference.working;
@@ -241,11 +276,15 @@ async function update() {
       }
       await bodyHair(next, settings);
       addVolume(next, weight, settings);
+      next.atlas.refit?.();
+      delete next.atlas.refit;
       if (settings.outfit === noClothing) applyMatte(next);
       else drape(next, settings);
+      styleHair(next, settings);
+      next.pose = stanceRig(next);
+      next.pose(stance);
       next.key = key;
-      next.atlas.nipples?.update(settings.surface.areola);
-      paintSurface(next, settings);
+      finishSkin(next, settings);
       if (hero) {
         scene.remove(hero.scene);
         hero.atlas.bitmap.close();
@@ -281,7 +320,15 @@ const menus = {
   "Facial hair": { beardColor: ["Beard color", Object.values(tints).slice(1)] },
   "Body hair": { bodyTint: ["Hair color", Object.values(tints).slice(1)] },
   Hair: {
-    hair: ["Hair style", catalog.hair.map((x) => x.id).concat(cuts, "none")],
+    hair: [
+      "Hair style",
+      [
+        ...Object.keys(salon),
+        "none",
+        ...catalog.hair.map((x) => x.id),
+        ...cuts,
+      ],
+    ],
     hairTint: ["Hair tint", Object.values(tints)],
   },
   Brows: {
@@ -521,6 +568,7 @@ function description(parent) {
   parent.append(box);
 }
 function itemName(id) {
+  if (Object.hasOwn(salon, id)) return salon[id];
   if (Object.hasOwn(looks, id)) return looks[id][2];
   if (footwear.includes(id))
     return id === "flipflops"
@@ -588,7 +636,15 @@ function featurePicker(aside, fields) {
 }
 const subgroups = {
   Outfit: ["Outfit", "Lingerie", "Wardrobe", "Shoes"],
-  Body: ["Body", "Shoulders", "Abdomen", "Distribution", "Breasts", "Glutes"],
+  Body: [
+    "Body",
+    "Shoulders",
+    "Abdomen",
+    "Distribution",
+    "Breasts",
+    "Glutes",
+    "Pelvis",
+  ],
   Hair: ["Hair", "Facial hair", "Body hair"],
 };
 const parentTab = () =>
@@ -706,10 +762,16 @@ function panel() {
         delete data.layers.lingerie;
         delete data.layers.finishes;
       }
+      if (tab === "Hair") data.hairDesign = {};
       if (tab === "Shoes") data.shoeStyle = {};
       if (tab === "Wardrobe" || tab === "Outfit") {
         data.layers = {};
         data.outfit = "none";
+      }
+      if (tab === "Pelvis") {
+        data.stance = 0;
+        data.gusset = 0.5;
+        for (const k of pelvisFields) delete data.tissue[k];
       }
       if (tab === "Breasts") delete data.surface.areola;
       if (tab === "Skin") {
@@ -818,6 +880,26 @@ function panel() {
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
+      if (k === "hair") {
+        if (Object.hasOwn(salon, data.hair)) {
+          const design = kit.section("Shape & highlights");
+          for (const [key, title] of [
+            ["length", "Length"],
+            ["volume", "Volume"],
+            ["highlights", "Highlights"],
+          ])
+            kit.control(design, data.hairDesign, key, title);
+        }
+        kit.el(aside, "h3", "Salon");
+        gallery(
+          aside,
+          Object.entries(salon).map(([id, name]) => ({ id, name })),
+          data.hair,
+          (id) => change(() => equip(data, k, id)),
+        );
+        options = options.filter((id) => !Object.hasOwn(salon, id));
+        name = "Classic cuts";
+      }
       aside.insertAdjacentHTML("beforeend", "<h3>" + name + "</h3>");
       if (k === "outfit" || k === "shoes") {
         const b = document.createElement("button");
@@ -945,6 +1027,7 @@ function panel() {
       history.findLast((item) => item.outfit !== noClothing),
       () => refresh.focus("chest"),
     );
+  if (tab === "Pelvis") pelvisPanel(kit, data, () => refresh.focus("pelvis"));
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
   if (tab === "Wardrobe")
@@ -1021,6 +1104,8 @@ function pickFeature(hit) {
       }
       if (/Shoulder/.test(bone) || (/Arm/.test(bone) && t > 0.755))
         return "Shoulders";
+      if (t > 0.35 && t < 0.52 && x < hero.height * 0.09 && point.z >= 0)
+        return "Pelvis";
       if (/Foot|Toe/.test(bone)) return "Shoes";
       if (/Hand|ForeArm|Arm|Leg/.test(bone)) return "Distribution";
       if (/Neck/.test(bone)) return "Jaw";

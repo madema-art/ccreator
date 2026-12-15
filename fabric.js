@@ -1,3 +1,4 @@
+import { briefCut } from "./fit.js";
 import { selection } from "./intimates.js";
 
 const tau = 2 * Math.PI;
@@ -16,6 +17,17 @@ export function dye(item) {
 }
 // A repeating tile in body space keeps the motifs continuous across UV islands.
 export function weave(fabric, x, y) {
+  if (fabric === "Dotted mesh")
+    return Math.hypot(x * 2 - Math.round(x * 2), y * 2 - Math.round(y * 2)) <
+      0.206
+      ? 1
+      : 0.36;
+  if (fabric === "Rib knit") return 0.77 + 0.23 * Math.cos(x * 23) ** 2;
+  if (fabric === "Diamond")
+    return (
+      0.29 +
+      0.71 * clamp(1.5 - 6 * Math.abs(Math.cos(tau * x) + Math.cos(tau * y)))
+    );
   if (fabric === "Lace") {
     const u = x - Math.round(x),
       v = y - Math.round(y);
@@ -51,15 +63,19 @@ export function weave(fabric, x, y) {
   if (fabric === "Nylon") return 0.84 + 0.11 * Math.cos(x * 13) ** 2;
   return 1;
 }
-// Rasterize the fitted layers onto the export's existing atlas before body
-// deformation. A pixel stores the composited fabric, never a duplicated shell.
-export function knit(settings, hero, { idx, pos, uv, armWeight, hip, cup }) {
+// Rasterize the fitted layers on the existing atlas after body deformation.
+// A pixel stores the composited fabric, never a duplicated shell.
+export function knit(
+  settings,
+  hero,
+  { idx, pos, fitted, uv, armWeight, hip, cup, brief: cut },
+) {
   const pick = (slot) => dye(selection(settings, slot));
   const body = pick("body"),
     hose = pick("hose"),
     belt = pick("belt"),
     bra = hero.params.top === "bikini_top" && pick("bra"),
-    brief = hero.params.bottom === "bikini_bottom" && pick("brief");
+    brief = dye(cut);
   if (!body && !hose && !belt && !bra && !brief) return;
   const { width: w, height: h } = hero.atlas.canvas;
   const layer = document.createElement("canvas");
@@ -75,7 +91,15 @@ export function knit(settings, hero, { idx, pos, uv, armWeight, hip, cup }) {
     for (const i of cup) min = Math.min(min, pos[i * 3 + 1] / H - hip);
     under = Math.min(0.193, Math.max(0.07, min + 0.004));
   }
-  const stocking = hose?.knee ? -0.285 : -0.11;
+  const stocking = hose?.height ?? (hose?.knee ? -0.285 : -0.11);
+  let depth = 0.062;
+  if (brief)
+    for (const i of idx) {
+      const y = pos[i * 3 + 1] / H - hip;
+      if (Math.abs(pos[3 * i]) < H * 0.003 && y > -0.071)
+        depth = Math.max(depth, -y + 0.007);
+    }
+  const width = settings.gusset ?? 0.5;
   let red, green, blue, alpha, u, v;
   function paint(item, edge = false, pattern = item.fabric) {
     const a = item.opacity * (edge ? 1 : clamp(weave(pattern, u, v)));
@@ -93,28 +117,43 @@ export function knit(settings, hero, { idx, pos, uv, armWeight, hip, cup }) {
     green = (prev * green + a * c[1] * sheen) / alpha;
     blue = (prev * blue + a * c[2] * sheen) / alpha;
   }
-  function stitch(pixel, x, y, z, arm) {
+  function stitch(pixel, x, y, z, arm, X, Y, Z) {
     const t = y - hip,
       side = Math.abs(x);
     red = green = blue = alpha = 0;
-    u = (x + 0.32 * z) * 29;
-    v = y * 29;
+    // Sample the pattern on the final surface while locating cut lines on
+    // the rest body. The same motif repeats more often on a larger garment.
+    u = (X + 0.52 * Z) * 31;
+    v = (Y - 0.35 * Z) * 31;
     if (body) {
-      const neckline = body.bare
-        ? 0.24
-        : body.halter
-          ? 0.305
-          : 0.256 + Math.min(0.055, side * 0.7);
+      const neckline = body.high
+        ? 0.309
+        : body.bare
+          ? 0.24
+          : body.halter
+            ? 0.305
+            : 0.256 + Math.min(0.055, side * 0.7);
       const sleeve = body.sleeve
         ? side < 0.252
         : body.cap
           ? side < 0.147
           : false;
       const armhole = body.halter ? side < 0.123 - 0.58 * (t - 0.15) : !arm;
-      if (t < neckline && (arm ? sleeve : t < 0.13 || sleeve || armhole))
+      const hem = body.leotard
+        ? -0.088 + Math.min(0.102, side * 1.04)
+        : body.short
+          ? -0.145
+          : -1;
+      if (
+        t >= hem &&
+        t < neckline &&
+        (arm ? sleeve : t < 0.13 || sleeve || armhole)
+      )
         paint(
           body,
-          neckline - t < 0.005 || (arm && side > (body.cap ? 0.14 : 0.245)),
+          t - hem < 0.004 ||
+            neckline - t < 0.005 ||
+            (arm && side > (body.cap ? 0.14 : 0.245)),
         );
     }
     if (arm) return write(pixel);
@@ -125,25 +164,38 @@ export function knit(settings, hero, { idx, pos, uv, armWeight, hip, cup }) {
         paint(
           hose,
           band < 0.005 ||
+            (hose.stripe && Math.abs(band - 0.015) < 0.003) ||
             Math.abs(band - 0.03) < 0.003 ||
             (hose.seam && z < 0 && Math.abs(side - 0.064) < 0.002),
           hose.lace && band < 0.03 ? "Lace" : hose.fabric,
         );
     }
-    if (brief && !brief.minimal) {
-      const low = brief.short ? -0.08 : -0.068 + Math.min(0.077, side * 0.88);
-      const high = brief.high
-        ? 0.093
-        : brief.v
-          ? 0.014 + Math.min(0.055, side * 0.58)
-          : 0.055;
-      if (t >= low && t <= high)
-        paint(brief, t > high - 0.006 || t < low + 0.004);
+    if (brief) {
+      const seam = briefCut(brief, side, t, z > 0.01, width, depth);
+      if (seam) {
+        const mix = 0.32 + 0.39 * brief.opacity;
+        red = brief.main[0] * mix;
+        green = brief.main[1] * mix;
+        blue = brief.main[2] * mix;
+        alpha = 1;
+        paint(brief, seam === 2);
+      }
     }
     if (bra) {
       const bottom = under - (bra.long ? 0.063 : bra.corset ? 0.117 : 0.019);
       const top =
-        under + (bra.long ? 0.027 : 0.014) + Math.min(0.027, 0.23 * side);
+        under +
+        (bra.sport ? 0.081 : bra.long ? 0.027 : 0.014) +
+        Math.min(0.027, 0.23 * side) +
+        (bra.sweet ? 0.043 * Math.exp(-(((side - 0.061) / 0.039) ** 2)) : 0);
+      if (
+        bra.cross &&
+        z > 0 &&
+        t >= under &&
+        t < under + 0.125 &&
+        Math.abs(side - Math.abs(t - under - 0.041) * 0.9) < 0.005
+      )
+        paint(bra, true);
       if (t >= bottom && t < top)
         paint(
           bra,
@@ -155,15 +207,23 @@ export function knit(settings, hero, { idx, pos, uv, armWeight, hip, cup }) {
         paint(bra, true);
     }
     if (belt) {
-      const low = 0.033 + Math.min(0.019, side * 0.22),
+      const low =
+          0.033 +
+          Math.min(0.019, side * 0.22) -
+          (belt.dip ? 0.028 * Math.exp(-((side / 0.055) ** 2)) : 0),
         high = belt.wide ? 0.137 : 0.081;
       const end = hose?.knee ? stocking : Math.min(-0.114, stocking);
-      if (t >= low && t < high)
+      if (
+        t >= low &&
+        t < high &&
+        (!belt.double || t < low + 0.009 || t > high - 0.009)
+      )
         paint(belt, t > high - 0.005 || t < low + 0.005);
       if (t < low && t > end) {
         const d = (low - t) / (low - end);
         const strap = Math.min(
           Math.abs(side - (0.037 + 0.011 * d)),
+          belt.eight ? Math.abs(side - 0.102) : 1,
           belt.six && z > 0 ? Math.abs(side - 0.083) : 1,
         );
         if (strap < (t < end + 0.011 ? 0.006 : 0.0037))
@@ -209,14 +269,23 @@ export function knit(settings, hero, { idx, pos, uv, armWeight, hip, cup }) {
         const s = ((i - x0) * ey - (j - y0) * ex) / det,
           t = ((j - y0) * dx - (i - x0) * dy) / det;
         if (s < 0 || t < 0 || s + t > 1) continue;
-        const coord = (n) =>
+        const coord = (n, pos) =>
           ((1 - s - t) * pos[3 * a + n] +
             s * pos[3 * b + n] +
             t * pos[3 * c + n]) /
           H;
         const pixel = j * w + i;
         covered[pixel] = 1;
-        stitch(pixel * 4, coord(0), coord(1), coord(2), arm);
+        stitch(
+          pixel * 4,
+          coord(0, pos),
+          coord(1, pos),
+          coord(2, pos),
+          arm,
+          coord(0, fitted),
+          coord(1, fitted),
+          coord(2, fitted),
+        );
       }
   }
   const rgba = new Uint32Array(pixels.buffer);

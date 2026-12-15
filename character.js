@@ -1,3 +1,4 @@
+import { salon } from "./salon.js";
 import { dress } from "./wardrobe.js";
 import { defaults, beards } from "./shaping.js";
 const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n));
@@ -21,9 +22,19 @@ export const tints = {
 // Keep edits in the native range unchanged. Blend extra regional morphs
 // beyond the end stops on a copy so fine edits and undo remain independent.
 export function buildParams(data, catalog) {
-  const { heritage, tissue, surface, portraits, ...p } = structuredClone(data);
+  const {
+    heritage,
+    tissue,
+    surface,
+    portraits,
+    stance,
+    gusset,
+    hairDesign,
+    ...p
+  } = structuredClone(data);
   for (const k in defaults) delete p[k];
   dress(p);
+  if (Object.hasOwn(salon, p.hair)) p.hair = "none";
   if (p.hairTint && p.hairTint !== "#ffffff") p.hairColor = p.hairTint;
   if (p.breastSize != null) p.breastSize = clamp(p.breastSize);
   const seat = "buttocks/buttocks-volume";

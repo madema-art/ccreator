@@ -4,6 +4,7 @@ import { deformation, refitRig } from "./tissue.js";
 import { bindBottom, copyFittedBottom } from "./bikini.js";
 import { thighFolds } from "./folds.js";
 import { heelStyle } from "./intimates.js";
+import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
   const tissue = deformation(settings.tissue);
@@ -175,7 +176,28 @@ export function addVolume(hero, weight, settings = {}) {
       out[2] += dz;
     }
   }
-  function warp(pos, norm, bounds) {
+  const panels =
+    intensity > 0
+      ? json.meshes[0].primitives.filter((p) =>
+          garmentMaterial(json.materials[p.material].name),
+        )
+      : [];
+  const texCoords = json.accessors[attrs.TEXCOORD_0];
+  const packedUV =
+    panels.length && texCoords?.componentType === 5126
+      ? new Float32Array(
+          bytes.buffer,
+          bytes.byteOffset +
+            bin +
+            (json.bufferViews[texCoords.bufferView].byteOffset || 0) +
+            (texCoords.byteOffset || 0),
+          texCoords.count * 2,
+        )
+      : null;
+  function warp(pos, norm, bounds, mesh) {
+    const cloth =
+      panels.length && (bounds || garmentMaterial(mesh.material.name));
+    const rest = cloth && pos.slice();
     const q = [],
       dx = [],
       dy = [],
@@ -211,6 +233,25 @@ export function addVolume(hero, weight, settings = {}) {
       const length = Math.hypot(norm[i], norm[i + 1], norm[i + 2]) || 1;
       for (let j = 0; j < 3; j++) norm[i + j] /= length;
     }
+    if (cloth) {
+      const done = new Uint8Array(pos.length / 3);
+      if (bounds) {
+        for (const panel of panels)
+          gradePanel(indices(panel), rest, pos, packedUV, h, intensity, done);
+      } else if (mesh.geometry.index) {
+        const uv = mesh.geometry.attributes.uv;
+        gradePanel(
+          mesh.geometry.index.array,
+          rest,
+          pos,
+          uv?.array,
+          h,
+          intensity,
+          done,
+        );
+        if (uv) uv.needsUpdate = true;
+      }
+    }
     if (!bounds) return;
     fitBottom?.(pos, norm);
     bounds.min = [Infinity, Infinity, Infinity];
@@ -233,8 +274,10 @@ export function addVolume(hero, weight, settings = {}) {
       if (position.array.length === pos.length) {
         position.array.set(pos);
         normal.array.set(norm);
+        if (packedUV && o.geometry.attributes.uv)
+          o.geometry.attributes.uv.array.set(packedUV);
       } else if (!fitBottom || !copyFittedBottom(o, json, indices, pos, norm)) {
-        warp(position.array, normal.array);
+        warp(position.array, normal.array, null, o);
       }
     }
     position.needsUpdate = normal.needsUpdate = true;

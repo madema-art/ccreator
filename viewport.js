@@ -125,7 +125,7 @@ export function viewport({
     if (!hit) return fit();
     const dir = camera.position.clone().sub(orbit.target);
     const h = current().height;
-    const head = hit.point.y > h - 0.27;
+    const head = hit.point.y > h + current().scene.position.y - 0.27;
     const target = hit.point.clone();
     // Keep the orbit axis inside the selected region.
     target.addScaledVector(dir.normalize(), head ? -0.065 : -0.11);
@@ -137,7 +137,7 @@ export function viewport({
     if (!oldHeight && pending) return refresh.focus(pending);
     if (!oldHeight) {
       frame(
-        new T.Vector3(0, h - 0.149, 0),
+        new T.Vector3(0, h + current().scene.position.y - 0.149, 0),
         new T.Vector3(0.12, 0, 1),
         1.04 * Math.max(1, 0.72 / camera.aspect),
       );
@@ -160,9 +160,15 @@ export function viewport({
     }
     const h = current().height;
     if (mode === "body") return fit();
+    if (mode === "pelvis")
+      return frame(
+        new T.Vector3(0, h * 0.46 + current().scene.position.y, 0.04 * h),
+        new T.Vector3(0, -0.75, 1),
+        h * 1.18 * Math.max(1, 1.11 / camera.aspect),
+      );
     if (mode === "chest")
       return frame(
-        new T.Vector3(0, h * 0.716, h * 0.068),
+        new T.Vector3(0, h * 0.716 + current().scene.position.y, h * 0.068),
         new T.Vector3(0, 0, 1),
         h * 1.03 * Math.max(1, 0.82 / camera.aspect),
       );
@@ -170,14 +176,14 @@ export function viewport({
       // Read the split view immediately, before the next ResizeObserver callback.
       const aspect = stage.clientWidth / stage.clientHeight;
       return frame(
-        new T.Vector3(0, h - 0.139, 0),
+        new T.Vector3(0, h + current().scene.position.y - 0.139, 0),
         new T.Vector3(0, 0, 1),
         0.82 * Math.max(1, 0.64 / aspect),
       );
     }
     if (mode === "head")
       return frame(
-        new T.Vector3(0, h - 0.149, 0),
+        new T.Vector3(0, h + current().scene.position.y - 0.149, 0),
         new T.Vector3(0.12, 0, 1),
         1.04 * Math.max(1, 0.72 / camera.aspect),
       );

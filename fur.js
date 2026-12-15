@@ -1,7 +1,8 @@
+import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
 import { matteAtlas, exportMatte } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
 import { legacyShoe } from "./intimates.js";
-import { exportDrape } from "./drape.js";
+import { exportAccessory } from "./drape.js";
 import { knit } from "./fabric.js";
 // Clip each surface triangle to the fabric edges in body space, then
 // draw in UV space. Bleed the edges slightly to cover texture seams.
@@ -70,7 +71,9 @@ export async function bodyHair(hero, settings) {
     settings.outfit !== noClothing &&
     hero.params.top === "bikini_top" &&
     !json.materials.some((m) => m.name === "Bikini top");
+  const brief = fittedBrief(settings, hero.params);
   const missingBottom =
+    !brief &&
     settings.outfit !== noClothing &&
     hero.params.bottom === "bikini_bottom" &&
     !json.materials.some((m) => m.name === "Bikini bottom");
@@ -136,14 +139,18 @@ export async function bodyHair(hero, settings) {
     const top = json.meshes[0].primitives.find(
       (p) => json.materials[p.material].name === "Bikini top",
     );
-    knit(settings, hero, {
-      idx,
-      pos,
-      uv,
-      armWeight,
-      hip,
-      cup: top && attr(top.indices),
-    });
+    const originalPosition = pos.slice();
+    hero.atlas.refit = () =>
+      knit(settings, hero, {
+        idx,
+        pos: originalPosition,
+        fitted: pos,
+        brief,
+        uv,
+        armWeight,
+        hip,
+        cup: top && attr(top.indices),
+      });
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i],
         b = idx[i + 1],
@@ -248,6 +255,10 @@ export async function bodyHair(hero, settings) {
       }
     }
   }
+  if (brief) {
+    hero.atlas.fitted = true;
+    removePanels(hero);
+  }
   // Older proxy shoes have a fixed texture and no garment-style slot.
   const tint = settings.shoeStyle?.[settings.shoes]?.color;
   hero.scene.traverse((o) => {
@@ -310,10 +321,12 @@ export async function bake(hero) {
   }
   const sourceAtlas = json.bufferViews[image.bufferView];
   if (hero.atlas.chest) exportMatte(json);
+  if (hero.atlas.fitted) removeExportPanels(json);
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
-  if (hero.drape) await exportDrape(hero.drape, json, append);
+  if (hero.drape) await exportAccessory(hero.drape, json, append, "Hips");
+  if (hero.salon) await exportAccessory(hero.salon, json, append, "Head");
   json.buffers[0].byteLength = size;
   const encoded = new TextEncoder().encode(JSON.stringify(json)),
     offset = 28 + Math.ceil(encoded.length / 4) * 4;

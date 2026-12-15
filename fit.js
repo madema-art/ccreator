@@ -1,0 +1,78 @@
+import { selection } from "./intimates.js";
+import { noClothing } from "./wardrobe.js";
+
+// A painted cut follows every skinned triangle, including the underside.
+// Use the original string bikini for the unedited, standard-size base look.
+export function fittedBrief(data, params) {
+  if (params.bottom !== "bikini_bottom" || data.outfit === noClothing) return;
+  const chosen = selection(data, "brief");
+  if (chosen) return chosen;
+  const slip = selection(data, "slip"),
+    body = selection(data, "body");
+  if (!slip && !body && data.weight <= 1 && (data.gusset ?? 0.5) === 0.5)
+    return;
+  const style = data.layers?.styles?.bikini_bottom;
+  const color = style?.color ?? slip?.color ?? body?.color ?? "#c99136";
+  return {
+    id: "base",
+    slot: "brief",
+    minimal: true,
+    color,
+    opacity: 1,
+    fabric: style?.pattern === "lace" ? "Lace" : "Satin",
+  };
+}
+
+export const bottomMesh = (name) =>
+  name === "Bikini bottom" || name === "Bikini waist ties";
+export function removePanels(hero) {
+  const remove = [];
+  hero.scene.traverse((o) => {
+    if (o.isMesh && bottomMesh(o.material.name)) remove.push(o);
+  });
+  for (const o of remove) {
+    o.removeFromParent();
+    o.geometry.dispose();
+    o.material.dispose();
+  }
+}
+export function removeExportPanels(json) {
+  const ids = new Map();
+  json.materials = json.materials.filter((m, i) => {
+    if (bottomMesh(m.name)) return false;
+    ids.set(i, ids.size);
+    return true;
+  });
+  for (const mesh of json.meshes) {
+    mesh.primitives = mesh.primitives.filter((p) => ids.has(p.material));
+    for (const p of mesh.primitives) p.material = ids.get(p.material);
+  }
+}
+
+// Signed distances to each seam. Leg openings climb away from a continuous
+// center strip. A separate back slope gives different seat coverage.
+export function briefCut(item, side, t, front, width, depth) {
+  const band = item.band ?? (item.minimal ? 0.005 : 0.009);
+  const rise = item.rise ?? (item.high ? 0.094 : item.minimal ? 0.031 : 0.055);
+  const high =
+    rise -
+    (item.v ? 0.041 : item.minimal ? 0.037 : 0) * Math.max(0, 1 - side / 0.105);
+  const slope = front
+    ? (item.leg ?? (item.minimal ? 1.38 : 0.84))
+    : (item.back ?? (item.minimal ? 3 : 0.46));
+  const center = (0.007 + width * 0.021) * (front ? 1 : 0.8);
+  const leg = item.short
+    ? -(item.length ?? 0.08)
+    : Math.min(high - band, -depth + Math.max(0, side - center) * slope);
+  const low = leg + (item.scallop ? 0.0035 * Math.sin(side * 315) : 0);
+  const second =
+    item.double && side > 0.048 && t > high + 0.009 && t < high + 0.014;
+  if (!second && (t < low || t > high)) return 0;
+  return second ||
+    high - t < Math.min(band, 0.009) ||
+    t - low < 0.0035 ||
+    (item.short && t < -0.019 && Math.abs(side - center) < 0.002) ||
+    (item.panel && Math.abs(side - 0.042 - 0.25 * t) < 0.003)
+    ? 2
+    : 1;
+}

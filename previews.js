@@ -33,7 +33,7 @@ export function previewQueue(renderer, scene) {
       roughness = original.roughness,
       color = original.color.clone();
     const oldTarget = renderer.getRenderTarget();
-    camera.position.set(0, hero.height - 0.139, 0.69);
+    camera.position.set(0, hero.height + hero.scene.position.y - 0.139, 0.69);
     try {
       original.map = texture;
       original.roughness = material.roughness;

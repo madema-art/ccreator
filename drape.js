@@ -2,7 +2,7 @@ import * as T from "three";
 import { selection } from "./intimates.js";
 import { dye, weave } from "./fabric.js";
 
-function cloth(item) {
+function cloth(item, repeats, length) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 512;
@@ -10,8 +10,8 @@ function cloth(item) {
     img = ctx.createImageData(512, 512);
   for (let y = 0; y < 512; y++)
     for (let x = 0; x < 512; x++) {
-      const u = (16 * x) / 512,
-        v = (10 * y) / 512;
+      const u = (repeats * x) / 512,
+        v = (length * y) / 512;
       const edge =
         y < 14 ||
         y > 506 ||
@@ -76,8 +76,13 @@ export function drape(hero, settings) {
     for (let i = 0; i < position.count; i++) {
       const y = position.getY(i) / H;
       if (y < base - 0.018 || y > top + 0.012) continue;
-      if (skinIndex && arms[skinIndex.getX(i)] && skinWeight.getX(i) > 0.36)
-        continue;
+      if (skinIndex) {
+        let arm = 0;
+        for (let j = 0; j < 4; j++)
+          if (arms[skinIndex.getComponent(i, j)])
+            arm += skinWeight.getComponent(i, j);
+        if (arm > 0.26) continue;
+      }
       const x = position.getX(i) / H,
         z = position.getZ(i) / H;
       if (Math.abs(x) > 0.226) continue;
@@ -113,11 +118,17 @@ export function drape(hero, settings) {
         const dot = x * normals[j][0] + z * normals[j][1];
         if (dot > 0.1) r = Math.min(r, support[row][j] / dot);
       }
-      const wave = Math.cos(18 * angle + 0.55 * v);
-      r += 0.005 + v * (item.id === "night" ? 0.019 : 0.048) + 0.008 * wave * v;
+      const wave = Math.cos((item.folds ?? 18) * angle + 0.55 * v);
+      r +=
+        0.005 +
+        v * (item.flare ?? (item.id === "night" ? 0.019 : 0.048)) +
+        0.008 * wave * v;
       pos.push(
         H * x * r,
-        H * (top - (top - base) * v + 0.003 * wave * v * v),
+        H *
+          (top -
+            (top - base) * v +
+            (item.scallop ? 0.013 : 0.003) * wave * v * v),
         H * z * r,
       );
       uv.push(u, v);
@@ -126,14 +137,40 @@ export function drape(hero, settings) {
         triangles.push(i - cols - 2, i - 1, i, i - cols - 2, i, i - cols - 1);
     }
   }
+  // Measure arc length along each cross section. Equal angular spacing
+  // would magnify a motif across the front of a deep or asymmetric body.
+  for (let row = 0; row <= rows; row++) {
+    const first = row * (cols + 1);
+    let arc = 0;
+    for (let j = 1; j <= cols; j++) {
+      const k = (first + j) * 3;
+      arc += Math.hypot(pos[k] - pos[k - 3], pos[k + 2] - pos[k - 1]);
+      uv[2 * (first + j)] = arc;
+    }
+    for (let j = 1; j <= cols; j++) uv[2 * (first + j)] /= arc;
+  }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  // Fan the hem around the posed thighs. Only the viewer applies this
+  // target, keeping exported positions in the neutral bind pose.
+  const wide = geo.attributes.position.clone();
+  for (let i = 0; i < wide.count; i++) {
+    const belowHip = Math.max(0, hip * H - wide.getY(i));
+    const x = wide.getX(i);
+    wide.setX(i, x + 0.47 * belowHip * Math.tanh(x / (0.079 * H)));
+  }
+  geo.morphAttributes.position = [wide];
   geo.setIndex(triangles);
   geo.computeVertexNormals();
+  let perimeter = 0;
+  for (let i = 1; i <= cols; i++) {
+    const k = 3 * (Math.floor(rows * 0.65) * (cols + 1) + i);
+    perimeter += Math.hypot(pos[k] - pos[k - 3], pos[k + 2] - pos[k - 1]);
+  }
   const material = new T.MeshStandardMaterial({
     name: item.name,
-    map: cloth(item),
+    map: cloth(item, Math.round(perimeter / 0.064), ((top - base) * H) / 0.064),
     transparent: true,
     opacity: item.opacity,
     side: T.DoubleSide,
@@ -144,8 +181,8 @@ export function drape(hero, settings) {
   hero.scene.add(mesh);
 }
 
-// Export the same triangles, texture and material with the existing hip joint.
-export async function exportDrape(mesh, json, append) {
+// Bind a rigid accessory to an existing joint in the neutral pose.
+export async function exportAccessory(mesh, json, append, joint) {
   const { geometry: g, material: m } = mesh;
   const add = (array, type, width, componentType = 5126, extra = {}) =>
     json.accessors.push({
@@ -166,22 +203,23 @@ export async function exportDrape(mesh, json, append) {
     json.materials.push({
       name: m.name,
       doubleSided: true,
-      alphaMode: "BLEND",
+      alphaMode: m.transparent ? "BLEND" : "OPAQUE",
       pbrMetallicRoughness: {
         baseColorTexture: { index },
-        baseColorFactor: [1, 1, 1, m.opacity],
+        baseColorFactor: [...m.color.toArray(), m.opacity],
         metallicFactor: 0,
         roughnessFactor: m.roughness,
       },
     }) - 1;
   const { position, normal, uv } = g.attributes;
-  const hip = json.skins[0].joints.findIndex(
-    (id) => json.nodes[id].name === "Hips",
+  const bone = json.skins[0].joints.findIndex(
+    (id) => json.nodes[id].name === joint,
   );
+  if (bone < 0) throw Error("Missing joint " + joint);
   const joints = new Uint16Array(4 * position.count),
     weights = new Float32Array(4 * position.count);
   for (let i = 0; i < position.count; i++) {
-    joints[i * 4] = hip;
+    joints[i * 4] = bone;
     weights[i * 4] = 1;
   }
   g.computeBoundingBox();
@@ -195,9 +233,16 @@ export async function exportDrape(mesh, json, append) {
     JOINTS_0: add(joints, "VEC4", 4, 5123),
     WEIGHTS_0: add(weights, "VEC4", 4),
   };
+  if (g.attributes.color)
+    attributes.COLOR_0 = add(g.attributes.color.array, "VEC3", 3);
   json.meshes[0].primitives.push({
     attributes,
     material,
-    indices: add(g.index.array, "SCALAR", 1, 5123),
+    indices: add(
+      g.index.array,
+      "SCALAR",
+      1,
+      g.index.array instanceof Uint32Array ? 5125 : 5123,
+    ),
   });
 }

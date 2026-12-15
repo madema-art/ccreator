@@ -29,6 +29,17 @@ export function unpack(file, base) {
     throw Error("Invalid face settings");
   const record = (v) => v && typeof v === "object" && !Array.isArray(v);
   const hex = (v) => /^#[a-f0-9]{6}$/i.test(v);
+  for (const key of ["stance", "gusset"])
+    if (key in copy && !(copy[key] >= 0 && copy[key] <= 1))
+      throw Error("Invalid fit");
+  if (
+    copy.hairDesign &&
+    (!record(copy.hairDesign) ||
+      !Object.values(copy.hairDesign).every(
+        (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+      ))
+  )
+    throw Error("Invalid hair design");
   if (copy.portraits) {
     const { a, b, target, amount } = copy.portraits;
     if (
