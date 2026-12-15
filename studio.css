@@ -600,3 +600,64 @@ aside label {
   border-radius: 50%;
   margin: 0 -2px;
 }
+.chips,
+.worn,
+.worn div div {
+  display: flex;
+  gap: 6px;
+}
+.chips {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.chips button,
+.worn button {
+  font-size: 12px;
+  background: #27282d;
+  padding: 6px 8px;
+}
+.chips button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #af8758;
+  background: #342d26;
+}
+.worn {
+  padding: 11px 0;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.worn img {
+  width: 54px;
+  border-radius: 8px;
+}
+.worn div div {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.worn button {
+  font-size: 11px;
+  padding: 4px;
+}
+#targetHint {
+  transform: translate(14px, -42px);
+  border-radius: 9px;
+  background: #161619de;
+  padding: 6px 10px;
+  border: 1px solid #c5a26d80;
+  color: #f9d5a2;
+  font-size: 12px;
+  pointer-events: none;
+}
+#targetHint:after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: #fbc77938;
+  left: -23px;
+  top: 33px;
+  box-shadow: 0 0 8px #ffcb7e77;
+}

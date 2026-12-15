@@ -1,0 +1,154 @@
+import { pieces, jewels } from "./garments.js";
+import { outfitParts, looks } from "./wardrobe.js";
+const pretty = (id) =>
+  id.replaceAll("_", " ").replace(/^./, (l) => l.toUpperCase());
+const fabrics = [
+  "solid",
+  "linen",
+  "denim",
+  "satin",
+  "leather",
+  "lace",
+  "foil",
+  "velvet",
+  "jersey",
+  "suiting",
+  "pinstripe",
+  "striped",
+  "tropical",
+  "ankara",
+];
+export function wardrobePanel(ui, data, gallery) {
+  const { root, el, button, section, control, change } = ui,
+    l = data.layers;
+  const slots = {
+    top: "Tops",
+    bottom: "Bottoms",
+    dress: "Dresses",
+    jacket: "Outerwear",
+  };
+  const parts = outfitParts(data);
+  el(root, "h3", "Wearing");
+  const items = {};
+  if (data.outfit !== "none" && !Object.hasOwn(looks, data.outfit))
+    items.Outfit = data.outfit;
+  for (const slot in slots) if (parts[slot]) items[slot] = parts[slot];
+  if (data.shoes !== "none") items.Shoes = data.shoes;
+  if (!Object.keys(items).length) el(root, "p", "Base layers · Barefoot");
+  if (l.solo)
+    button(root, "Show all layers", () => change(() => delete l.solo));
+  const editors = {};
+  for (const [slot, id] of Object.entries(items)) {
+    const row = el(root, "article", null, "worn"),
+      image = el(row, "img");
+    image.src = "/thumbs/" + (slots[slot] ? "part-" : "") + id + ".webp";
+    image.alt = "";
+    const info = el(row, "div");
+    el(info, "b", pretty(id));
+    const buttons = el(info, "div");
+    const hidden = l.solo ? l.solo !== slot : l["hide" + slot];
+    button(buttons, hidden ? "Show" : "Hide", () =>
+      change(() => {
+        delete l.solo;
+        l["hide" + slot] = !hidden;
+      }),
+    );
+    button(buttons, l.solo === slot ? "All" : "Solo", () =>
+      change(() => {
+        l.solo = l.solo === slot ? "" : slot;
+      }),
+    );
+    if (slots[slot])
+      button(buttons, "Edit", () => {
+        editors[slot].open = true;
+        editors[slot].scrollIntoView({ block: "nearest" });
+      });
+    button(buttons, "Remove", () =>
+      change(() => {
+        delete l.solo;
+        if (slot === "Outfit" || slot === "Shoes")
+          data[slot.toLowerCase()] = "none";
+        else l[slot] = "";
+      }),
+    );
+  }
+  el(
+    root,
+    "p",
+    "Dresses replace tops and bottoms while visible. Fitted base layers stay underneath. Export uses the visible layers.",
+  );
+  for (const [slot, label] of Object.entries(slots)) {
+    const box = (editors[slot] = section(label));
+    const chosen = parts[slot];
+    if (chosen) {
+      const styles = (l.styles ??= {});
+      const style = (styles[chosen] ??= {});
+      control(box, style, "color", "Garment color", "#51424b", true);
+      const line = el(box, "label", "Fabric"),
+        select = el(line, "select");
+      select.add(new Option("Original", ""));
+      for (const name of fabrics) select.add(new Option(pretty(name), name));
+      select.value = style.pattern || "";
+      select.onchange = () =>
+        change(() => {
+          if (select.value) style.pattern = select.value;
+          else delete style.pattern;
+        });
+      button(box, "Restore material", () =>
+        change(() => delete styles[chosen]),
+      );
+    }
+    gallery(
+      box,
+      pieces[slot].map((id) => ({ id: "part-" + id, name: pretty(id) })),
+      chosen ? "part-" + chosen : "",
+      (id) =>
+        change(() => {
+          if (data.outfit !== "none" && !Object.hasOwn(looks, data.outfit))
+            data.outfit = "none";
+          delete l.solo;
+          delete l.hideOutfit;
+          delete l["hide" + slot];
+          l[slot] = id.slice(5);
+          if (slot === "top" || slot === "bottom") l.hidedress = true;
+        }),
+    );
+  }
+}
+export function jewelryPanel({ root, el, button, section, change }, data) {
+  el(root, "h3", "Earrings");
+  function buttons(parent, items, key) {
+    const grid = el(parent, "div", null, "chips");
+    for (const id of items)
+      button(
+        grid,
+        pretty(id),
+        () => change(() => (data[key] = id)),
+        data[key] === id,
+      );
+  }
+  buttons(
+    root,
+    ["none", "studs", "small_hoops", "big_hoops", "pearl_drops"],
+    "earrings",
+  );
+  buttons(root, ["gold", "silver"], "earringMetal");
+  el(root, "p", "Select multiple pieces. Select an item again to remove it.");
+  for (const [name, ids] of Object.entries(jewels)) {
+    const grid = el(section(name, true), "div", null, "chips");
+    for (const id of ids) {
+      const on = data.accessories.includes(id);
+      button(
+        grid,
+        pretty(id),
+        () =>
+          change(() => {
+            data.accessories = on
+              ? data.accessories.filter((x) => x !== id)
+              : [...data.accessories, id];
+          }),
+        on,
+      );
+    }
+  }
+}

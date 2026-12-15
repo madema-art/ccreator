@@ -2,7 +2,9 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
 import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
-import { looks, footwear } from "./wardrobe.js";
+import { cuts } from "./garments.js";
+import { wardrobePanel, jewelryPanel } from "./closet.js";
+import { looks, footwear, equip } from "./wardrobe.js";
 import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
@@ -19,6 +21,12 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  layers: {},
+  accessories: [],
+  earrings: "none",
+  earringMetal: "gold",
+  eyelashes: "eyelashes01",
+  browShave: "none",
   surface: {},
   tissue: {},
   eyebrows: "eyebrow001",
@@ -140,7 +148,8 @@ const refresh = viewport({
   stage,
   scene,
   current: () => hero,
-  select: pickFeature,
+  identify: pickFeature,
+  select: openTab,
 });
 function dispose(root) {
   root.traverse((o) => {
@@ -181,7 +190,7 @@ async function update() {
       const weight = settings.weight;
       let next = await createCharacter(buildParams(data, catalog), {
         colors:
-          data.outfit === "none"
+          data.outfit === "none" && !Object.keys(data.layers).length
             ? { top: "#424650", bottom: "#30343b" }
             : undefined,
         assetsUrl: "/assets/",
@@ -229,9 +238,13 @@ const menus = {
   "Facial hair": { beardColor: ["Beard color", Object.values(tints).slice(1)] },
   "Body hair": { bodyTint: ["Hair color", Object.values(tints).slice(1)] },
   Hair: {
-    hair: ["Hair style", catalog.hair.map((x) => x.id).concat("none")],
+    hair: ["Hair style", catalog.hair.map((x) => x.id).concat(cuts, "none")],
     hairTint: ["Hair tint", Object.values(tints)],
   },
+  Brows: {
+    browShave: ["Brow grooming", ["none", "slit", "double-slit", "shaved"]],
+  },
+  Makeup: { eyelashes: ["Lash style", catalog.eyelashes.map((o) => o.id)] },
   Skin: {
     skin: ["Texture", catalog.skins.map((x) => x.id)],
   },
@@ -464,6 +477,10 @@ function itemName(id) {
 
   const special = {
     none: "Bald",
+    buzz: "Buzz cut",
+    mohawk: "Mohawk",
+    cornrows: "Cornrows",
+    box_braids: "Box braids",
     short03: "Side part",
     short04: "Slick back",
     short01: "Crop",
@@ -517,7 +534,7 @@ function featurePicker(aside, fields) {
   aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
 }
 const subgroups = {
-  Outfit: ["Outfit", "Shoes"],
+  Outfit: ["Outfit", "Wardrobe", "Shoes"],
   Body: ["Body", "Shoulders", "Abdomen", "Distribution", "Breasts", "Glutes"],
   Hair: ["Hair", "Facial hair", "Body hair"],
 };
@@ -619,6 +636,15 @@ function panel() {
     '"><i data-lucide="rotate-ccw"></i></button></h2>';
   $("aside button").onclick = () =>
     change(() => {
+      if (tab === "Jewelry") {
+        data.earrings = "none";
+        data.earringMetal = "gold";
+        data.accessories = [];
+      }
+      if (tab === "Wardrobe" || tab === "Outfit") {
+        data.layers = {};
+        data.outfit = "none";
+      }
       if (tab === "Skin") {
         delete data.surface.tone;
         delete data.surface.details;
@@ -693,11 +719,17 @@ function panel() {
         b.className = "basepick";
         b.classList.toggle(
           "active",
-          data[k] === "none" && (k !== "outfit" || data.shoes === "none"),
+          data[k] === "none" &&
+            (k !== "outfit" ||
+              (data.shoes === "none" &&
+                !data.layers.top &&
+                !data.layers.bottom &&
+                !data.layers.dress &&
+                !data.layers.jacket)),
         );
         b.onclick = () =>
           change(() => {
-            data[k] = "none";
+            equip(data, k, "none");
             if (k === "outfit") data.shoes = "none";
           });
         aside.append(b);
@@ -706,7 +738,7 @@ function panel() {
         aside,
         options.map((id) => ({ id, name: itemName(id) })),
         data[k],
-        (id) => change(() => (data[k] = id)),
+        (id) => change(() => equip(data, k, id)),
       );
       continue;
     }
@@ -796,6 +828,25 @@ function panel() {
   if (fields.length > visibleCount) aside.append(details);
   const kit = ui(aside, { change, remember, sync });
   anatomyPanel(tab, kit, data);
+  if (tab === "Jewelry") jewelryPanel(kit, data);
+  if (tab === "Wardrobe") wardrobePanel(kit, data, gallery);
+  if (tab === "Hair" || tab === "Body hair" || tab === "Facial hair") {
+    const key =
+      tab === "Hair"
+        ? "hairTint"
+        : tab === "Body hair"
+          ? "bodyTint"
+          : "beardColor";
+    const input = kit.control(
+      aside,
+      data,
+      key,
+      "Custom color",
+      base[key],
+      true,
+    );
+    aside.querySelector("select").parentElement.after(input.parentElement);
+  }
   if (tab === "Skin") skinPanel(kit, data);
   if (tab === "Makeup") makeupPanel(kit, data);
   if (prevTab === tab)
@@ -809,11 +860,48 @@ function pickFeature(hit) {
   const x = Math.abs(point.x),
     d = hero.height - point.y;
   let key = "Face";
-  if (/beard|mustache/i.test(hit.object.material.name)) key = "Facial hair";
+  const material = hit.object.material.name;
+  if (/brow/i.test(material)) return "Brows";
+  if (/eyelash/i.test(material)) return "Makeup";
+  if (/eyes/i.test(material)) return "Eyes";
+  if (/mouth|teeth|tongue/i.test(material)) return "Mouth";
+  if (
+    /gold|silver|earring|bangle|watch|necklace|bead|pendant|aviator|glasses|cuff|pearl|headphone|bracelet|goggle|beret|headband|belt|scarf/i.test(
+      material,
+    )
+  )
+    return "Jewelry";
+  if (
+    /shoe|boot|sneaker|sole|heel|sandal|loafer|oxford|flip.flop|laces/i.test(
+      material,
+    )
+  )
+    return "Shoes";
+  if (/beard|mustache/i.test(material)) key = "Facial hair";
   else if (/hair/i.test(hit.object.name + hit.object.material.name))
     key = "Hair";
+  else if (!/skin|bikini|brief/i.test(material)) return "Wardrobe";
   else if (d > 0.27) {
     const t = point.y / hero.height;
+    const { skinIndex, skinWeight } = hit.object.geometry.attributes;
+    if (skinIndex && skinWeight && hit.face) {
+      const i = hit.face.a;
+      let best = 0,
+        bone = "";
+      for (let j = 0; j < skinWeight.itemSize; j++) {
+        const weight = skinWeight.getComponent(i, j);
+        if (weight > best) {
+          best = weight;
+          bone =
+            hit.object.skeleton.bones[skinIndex.getComponent(i, j)]?.name || "";
+        }
+      }
+      if (/Shoulder/.test(bone) || (/Arm/.test(bone) && t > 0.755))
+        return "Shoulders";
+      if (/Foot|Toe/.test(bone)) return "Shoes";
+      if (/Hand|ForeArm|Arm|Leg/.test(bone)) return "Distribution";
+      if (/Neck/.test(bone)) return "Jaw";
+    }
     key =
       t > 0.695 && t < 0.785 && point.z > 0 && x < hero.height * 0.11
         ? "Breasts"
@@ -822,6 +910,20 @@ function pickFeature(hit) {
           : x < hero.height * 0.14 && t > 0.49 && t < 0.695 && point.z > 0
             ? "Abdomen"
             : "Body";
+  } else if (
+    hit.uv &&
+    hit.uv.x > 0.74 &&
+    Math.abs(hit.uv.y - 1058 / 2048) < 0.092
+  ) {
+    const side = Math.abs(hit.uv.y * 2048 - 1058),
+      y = hit.uv.x * 2048 - 1510;
+    if (side > 147) return "Ears";
+    if (y < 150) return "Forehead";
+    if (y < 187 && side > 27) return "Brows";
+    if (y < 237 && side > 34) return "Eyes";
+    if (y < 311 && side < 42) return "Nose";
+    if (y >= 311 && y < 388 && side < 57) return "Mouth";
+    return y > 363 ? "Jaw" : "Cheeks";
   } else if (d < 0.045) key = "Hair";
   else if (d < 0.085) key = "Forehead";
   else if (x > 0.066 && d < 0.183) key = "Ears";
@@ -831,7 +933,7 @@ function pickFeature(hit) {
   else if (d < 0.205 && x < 0.039) key = "Mouth";
   else if (d > 0.195) key = "Jaw";
   else key = "Cheeks";
-  openTab(key);
+  return key;
 }
 import { steps, chapters, measurements } from "./journey.js";
 let previous = null;
@@ -1104,7 +1206,7 @@ function guided() {
           name: key === "Outfit" ? "Base layers" : "Barefoot",
         });
       selected = data[prop];
-      apply = (id) => (data[prop] = id);
+      apply = (id) => equip(data, prop, id);
     }
     const choose = (id) => {
       const y = $(".quest").scrollTop;

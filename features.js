@@ -101,6 +101,7 @@ export const groups = {
     ["Hand size", 23, 3, 24],
   ],
   Outfit: ["shirt"],
+  Jewelry: ["gem"],
 };
 // Rows follow each group's slider order. Face values are signed percentages
 // around neutral. Body values are absolute and skip frame, stature and age.

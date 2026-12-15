@@ -24,6 +24,7 @@ export function buildParams(data, catalog) {
   const { heritage, tissue, surface, ...p } = structuredClone(data);
   for (const k in defaults) delete p[k];
   dress(p);
+  if (p.hairTint && p.hairTint !== "#ffffff") p.hairColor = p.hairTint;
   if (p.breastSize != null) p.breastSize = clamp(p.breastSize);
   const seat = "buttocks/buttocks-volume";
   if (p.modifiers[seat] != null)

@@ -1,7 +1,15 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-export function viewport({ camera, renderer, stage, scene, current, select }) {
+export function viewport({
+  camera,
+  renderer,
+  stage,
+  scene,
+  current,
+  identify,
+  select,
+}) {
   const canvas = renderer.domElement;
   const orbit = new OrbitControls(camera, canvas);
   orbit.zoomToCursor = true;
@@ -64,8 +72,37 @@ export function viewport({ camera, renderer, stage, scene, current, select }) {
     );
     return ray.intersectObject(current().scene)[0];
   }
-  let start;
+  const tip = document.createElement("div");
+  tip.id = "targetHint";
+  tip.hidden = true;
+  stage.append(tip);
+  let start, hover;
+  function hide() {
+    clearTimeout(hover);
+    tip.hidden = true;
+  }
+  canvas.addEventListener("pointerleave", hide);
+  orbit.addEventListener("change", hide);
+  canvas.addEventListener("pointermove", (e) => {
+    hide();
+    if (
+      e.buttons ||
+      e.pointerType !== "mouse" ||
+      document.body.classList.contains("guided")
+    )
+      return;
+    hover = setTimeout(() => {
+      const hit = hitAt(e),
+        key = hit && identify(hit);
+      if (!key) return;
+      tip.style.left = e.offsetX + "px";
+      tip.style.top = e.offsetY + "px";
+      tip.textContent = key === "Glutes" ? "Backside" : key;
+      tip.hidden = false;
+    }, 180);
+  });
   canvas.addEventListener("pointerdown", (e) => {
+    hide();
     start =
       e.isPrimary && e.button === 0 && !e.shiftKey && !e.ctrlKey
         ? { x: e.clientX, y: e.clientY }
@@ -80,7 +117,8 @@ export function viewport({ camera, renderer, stage, scene, current, select }) {
     if (!start) return;
     start = null;
     const hit = hitAt(e);
-    if (hit) select(hit);
+    const key = hit && identify(hit);
+    if (key) select(key);
   });
   canvas.addEventListener("dblclick", (e) => {
     const hit = hitAt(e);

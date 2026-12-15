@@ -41,6 +41,11 @@ for (const id of [...Object.keys(looks), ...footwear])
   });
 for (let i = 0; i < 3; i++)
   items.push({ key: "Frame", id: "frame" + i, values: [], gender: i / 2 });
+import { cuts, pieces } from "../garments.js";
+for (const id of cuts) items.push({ id, key: "Cuts", values: [] });
+for (const [slot, ids] of Object.entries(pieces))
+  for (const id of ids)
+    items.push({ id: "part-" + id, slot, key: "Parts", values: [] });
 export const render = async (i) => {
   const { key, values, id } = items[i],
     body = ["Glutes", "Abdomen", "Body"].includes(key);
@@ -71,7 +76,18 @@ export const render = async (i) => {
       for (let a of p ? [g, p] : [g])
         d.modifiers[c.sliders[a].sliders[k].id] = 2 * v - 1;
   }
-  let h = await createCharacter(buildParams(d, c), {
+  const params = buildParams(d, c);
+  if (key === "Cuts") params.hair = id;
+  if (key === "Parts") {
+    const slot = items[i].slot;
+    Object.assign(params, {
+      outfit: "none",
+      top: "tank_top",
+      bottom: slot === "dress" ? "bikini_bottom" : "resort_shorts",
+      [slot === "dress" ? "top" : slot]: id.slice(5),
+    });
+  }
+  let h = await createCharacter(params, {
     colors: body ? { top: "#424650", bottom: "#30343b" } : undefined,
     animations: "none",
     assetsUrl: "/assets/",
@@ -80,6 +96,15 @@ export const render = async (i) => {
   addVolume(h, d.weight, d);
   const [yaw, x, y, z] = {
     Frame: [-0.29, -0.02, h.height * 0.139, h.height * 0.705],
+    Cuts: [-0.29, -0.014, 0.125, 0.73],
+    Parts: [
+      -0.22,
+      0,
+      h.height *
+        { top: 0.31, jacket: 0.35, bottom: 0.66, dress: 0.5 }[items[i].slot],
+      h.height *
+        { top: 1.24, jacket: 1.47, bottom: 1.72, dress: 2.28 }[items[i].slot],
+    ],
     Clothes: [-0.22, 0, h.height * 0.49, h.height * 2.32],
     Shoes: [-0.75, 0, h.height - 0.151, 1.33],
     Nose: [-0.64, -0.084, 0.132, 0.298],
