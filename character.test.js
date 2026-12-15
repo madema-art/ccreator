@@ -891,3 +891,106 @@ test("light maps update for hair and stance, stay cached on repeat, and skip mat
   lights({ ...hero, atlas: { chest: {} } }, 0.7);
   assert.equal(renderer.shadowMap.enabled, false);
 });
+
+import { basePieces, basicFit, fittingSettings, setTopless } from "./basics.js";
+import { removeGarment } from "./matte.js";
+
+test("the micro set has independent finishes and a narrower cut than the minimal brief", () => {
+  const data = {
+    ...initial,
+    weight: 0.5,
+    outfit: "none",
+    layers: {},
+    basics: { top: { color: "#997742" }, bottom: { opacity: 0.52 } },
+  };
+  const params = buildParams(data, catalog);
+  const fit = basicFit(data, params);
+  assert.equal(fit.upper.color, "#997742");
+  assert(fit.matte);
+  assert(!("basics" in params));
+  const bottom = fittedBrief(data, params);
+  assert.equal(bottom.opacity, 0.52);
+  assert.notEqual(bottom.color, fit.upper.color);
+  const lower = (piece, width) =>
+    cutDistances(0.016, -0.061, 0.02, 0.08, width, piece)[1];
+  assert(lower(bottom, 0.5) < lower(lingerie.minimal, 0.5));
+  assert(lower(bottom, 0) < 0 && lower(bottom, 1) > 0);
+  for (const z of [-0.04, 0, 0.04, 0.08])
+    assert(cutDistances(0, -0.06, z, 0.08, 0, bottom).every((d) => d > 0));
+  assert.deepEqual(
+    basePieces({
+      ...data,
+      layers: { top: "bikini_top", bottom: "bikini_bottom" },
+    }),
+    {},
+  );
+});
+test("a topless fitting restores upper layers and leaves the trousers, footwear and accessories alone", () => {
+  const data = {
+    ...initial,
+    outfit: "street",
+    layers: { jacket: "techwear_jacket" },
+    shoes: "heels",
+    accessories: ["sport_socks"],
+  };
+  const before = structuredClone(data);
+  setTopless(data, true);
+  const current = fittingSettings(data);
+  const params = buildParams(current, catalog);
+  assert.equal(params.bottom, "baggy_jeans");
+  assert.equal(params.jacket, "none");
+  assert.equal(params.top, "bikini_top");
+  assert.equal(params.shoes, "heels");
+  const fit = basicFit(current, params);
+  assert(fit.matte && !fit.upper);
+  for (const id of ["Bikini top", "Bikini strings"])
+    assert(removeGarment(id, fit));
+  for (const id of [
+    "Skin",
+    "Bikini bottom",
+    "Bikini waist ties",
+    "Fitted brief",
+  ])
+    assert(!removeGarment(id, fit));
+  setTopless(data, false);
+  assert.deepEqual(data, before);
+});
+test("a fitted set restores its support after inspection, and new bras exit inspection", () => {
+  const d = { ...initial, outfit: "none", layers: {}, breastFirmness: 0.22 };
+  wear(d, ["lift", "string"]);
+  const before = structuredClone(d);
+  setTopless(d, true);
+  const view = fittingSettings(d);
+  assert.equal(buildParams(view, catalog).breastFirmness, 0.22);
+  assert.equal(selection(view, "brief").id, "string");
+  assert(!selection(view, "bra"));
+  setTopless(d, false);
+  assert.deepEqual(d, before);
+  assert(buildParams(d, catalog).breastFirmness > 0.22);
+  setTopless(d, true);
+  wear(d, ["bloom"]);
+  assert(!d.layers.topless);
+});
+test("save files validate both independent micro pieces and the fitting toggle", () => {
+  const base = { ...initial, layers: {}, basics: {} };
+  const custom = {
+    ...base,
+    layers: { topless: true },
+    basics: {
+      top: { trim: "#aabbcc", coverage: 0.1 },
+      bottom: { opacity: 0, rise: 1, fabric: "Lace" },
+    },
+  };
+  assert.deepEqual(unpack(preset(custom, "Fitting"), base).data, custom);
+  for (const patch of [
+    { layers: { topless: 1 } },
+    ...[
+      { rise: 2 },
+      { color: "red" },
+      { coverage: -1 },
+      { fabric: "Fake" },
+      { opacity: 1.1 },
+    ].map((bottom) => ({ basics: { bottom } })),
+  ])
+    assert.throws(() => unpack(preset({ ...base, ...patch }, "Invalid"), base));
+});

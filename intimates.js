@@ -391,6 +391,7 @@ export function wear(data, ids, replace = false) {
   const chosen = (l.lingerie ??= {});
   for (const id of ids) {
     const { slot } = pieces[id];
+    if (["bra", "body", "slip"].includes(slot)) delete l.topless;
     delete l["hide" + slot];
     if (slot === "bra") delete l.hidetop;
     if (slot === "brief") delete l.hidebottom;

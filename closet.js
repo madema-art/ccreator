@@ -52,12 +52,19 @@ export function wardrobePanel(ui, data, gallery, edit) {
       "p",
       data.outfit === noClothing
         ? "No clothing · Barefoot"
-        : "Bikini · Barefoot",
+        : data.layers.topless
+          ? "Topless · Micro bottom"
+          : "Micro set · Barefoot",
     );
   if (l.solo)
     button(root, "Show all layers", () => change(() => delete l.solo));
   const editors = {};
   for (const [slot, id] of Object.entries(items)) {
+    if (
+      l.topless &&
+      ["bra", "top", "slip", "body", "dress", "jacket", "Outfit"].includes(slot)
+    )
+      continue;
     const row = el(root, "article", null, "worn"),
       image = el(row, "img");
     const piece = lingerie[id];
@@ -100,7 +107,7 @@ export function wardrobePanel(ui, data, gallery, edit) {
     "p",
     data.outfit === noClothing
       ? "Choose a piece to dress your character again."
-      : "Dresses replace tops and bottoms while visible. Empty top and bottom slots use the bikini. Export uses the visible layers.",
+      : "Dresses replace tops and bottoms while visible. Edit the default pieces above. Topless temporarily hides upper layers. Export uses the visible layers.",
   );
   for (const [slot, label] of Object.entries(slots)) {
     const box = (editors[slot] = section(label));
@@ -137,6 +144,7 @@ export function wardrobePanel(ui, data, gallery, edit) {
           delete l.solo;
           delete l.hideOutfit;
           delete l["hide" + slot];
+          if (slot !== "bottom") delete l.topless;
           l[slot] = id.slice(5);
           if (l.lingerie && l[slot] === "bikini_top") delete l.lingerie.bra;
           if (l.lingerie && l[slot] === "bikini_bottom")

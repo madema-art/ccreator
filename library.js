@@ -85,6 +85,33 @@ export function unpack(file, base) {
         throw Error("Invalid makeup");
     }
   }
+  if (copy.basics) {
+    if (!record(copy.basics)) throw Error("Invalid base layers");
+    for (const [slot, finish] of Object.entries(copy.basics)) {
+      if (!["top", "bottom"].includes(slot) || !record(finish))
+        throw Error("Invalid base piece");
+      for (const [key, value] of Object.entries(finish)) {
+        const valid = ["color", "trim"].includes(key)
+          ? typeof value === "string" && hex(value)
+          : key === "fabric"
+            ? textiles.includes(value)
+            : [
+                "coverage",
+                "opacity",
+                ...(slot === "bottom" ? ["rise"] : []),
+              ].includes(key) &&
+              Number.isFinite(value) &&
+              value >= 0 &&
+              value <= 1;
+        if (!valid) throw Error("Invalid base finish");
+      }
+    }
+  }
+  if (
+    copy.layers?.topless !== undefined &&
+    typeof copy.layers.topless !== "boolean"
+  )
+    throw Error("Invalid top visibility");
   if (copy.shoeStyle) {
     for (const [id, style] of Object.entries(copy.shoeStyle)) {
       if (

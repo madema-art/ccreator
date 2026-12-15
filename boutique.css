@@ -198,3 +198,46 @@
 .fitting label output:empty {
   display: none;
 }
+
+.baseActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.baseActions button {
+  border: 1px solid #44454a;
+  background: #25262b;
+  border-radius: 10px;
+  min-height: 38px;
+  font-weight: 650;
+  font-size: 13px;
+}
+.baseActions button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #393029;
+}
+.baseFold summary:before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--fabric);
+  border: 1px solid #ffffff45;
+  margin-right: 9px;
+  vertical-align: middle;
+}
+.baseFold .fitting {
+  margin: 0 0 10px;
+}
+.baseFold .dyes {
+  margin-top: 0;
+}
+.baseFold .chips {
+  margin: 12px 0 0;
+}
+.baseFold + .removeOutfit {
+  margin-top: 12px;
+}

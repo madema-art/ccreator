@@ -189,12 +189,26 @@ export async function exportAccessory(mesh, json, append, joint) {
   const view = append(new Uint8Array(await image.arrayBuffer()));
   const source =
     json.images.push({ bufferView: view, mimeType: "image/png" }) - 1;
-  const index = json.textures.push({ source }) - 1;
+  // glTF defaults to REPEAT, while the cup border and other cropped
+  // patterns use edge clamping. Match each axis of the preview material.
+  const wrap = (mode) =>
+    mode === T.RepeatWrapping
+      ? 10497
+      : mode === T.MirroredRepeatWrapping
+        ? 33648
+        : 33071;
+  const sampler =
+    (json.samplers ??= []).push({
+      wrapS: wrap(m.map.wrapS),
+      wrapT: wrap(m.map.wrapT),
+    }) - 1;
+  const index = json.textures.push({ source, sampler }) - 1;
   const material =
     json.materials.push({
       name: m.name,
       doubleSided: m.side === T.DoubleSide,
-      alphaMode: m.transparent ? "BLEND" : "OPAQUE",
+      alphaMode: m.transparent ? "BLEND" : m.alphaTest ? "MASK" : "OPAQUE",
+      ...(m.alphaTest && !m.transparent ? { alphaCutoff: m.alphaTest } : {}),
       pbrMetallicRoughness: {
         baseColorTexture: { index },
         baseColorFactor: [...m.color.toArray(), m.opacity],

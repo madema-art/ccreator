@@ -2,7 +2,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
 import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
-import { boutique, shoePanel, editPiece } from "./boutique.js";
+import { basicPanel, boutique, shoePanel, editPiece } from "./boutique.js";
 import { salon } from "./salon.js";
 import { coiffure } from "./coiffure.js";
 import { cuts } from "./garments.js";
@@ -19,7 +19,7 @@ import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
 import { stanceRig, pelvisPanel, pelvisFields } from "./stance.js";
 import { bodyHair, bake } from "./fur.js";
-import { applyMatte } from "./matte.js";
+import { fittingSettings, setTopless } from "./basics.js";
 import { areolaPanel } from "./areola-panel.js";
 import { drape } from "./drape.js";
 import { addVolume } from "./volume.js";
@@ -37,6 +37,7 @@ const data = {
   ...defaults,
   portraits: { a: 0, b: 1, target: "a", amount: 0 },
   layers: {},
+  basics: { top: {}, bottom: {} },
   shoeStyle: {},
   accessories: [],
   earrings: "none",
@@ -202,7 +203,7 @@ function dispose(root) {
     }
   });
 }
-function shapeKey(settings = data) {
+function shapeKey(settings = fittingSettings(data)) {
   const { surface, skinTint, portraits, stance, hairDesign, ...shape } =
     settings;
   if (Object.hasOwn(salon, shape.hair)) {
@@ -231,6 +232,7 @@ function finishSkin(model, settings) {
   const key = JSON.stringify([settings.surface, settings.skinTint]);
   if (model.surfaceKey === key) return;
   model.atlas.nipples?.update(settings.surface.areola);
+  model.updateCups?.();
   paintSurface(model, settings);
   model.surfaceKey = key;
 }
@@ -245,7 +247,7 @@ async function update() {
   do {
     current = revision;
     try {
-      const settings = snapshot();
+      const settings = fittingSettings(snapshot());
       const { stance } = settings;
       const key = shapeKey(settings);
       if (hero?.key === key) {
@@ -259,7 +261,7 @@ async function update() {
         continue;
       }
       const weight = settings.weight;
-      let next = await createCharacter(buildParams(data, catalog), {
+      let next = await createCharacter(buildParams(settings, catalog), {
         assetsUrl: "/assets/",
         animations: "none",
         detail: "high",
@@ -272,8 +274,7 @@ async function update() {
       addVolume(next, weight, settings);
       next.atlas.refit?.();
       delete next.atlas.refit;
-      if (settings.outfit === noClothing) applyMatte(next);
-      else drape(next, settings);
+      if (settings.outfit !== noClothing) drape(next, settings);
       styleHair(next, settings);
       next.pose = stanceRig(next);
       next.pose(stance);
@@ -761,6 +762,8 @@ function panel() {
       if (tab === "Shoes") data.shoeStyle = {};
       if (tab === "Wardrobe" || tab === "Outfit") {
         data.layers = {};
+        data.basics = { top: {}, bottom: {} };
+        data.gusset = 0.5;
         data.outfit = "none";
       }
       if (tab === "Pelvis") {
@@ -790,6 +793,14 @@ function panel() {
   extraPanel(aside, fields);
   const kit = ui(aside, { change, remember, sync });
   if (["Outfit", "Wardrobe", "Lingerie"].includes(tab)) {
+    function inspectChest() {
+      openTab("Breasts");
+      refresh.focus("chest");
+      const fold = $("aside .areola");
+      fold.open = true;
+      fold.scrollIntoView({ block: "start" });
+    }
+    basicPanel(kit, data, inspectChest);
     const active =
       data.outfit === noClothing &&
       data.shoes === "none" &&
@@ -810,18 +821,29 @@ function panel() {
     if (data.outfit === noClothing) {
       const previous = history.findLast((entry) => entry.outfit !== noClothing);
       const note = kit.el(aside, "div", null, "outfitNote");
-      kit.button(note, "Edit areolas", () => {
-        openTab("Breasts");
-        refresh.focus("chest");
-        const fold = $("aside .areola");
-        fold.open = true;
-        fold.scrollIntoView({ block: "start" });
-      });
+      kit.button(note, "Edit areolas", inspectChest);
       if (previous)
         kit.button(note, "Restore outfit", () =>
           change(() => restoreOutfit(data, previous)),
         );
     }
+  }
+  if (tab === "Breasts" && data.outfit !== noClothing) {
+    const row = kit.el(aside, "div", null, "baseActions");
+    const on = !!data.layers.topless;
+    kit.button(
+      row,
+      on ? "Restore top" : "Topless",
+      () => {
+        change(() => setTopless(data, !on));
+        if (!on) {
+          refresh.focus("chest");
+          $("aside .areola").open = true;
+        }
+      },
+      on,
+    );
+    kit.button(row, "Focus chest", () => refresh.focus("chest"));
   }
   if (tab === "Lingerie") boutique(kit, data, panel);
   if (tab === "Shoes") shoePanel(kit, data);
@@ -906,15 +928,19 @@ function panel() {
             (k !== "outfit" ||
               (data.shoes === "none" &&
                 !data.layers.lingerie &&
-                !data.layers.top &&
-                !data.layers.bottom &&
+                !data.layers.topless &&
+                data.layers.top === "bikini_top" &&
+                data.layers.bottom === "bikini_bottom" &&
                 !data.layers.dress &&
                 !data.layers.jacket)),
         );
         b.onclick = () =>
           change(() => {
             equip(data, k, "none");
-            if (k === "outfit") data.shoes = "none";
+            if (k === "outfit") {
+              data.shoes = "none";
+              data.layers = { top: "bikini_top", bottom: "bikini_bottom" };
+            }
           });
         aside.append(b);
       }
@@ -1062,6 +1088,7 @@ function pickFeature(hit) {
   let key = "Face";
   const material = hit.object.material.name;
   if (hit.object === hero.drape) return "Lingerie";
+  if (hit.object === hero.cups) return "Breasts";
   if (hit.object === hero.brief) return "Pelvis";
   if (/brow/i.test(material)) return "Brows";
   if (/eyelash/i.test(material)) return "Makeup";
@@ -1273,7 +1300,11 @@ function guided() {
       ],
       ["Age", ageYears(data.age) + " years", 3],
       ["Hair", itemName(data.hair), 14],
-      ["Outfit", data.outfit === "none" ? "Bikini" : itemName(data.outfit), 16],
+      [
+        "Outfit",
+        data.outfit === "none" ? "Micro set" : itemName(data.outfit),
+        16,
+      ],
     ]) {
       const link = document.createElement("button");
       link.className = "review";
@@ -1410,7 +1441,7 @@ function guided() {
       if (key !== "Hair")
         list.unshift({
           id: "none",
-          name: key === "Outfit" ? "Bikini" : "Barefoot",
+          name: key === "Outfit" ? "Micro set" : "Barefoot",
         });
       if (key === "Outfit")
         list.unshift({ id: noClothing, name: itemName(noClothing) });

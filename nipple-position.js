@@ -45,7 +45,7 @@ function surfaceAt(samples, u, v) {
   return { point, normal };
 }
 
-export function bindNipples({ position, normal, uv }, frames) {
+export function bindNipples({ position, normal, uv, restNormal }, frames) {
   const patches = frames.map((frame) => {
     const { x, y } = frame;
     const vertices = [];
@@ -135,6 +135,11 @@ export function bindNipples({ position, normal, uv }, frames) {
         normal.setXYZ(i, out.x, out.y, out.z);
       }
     }
+    // A fitted lower layer stores neutral normals for pose resets and export.
+    // Update only the edited chest, leaving any posed leg normals out.
+    if (restNormal)
+      for (const { moving } of patches)
+        for (const { i } of moving) restNormal.copyAt(i, normal, i);
     position.needsUpdate = normal.needsUpdate = uv.needsUpdate = true;
   }
 

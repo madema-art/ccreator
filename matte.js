@@ -31,18 +31,27 @@ export async function matteAtlas(bitmap) {
   return createImageBitmap(canvas);
 }
 
-const garment = (name) => /^Bikini\b/.test(name);
+export function removeGarment(name, fit) {
+  if (fit.bare) return /^Bikini\b/.test(name);
+  return fit.removeTop && (name === "Bikini top" || name === "Bikini strings");
+}
 
 // Use the studio lights on a plain diffuse surface. Keep the original
 // rig, sculpted normals and UVs so edits and poses still move the detail.
-export function applyMatte(hero) {
+export function applyMatte(hero, fit) {
   const { material } = hero.atlas;
-  const matte = new MeshLambertMaterial({ name: "Skin", map: material.map });
+  const matte =
+    fit.matte &&
+    new MeshLambertMaterial({
+      name: "Skin",
+      map: material.map,
+      vertexColors: material.vertexColors,
+    });
   const remove = [];
   hero.scene.traverse((o) => {
     if (!o.isMesh) return;
-    if (garment(o.material.name)) remove.push(o);
-    if (o.material !== material) return;
+    if (removeGarment(o.material.name, fit)) remove.push(o);
+    if (!matte || o.material !== material) return;
     hero.atlas.chest = chestFrames(o.geometry.attributes);
     hero.atlas.nipples = bindNipples(o.geometry.attributes, hero.atlas.chest);
     o.material = matte;
@@ -52,16 +61,17 @@ export function applyMatte(hero) {
     o.geometry.dispose();
     o.material.dispose();
   }
+  if (!matte) return;
   material.dispose();
   hero.atlas.material = matte;
 }
 
-export function exportMatte(json) {
+export function exportMatte(json, fit) {
   const ids = new Map();
   json.materials = json.materials.filter((m, i) => {
-    if (garment(m.name)) return false;
+    if (removeGarment(m.name, fit)) return false;
     ids.set(i, ids.size);
-    if (m.name === "Skin") {
+    if (fit.matte && m.name === "Skin") {
       delete m.normalTexture;
       delete m.occlusionTexture;
       const pbr = m.pbrMetallicRoughness;

@@ -16,17 +16,18 @@ export function areolaPanel(
   previous,
   focus,
 ) {
-  const box = section("Areolas", data.outfit === noClothing);
+  const exposed = data.outfit === noClothing || data.layers.topless;
+  const box = section("Areolas", exposed);
   box.classList.add("areola");
   const actions = el(box, "div", null, "chips");
-  if (data.outfit !== noClothing) {
+  if (!exposed) {
     button(actions, "Preview without clothing", () => {
       change(() => equip(data, "outfit", noClothing));
       focus();
     });
   } else {
     button(actions, "Focus", focus);
-    if (previous)
+    if (data.outfit === noClothing && previous)
       button(actions, "Restore outfit", () =>
         change(() => restoreOutfit(data, previous)),
       );

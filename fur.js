@@ -1,7 +1,9 @@
 import { refinePelvis } from "./contour.js";
 import { tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
-import { matteAtlas, exportMatte } from "./matte.js";
+import { basicFit } from "./basics.js";
+import { fitCups } from "./cups.js";
+import { applyMatte, matteAtlas, exportMatte } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
 import { legacyShoe } from "./intimates.js";
 import { exportAccessory, exportGeometry } from "./drape.js";
@@ -69,7 +71,9 @@ export async function bodyHair(hero, settings) {
   const skin = json.materials[mat];
   // A missing garment must never cause a gap in coverage. Only back up
   // a piece if fitting failed, never paint a second layer under a mesh.
+  const fit = basicFit(settings, hero.params);
   const missingTop =
+    !fit.removeTop &&
     settings.outfit !== noClothing &&
     hero.params.top === "bikini_top" &&
     !json.materials.some((m) => m.name === "Bikini top");
@@ -88,14 +92,20 @@ export async function bodyHair(hero, settings) {
       type: image.mimeType,
     }),
   );
-  if (settings.outfit === noClothing) bitmap = await matteAtlas(bitmap);
+  if (fit.matte) bitmap = await matteAtlas(bitmap);
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   const samples = [];
   // Keep clothing and hair on a separate layer so color edits never recolor them.
-  hero.atlas = { bitmap, overlay: canvas, samples, canvas: canvas.cloneNode() };
+  hero.atlas = {
+    fit,
+    bitmap,
+    overlay: canvas,
+    samples,
+    canvas: canvas.cloneNode(),
+  };
   hero.atlas.canvas.width = w;
   hero.atlas.canvas.height = h;
   ctx.strokeStyle = settings.bodyTint;
@@ -160,6 +170,8 @@ export async function bodyHair(hero, settings) {
         hip,
         cup: top && attr(top.indices),
       });
+      if (fit.removeTop || fit.matte) applyMatte(hero, fit);
+      if (fit.upper && fit.upper.opacity > 0) fitCups(hero, fit.upper);
     };
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i],
@@ -334,7 +346,8 @@ export async function bake(hero) {
     );
   }
   const sourceAtlas = json.bufferViews[image.bufferView];
-  if (hero.atlas.chest) exportMatte(json);
+  if (hero.atlas.fit.removeTop || hero.atlas.fit.matte)
+    exportMatte(json, hero.atlas.fit);
   if (hero.atlas.fitted) removeExportPanels(json);
   image.bufferView = append(png);
   image.mimeType = "image/png";
@@ -345,7 +358,9 @@ export async function bake(hero) {
     );
     Object.assign(skinPart, exportGeometry(snapshot, json, append));
   }
-  if (hero.brief) await exportAccessory(hero.brief, json, append);
+  if (hero.cups) await exportAccessory(hero.cups, json, append);
+  if (hero.brief && hero.brief.material.opacity > 0)
+    await exportAccessory(hero.brief, json, append);
   if (hero.drape) await exportAccessory(hero.drape, json, append, "Hips");
   if (hero.salon) await exportAccessory(hero.salon, json, append, "Head");
   json.buffers[0].byteLength = size;

@@ -1,10 +1,13 @@
+import { basePieces, basicBrief } from "./basics.js";
 import { selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
 
 // Fitted cuts follow the skinned surface, including the underside.
-// Use the original string bikini for the unedited, standard-size base look.
+// Explicit bikini selections keep their original cut at standard sizes.
 export function fittedBrief(data, params) {
   if (params.bottom !== "bikini_bottom" || data.outfit === noClothing) return;
+  const { bottom } = basePieces(data);
+  if (bottom) return basicBrief(bottom);
   const chosen = selection(data, "brief");
   if (chosen) return chosen;
   const slip = selection(data, "slip"),

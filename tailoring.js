@@ -17,11 +17,17 @@ export function cutDistances(x, y, z, span, width, item) {
   const high = rise - (item.minimal ? 0.048 : 0.027) * smooth(1 - u / 0.105);
   const band = item.band ?? 0.004;
   const arch = smooth((z / span - 0.22) / 0.62);
-  const bridge =
-    (0.0075 + 0.016 * width) * (0.74 + 0.26 * front) +
-    0.007 * arch +
-    (item.id === "string" ? 0.003 : 0);
-  const flare = item.id === "thong" ? 0.18 + 0.32 * front : 0.21 + 0.46 * front;
+  const micro = item.id === "micro";
+  const bridge = micro
+    ? (0.0045 + 0.015 * width) * (0.72 + 0.28 * front) + 0.003 * arch
+    : (0.0075 + 0.016 * width) * (0.74 + 0.26 * front) +
+      0.007 * arch +
+      (item.id === "string" ? 0.003 : 0);
+  const flare = micro
+    ? 0.09 + 0.08 * item.coverage + (0.17 + 0.31 * item.coverage) * front
+    : item.id === "thong"
+      ? 0.18 + 0.32 * front
+      : 0.21 + 0.46 * front;
   const center = -0.061 + (u - bridge) / flare;
   return [high - y, Math.max(y - high + band, (y - center) * flare)];
 }
@@ -47,7 +53,7 @@ function clip(poly, axis) {
 }
 
 // The first few millimetres of the texture are binding, a line of stitches
-// and a recessed join. The backing stays opaque at every finish setting.
+// and a recessed join. The micro cut sets opacity on the whole material.
 function textile(item) {
   const size = 512,
     canvas = document.createElement("canvas");
@@ -61,7 +67,10 @@ function textile(item) {
         u = (x / size) * 3,
         v = y / size;
       const band = mm < 1.85;
-      const a = band ? 1 : Math.min(1, weave(item.fabric, u, v)) * item.opacity;
+      const a = band
+        ? 1
+        : Math.min(1, weave(item.fabric, u, v)) *
+          (item.id === "micro" ? 1 : item.opacity);
       const thread = mm > 0.75 && mm < 1.13 && y % 40 < 26;
       const light = thread
         ? 1.38
@@ -169,7 +178,11 @@ export function tailor(hero, settings, item, { mesh, points, faces, span }) {
     g.setAttribute(name, new T.Float32BufferAttribute(values, size));
   g.setAttribute("skinIndex", new T.Uint16BufferAttribute(joints, 4));
   g.setIndex(indices);
+  const opacity = item.id === "micro" ? item.opacity : 1;
   const material = new T.MeshStandardMaterial({
+    opacity,
+    transparent: opacity < 1,
+    depthWrite: opacity === 1,
     name: "Fitted brief",
     vertexColors: true,
     map: textile(item),

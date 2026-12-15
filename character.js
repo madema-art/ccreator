@@ -29,6 +29,7 @@ export function buildParams(data, catalog) {
     portraits,
     stance,
     gusset,
+    basics,
     hairDesign,
     ...p
   } = structuredClone(data);

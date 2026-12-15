@@ -227,3 +227,94 @@ export function shoePanel(ui, data) {
   }
   colors(ui, editor, style, current?.color ?? "#ffffff", "Shoe color");
 }
+
+import {
+  basePieces,
+  baseStyle,
+  fittingSettings,
+  setTopless,
+} from "./basics.js";
+import { noClothing } from "./wardrobe.js";
+
+export function basicPanel(ui, data, focus) {
+  const { root, el, section, button, control, change } = ui;
+  const on = !!data.layers.topless;
+  const row = el(root, "div", null, "baseActions");
+  const active = basePieces(fittingSettings(data));
+  button(
+    row,
+    "Micro set",
+    () => change(() => equip(data, "outfit", "none")),
+    !!active.top && !!active.bottom,
+  );
+  button(
+    row,
+    on ? "Restore top" : "Topless",
+    () => change(() => setTopless(data, !on)),
+    on,
+  );
+  if (on) {
+    const note = el(root, "div", null, "outfitNote");
+    button(note, "Inspect breasts", focus);
+  }
+  if (data.outfit === noClothing) return;
+  for (const slot of ["top", "bottom"]) {
+    if (!active[slot]) continue;
+    const top = slot === "top",
+      title = top ? "Micro top" : "Micro bottom";
+    const box = section(title);
+    box.classList.add("baseFold");
+    const style = (data.basics[slot] ??= {});
+    const editor = el(box, "section", null, "fitting");
+    const summary = box.firstChild;
+    summary.style.setProperty("--fabric", active[slot].color);
+    colors(ui, editor, style, baseStyle.color, title + " color");
+    editor
+      .querySelector("input[type=color]")
+      .addEventListener("input", () =>
+        summary.style.setProperty("--fabric", style.color),
+      );
+    select(ui, editor, "Fabric", textiles, style, "fabric", baseStyle.fabric);
+    control(
+      editor,
+      style,
+      "trim",
+      title + " trim",
+      style.color ?? baseStyle.color,
+      true,
+    );
+    control(editor, style, "opacity", title + " opacity", 1);
+    control(
+      editor,
+      style,
+      "coverage",
+      top ? "Cup coverage" : "Panel coverage",
+      baseStyle.coverage,
+    );
+    if (!top) {
+      control(editor, style, "rise", "Waist height", 0.4);
+      control(editor, data, "gusset", "Gusset width");
+    }
+    el(
+      editor,
+      "p",
+      "Opacity runs from 0 (clear) to 100 (solid). Sheer pieces use matte skin.",
+    );
+    const tools = el(editor, "div", null, "chips");
+    if (active.top && active.bottom)
+      button(tools, "Match colors", () =>
+        change(() => {
+          const other = (data.basics[top ? "bottom" : "top"] ??= {});
+          other.color = style.color ?? baseStyle.color;
+          if (style.trim) other.trim = style.trim;
+          else delete other.trim;
+        }),
+      );
+    button(tools, "Reset " + (top ? "top" : "bottom"), () =>
+      change(() => {
+        data.basics[slot] = {};
+        if (!top) data.gusset = 0.5;
+      }),
+    );
+  }
+}
