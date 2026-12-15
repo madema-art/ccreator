@@ -25,6 +25,8 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 
 ## Explore the full editor
 
+**Add face reference** is available in the starting-face step and in **Face**. Choose or drop a JPG, PNG, WebP or AVIF photo for manual comparison. Drag and zoom the photo beside the model, or choose **Overlay** and adjust opacity. In the overlay, **Move model** passes gestures through to the character. Switch back with **Move photo**. The photo stays in memory in this tab and clears when you remove it, reload or switch characters. It stays out of saved characters and exports.
+
 **Face** has 10 female and 10 male starting templates. These can change frame, skin, eyes and facial details. **Facial heritage** offers a separate gallery of fictional individuals. Choose slot A or B, pick a portrait, then blend their facial structures. These choices leave colors and body frame alone. The examples are artistic starting points and do not predict appearance from ancestry.
 
 **Describe your character** recognizes English keywords locally. Try “tall white male, 260 lbs, short blond hair parted to the side, 52 years old, Dutch heritage”. Weight estimates use stature and build, and heritage stays a note. Review the matched traits. Age ranges from 18 to 90.
@@ -47,6 +49,6 @@ Keep the editable Forma file to change pieces later. In GLB files, hosiery and f
 
 ## Development
 
-See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs` and `node scripts/check-boutique.mjs`.
+See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs`, `node scripts/check-boutique.mjs` and `node scripts/check-reference.mjs`.
 
 [Ara3D](https://www.npmjs.com/package/ara3d) provides the rigged generator and GLB export. [ara3d-data](https://www.npmjs.com/package/ara3d-data) identifies its MakeHuman data as CC0. Gallery renders were produced from these resources. Icons are from Lucide. Manrope and Newsreader are served locally via Fontsource under the SIL Open Font License. Review the provenance of additional assets before distributing them.

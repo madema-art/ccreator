@@ -1,0 +1,190 @@
+#modelView {
+  inset: 0;
+  z-index: 0;
+}
+#referencePicker {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 13px 14px;
+  border: 1px dashed #816b50;
+  background: #302a25;
+  color: var(--gold);
+  gap: 12px;
+  margin-bottom: 18px;
+}
+#referencePicker > * {
+  pointer-events: none;
+}
+#referencePicker small {
+  display: block;
+  color: #d3c6bb;
+  font:
+    500 11px/1.6 "Manrope Variable",
+    sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  margin-top: 2px;
+}
+#referencePicker:hover,
+#referencePicker.dragging {
+  background: #43362a;
+  border-color: var(--gold);
+}
+.comparing :is(footer, #viewLabel),
+main:has(#showReference:not([hidden])) #viewLabel {
+  display: none;
+}
+.splitView #modelView {
+  left: 50%;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    #827774,
+    #534f50 48%,
+    #29292e
+  );
+}
+#reference {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  container-type: size;
+}
+.photoSurface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.photoSurface:not([inert]) {
+  pointer-events: auto;
+}
+.photoSurface:active {
+  cursor: grabbing;
+}
+.photoSurface img {
+  /* The photo keeps the same fitted dimensions when centered over the model. */
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(50cqw, calc(100cqh * var(--ratio)));
+  height: auto;
+  pointer-events: none;
+}
+.splitView .photoSurface {
+  right: 50%;
+  background: #242426;
+  border-right: 1px solid #ffffff38;
+}
+#reference > span:not(.photoSurface, [hidden]),
+#showReference:not([hidden]),
+#refError:not(:empty) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 24px;
+  color: #f3efeb;
+  background: #18191de6;
+  border: 1px solid #ffffff26;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 4px 20px #0002;
+  pointer-events: auto;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#refError:empty {
+  display: none;
+}
+#reference button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px;
+  border-radius: 18px;
+  color: #e5e2de;
+}
+#reference button[aria-pressed] {
+  padding-inline: 12px;
+}
+#reference button[aria-pressed="true"] {
+  color: #251c15;
+  background: var(--gold);
+}
+.refBar,
+.refAdjust,
+.refZoom {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.refBar {
+  top: 12px;
+}
+.refAdjust {
+  top: 62px;
+}
+.refAdjust label {
+  padding-left: 10px;
+  gap: 12px;
+}
+.refAdjust input[type="range"] {
+  width: 92px;
+  margin: 0 12px 0 0;
+}
+#reference #refMove {
+  color: var(--gold);
+  background: #43372e;
+  padding-inline: 10px;
+}
+.refZoom {
+  bottom: 16px;
+}
+.splitView .refZoom {
+  left: 25%;
+}
+.comparing #status {
+  top: auto;
+  bottom: 74px;
+  z-index: 3;
+  pointer-events: none;
+}
+.comparing #tools {
+  z-index: 3;
+}
+#showReference:not([hidden]) {
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 10px 15px;
+  gap: 8px;
+  color: var(--gold);
+}
+#refError:not(:empty) {
+  bottom: 72px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  white-space: normal;
+  padding: 12px 16px;
+  justify-content: center;
+  color: #ffd2bc;
+  pointer-events: none;
+}
+@container (max-width: 440px) {
+  #reference button[aria-pressed] {
+    padding-inline: 8px;
+  }
+  .refBar {
+    top: 5px;
+  }
+  .refAdjust {
+    top: 54px;
+  }
+  .refZoom {
+    bottom: 6px;
+  }
+}

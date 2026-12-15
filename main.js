@@ -106,7 +106,7 @@ const icons = {
   Shield,
 };
 const $ = (s) => document.querySelector(s),
-  stage = $("main"),
+  stage = $("#modelView"),
   status = $("#status");
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(25, 1, 0.01, 50);
@@ -145,6 +145,7 @@ const shadow = new T.Mesh(
 );
 shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
+import { faceReference } from "./reference.js";
 import { viewport } from "./viewport.js";
 let hero,
   busy = false,
@@ -158,6 +159,7 @@ const refresh = viewport({
   identify: pickFeature,
   select: openTab,
 });
+const reference = faceReference($("main"), () => refresh.focus("reference"));
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -690,6 +692,7 @@ function panel() {
   if (tab === "Lingerie") boutique(kit, data, panel);
   if (tab === "Shoes") shoePanel(kit, data);
   if (tab === "Face") {
+    aside.append(reference.picker);
     description(aside);
     presets(aside);
     heritagePanel(ui(aside, { change, remember, sync }), data, portraits);
@@ -983,7 +986,9 @@ function move(index) {
   saveGuide();
   panel();
   $("aside").scrollTop = 0;
-  if (step >= 0) refresh.focus(steps[step][3]);
+  const mode = steps[step][3];
+  if (mode !== "head") reference.hide(true);
+  if (!reference.visible) refresh.focus(mode);
 }
 function finish() {
   step = -1;
@@ -991,9 +996,10 @@ function finish() {
   tab = "Face";
   panel();
   $("aside").scrollTop = 0;
-  refresh.focus("head");
+  if (!reference.visible) refresh.focus("head");
 }
 function begin() {
+  reference.clear();
   previous = { data: snapshot(), title: $("#title").value };
   Object.assign(data, structuredClone(base));
   $("#title").value = "New character";
@@ -1007,6 +1013,7 @@ function begin() {
 }
 function recover() {
   if (!previous) return;
+  reference.clear();
   Object.assign(data, structuredClone(base), previous.data);
   $("#title").value = previous.title;
   previous = null;
@@ -1020,6 +1027,7 @@ library(
   () => preset(snapshot(), $("#title").value),
   (file) => {
     const entry = unpack(file, base);
+    reference.clear();
     entry.data.age = Math.min(1, Math.max(ageValue(18), entry.data.age));
     previous = preset(snapshot(), $("#title").value);
     Object.assign(data, entry.data);
@@ -1064,6 +1072,7 @@ function guided() {
     $(".tracker").append(badge);
   });
   const pick = $("#pick");
+  if (key === "Face") pick.before(reference.picker);
   $("#back").disabled = !step;
   $("#back").onclick = () => move(step - 1);
   $("#next").onclick = () => (last ? finish() : move(step + 1));

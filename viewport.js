@@ -160,6 +160,15 @@ export function viewport({
     }
     const h = current().height;
     if (mode === "body") return fit();
+    if (mode === "reference") {
+      // Read the split view immediately, before the next ResizeObserver callback.
+      const aspect = stage.clientWidth / stage.clientHeight;
+      return frame(
+        new T.Vector3(0, h - 0.139, 0),
+        new T.Vector3(0, 0, 1),
+        0.82 * Math.max(1, 0.64 / aspect),
+      );
+    }
     if (mode === "head")
       return frame(
         new T.Vector3(0, h - 0.149, 0),
