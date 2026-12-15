@@ -1,3 +1,4 @@
+import { options, sections } from "../shaping.js";
 import { recipes, choices, groups } from "../features.js";
 import { buildParams } from "../character.js";
 import { addVolume } from "../volume.js";
@@ -22,34 +23,44 @@ for (let [x, y, z, p] of [
 export const items = Object.keys(recipes).flatMap((key) =>
   choices(key).map((item) => ({ ...item, key })),
 );
+for (const key of ["Glutes", "Abdomen"]) {
+  Object.values(options[key]).forEach((row, index) =>
+    items.push({
+      id: "pick-" + key + index,
+      key,
+      values: row.map((v, j) => [j, v / 100]),
+    }),
+  );
+}
 export const render = async (i) => {
   const { key, values } = items[i],
-    body = key === "Body";
+    body = ["Glutes", "Abdomen", "Body"].includes(key);
   let d = {
     gender: body ? 0.68 : 0,
     age: 0.5,
-    weight: 0.48,
+    weight: key === "Abdomen" ? 1.55 : 0.48,
     height: 0.5,
     muscle: 0.45,
     skin: "young_caucasian_female",
     hair: "ponytail01",
-    outfit: "female_casualsuit01",
+    outfit: body ? "none" : "female_casualsuit01",
     shoes: "shoes01",
     modifiers: {},
   };
   for (let [j, v] of values) {
-    let [, g, k, p] = groups[key][j + 1];
+    let [, g, k, p] = sections[key]?.[j] || groups[key][j + 1];
     if (typeof g === "string") d[g] = v;
     else
       for (let a of p ? [g, p] : [g])
         d.modifiers[c.sliders[a].sliders[k].id] = 2 * v - 1;
   }
   let h = await createCharacter(buildParams(d, c), {
+    colors: body ? { top: "#424650", bottom: "#30343b" } : undefined,
     animations: "none",
     assetsUrl: "/assets/",
     detail: "medium",
   });
-  addVolume(h, d.weight);
+  addVolume(h, d.weight, d);
   const [yaw, x, y, z] = {
     Nose: [-0.73, -0.096, 0.134, 0.32],
     Eyes: [0, 0.033, 0.108, 0.207],
@@ -59,6 +70,8 @@ export const render = async (i) => {
     Jaw: [-0.33, -0.028, 0.187, 0.395],
     Cheeks: [-0.48, 0.005, 0.143, 0.415],
     Forehead: [-0.58, -0.054, 0.065, 0.425],
+    Glutes: [-2, 0, h.height * 0.475, h.height * 0.98],
+    Abdomen: [-1.29, -0.04, h.height * 0.435, h.height * 1.17],
     Body: [-0.23, 0, h.height * 0.43, h.height * 1.65],
   }[key];
   scene.add(h.scene);

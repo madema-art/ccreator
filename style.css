@@ -474,3 +474,44 @@ aside h2 {
 .picker[data-feature="Body"] img {
   object-position: center 30%;
 }
+.parts {
+  margin-bottom: 20px;
+}
+.parts button {
+  padding: 10px 2px;
+  font-size: 13px;
+}
+.builds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0 0 22px;
+}
+.builds button,
+.basepick {
+  font-size: 13px;
+  background: #27282d;
+  border: 1px solid #38393f;
+  padding: 11px 4px;
+}
+.builds button[aria-pressed="true"],
+.basepick.active {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #393029;
+}
+.basepick {
+  width: 100%;
+  margin-bottom: 12px;
+}
+.builds button:has(img) {
+  flex-direction: column;
+  padding: 3px 3px 8px;
+  font-size: 12px;
+}
+.builds img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 5px;
+}

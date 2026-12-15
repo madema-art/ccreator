@@ -1,8 +1,16 @@
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
-export function addVolume(hero, weight) {
-  if (weight <= 0.68) return;
-  const intensity = Math.pow((weight - 0.68) / 1.12, 1.12);
+import { defaults } from "./shaping.js";
+export function addVolume(hero, weight, settings = {}) {
+  const shape = { ...defaults, ...settings };
+  if (
+    weight <= 0.68 &&
+    ["projection", "lift", "seatWidth", "roundness"].every(
+      (k) => shape[k] === 0.5,
+    )
+  )
+    return;
+  const intensity = Math.pow(Math.max(0, weight - 0.68) / 1.12, 1.12);
   const bytes = hero.glb;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const bin = 28 + view.getUint32(12, true);
@@ -29,25 +37,57 @@ export function addVolume(hero, weight) {
     norm = stream(attrs.NORMAL);
   const bounds = json.accessors[attrs.POSITION];
   const h = hero.height;
+  // Work in fractions of standing height. Bias the lower abdomen forward
+  // without multiplying its projection by the existing stomach depth.
   const bell = (x) => Math.exp(-x * x);
+  const gate = (x) => 0.5 + 0.5 * Math.tanh(x);
+  const reach = intensity * (0.6 + 0.8 * shape.bellyDepth);
   function offset(x, y, z, out) {
-    const level = y / h,
-      side = Math.abs(x) / h;
-    const belly = bell((level - 0.616) / 0.104),
-      hip = bell((level - 0.485) / 0.116);
-    const width = (0.87 * belly + 0.22 * hip) * intensity;
-    // Saturate lateral displacement beyond the torso to avoid folding the arms.
-    const lateral = Math.tanh(x / (h * 0.092)) * h * 0.104;
-    const local = bell((side / 0.16) ** 2);
-    const front = 1 + Math.tanh((z / h + 0.007) * 16) * 0.47;
-    out[0] = x + lateral * width * (0.22 + 0.78 * local);
-    out[1] = y - 0.019 * h * intensity * belly * local * front;
+    const u = x / h,
+      t = y / h,
+      v = z / h,
+      side = Math.abs(u);
+    const local = bell((side / 0.154) ** 2);
+    const front = gate((v - 0.016) * 29);
+    const waist = bell((t - 0.61) / 0.117);
+    const hip = bell((t - 0.487) / 0.115);
+    const lower = bell((t - 0.59) / 0.092);
+    const apron = bell((t - 0.509) / 0.101);
+    const pelvis = shape.pelvis * 2;
+    const lateral = Math.tanh(u / 0.092) * 0.104;
+    const rear = gate((-v - 0.012) * 42) * bell((side / 0.115) ** 4);
+    const center = 0.511 + (shape.lift - 0.5) * 0.052;
+    const seat = rear * bell((t - center) / (0.058 + shape.roundness * 0.04));
+    const projection = (shape.projection - 0.5) * 0.058;
+    const upper = rear * bell((t - 0.552) / 0.052);
+    const base = rear * bell((t - 0.48) / 0.05);
+    const glute =
+      (shape.lift - 0.5) * 0.022 * (upper - base) +
+      (shape.roundness - 0.5) * 0.021 * (base + upper - seat);
+    const width =
+      (0.66 * waist + 0.26 * hip + 0.12 * lower * pelvis) * intensity;
+    const sag =
+      front *
+      local *
+      intensity *
+      (0.015 + 0.05 * shape.hang) *
+      bell((t - 0.584) / 0.106);
+    out[0] =
+      x +
+      h *
+        (lateral * width * (0.17 + 0.83 * local) +
+          seat * u * (shape.seatWidth - 0.5) * 0.49);
+    out[1] = y - h * sag + h * seat * (shape.lift - 0.5) * 0.024;
     out[2] =
       z +
-      intensity *
-        local *
-        ((z + 0.013 * h) * (0.81 * belly + 0.31 * hip) * front +
-          0.014 * h * belly);
+      h *
+        (local *
+          front *
+          (reach * (0.052 * waist + 0.021 * lower) +
+            intensity * pelvis * 0.023 * apron) -
+          rear * intensity * (0.014 * hip + 0.008 * waist) -
+          projection * seat -
+          glute);
   }
   function warp(pos, norm, bounds) {
     const q = [],

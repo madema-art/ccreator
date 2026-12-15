@@ -106,7 +106,33 @@ await p.click('nav button:text("Body")');
 assert.equal(await p.inputValue("#slider4"), "52");
 await choose("Morbidly obese");
 assert.equal(await p.inputValue("#slider3"), "180");
-await p.waitForSelector("#export:enabled", { timeout: 45000 });
+const part = (label) =>
+  p.locator(".parts").getByRole("button", { name: label, exact: true }).click();
+const build = (label) =>
+  p
+    .locator(".builds")
+    .getByRole("button", { name: label, exact: true })
+    .click();
+await part("Abdomen");
+await build("Low & full");
+assert.equal(await p.inputValue("#slider1"), "84");
+await part("Glutes");
+await build("Lifted");
+assert.equal(await p.inputValue("#slider1"), "84");
+await p.fill("#slider1", "78");
+await selectTab("Hair");
+await part("Facial hair");
+await p.locator('button[title="Full beard"]').click();
+await part("Body hair");
+await build("Dense");
+assert.equal(await p.inputValue("#slider1"), "95");
+const draft = await p.evaluate(() => JSON.parse(localStorage.forma).data);
+assert.equal(draft.lift, 0.78);
+assert.equal(draft.hang, 0.84);
+assert.equal(draft.facialHair, "full_beard");
+assert.equal(draft.outfit, "none");
+assert.equal(draft.shoes, "none");
+await p.waitForSelector("#export:enabled", { timeout: 90000 });
 
 let [download] = await Promise.all([
   p.waitForEvent("download"),
@@ -118,6 +144,18 @@ let model = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
 assert(model.meshes.length && model.skins.length);
 console.log("GLB", bytes.length, model.meshes.length, model.skins.length);
 const bin = 28 + bytes.readUInt32LE(12);
+const skin = model.materials.find((m) => m.name === "Skin");
+const img =
+  model.images[
+    model.textures[skin.pbrMetallicRoughness.baseColorTexture.index].source
+  ];
+assert.equal(img.name, "skin-hair.png");
+assert.equal(
+  bytes.readUInt32BE(bin + model.bufferViews[img.bufferView].byteOffset),
+  0x89504e47,
+);
+assert(model.materials.some((m) => m.name === "Tank top"));
+assert(model.materials.some((m) => m.name.includes("shorts")));
 const positions =
   model.accessors[model.meshes[0].primitives[0].attributes.POSITION];
 const offset =

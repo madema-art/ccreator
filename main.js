@@ -1,3 +1,5 @@
+import { defaults, sections, options, beards } from "./shaping.js";
+import { bodyHair } from "./fur.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
 import { faces } from "./faces.js";
@@ -9,6 +11,9 @@ import {
   tints,
 } from "./character.js";
 const data = {
+  ...defaults,
+  facialHair: "none",
+  beardColor: "#502f21",
   heritage: "",
   skinTint: "#ffffff",
   hairTint: "#ffffff",
@@ -20,8 +25,8 @@ const data = {
   hair: "ponytail01",
   skin: "young_caucasian_female",
   eyes: "green",
-  outfit: "female_casualsuit01",
-  shoes: "shoes01",
+  outfit: "none",
+  shoes: "none",
   makeup: 0.28,
   modifiers: { "head/head-oval": 0.45 },
 };
@@ -121,13 +126,19 @@ async function update() {
   do {
     current = revision;
     try {
-      const weight = data.weight;
+      const settings = snapshot();
+      const weight = settings.weight;
       let next = await createCharacter(buildParams(data, catalog), {
+        colors:
+          data.outfit === "none"
+            ? { top: "#424650", bottom: "#30343b" }
+            : undefined,
         assetsUrl: "/assets/",
         animations: "none",
         detail: "high",
       });
-      addVolume(next, weight);
+      await bodyHair(next, settings);
+      addVolume(next, weight, settings);
       if (hero) {
         scene.remove(hero.scene);
         dispose(hero.scene);
@@ -156,6 +167,8 @@ const catalog = await fetch("/assets/catalog.json").then((r) => r.json());
 const base = structuredClone(data);
 import { groups, recipes, choices } from "./features.js";
 const menus = {
+  "Facial hair": { beardColor: ["Beard color", Object.values(tints).slice(1)] },
+  "Body hair": { bodyTint: ["Hair color", Object.values(tints).slice(1)] },
   Hair: {
     hair: ["Hair style", catalog.hair.map((x) => x.id).concat("none")],
     hairTint: ["Hair tint", Object.values(tints)],
@@ -431,6 +444,65 @@ function featurePicker(aside, fields) {
   wrap.append(adjust);
   aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
 }
+const subgroups = {
+  Body: ["Body", "Abdomen", "Glutes"],
+  Hair: ["Hair", "Facial hair", "Body hair"],
+};
+const parentTab = () =>
+  Object.keys(subgroups).find((k) => subgroups[k].includes(tab)) || tab;
+function extraPanel(aside, fields) {
+  const row = subgroups[parentTab()];
+  if (!row) return;
+  const tabs = document.createElement("div");
+  tabs.className = "tabs parts";
+  for (let k of row) {
+    const b = document.createElement("button");
+    b.textContent = k === "Body" ? "Build" : k === "Hair" ? "Head hair" : k;
+    b.classList.toggle("active", tab === k);
+    b.onclick = () => openTab(k);
+    tabs.append(b);
+  }
+  aside.append(tabs);
+  if (tab === "Facial hair") {
+    gallery(
+      aside,
+      Object.entries(beards).map(([key, name]) => ({
+        name,
+        id: "beard-" + key,
+      })),
+      "beard-" + data.facialHair,
+      (id) => change(() => (data.facialHair = id.slice(6))),
+    );
+  }
+  if (tab === "Abdomen")
+    aside.insertAdjacentHTML(
+      "beforeend",
+      "<p>These controls shape larger builds. Increase Body size above 68 under Build to see their effect.</p>",
+    );
+  if (options[tab]) {
+    const box = document.createElement("div");
+    box.className = "builds";
+    for (const [name, values] of Object.entries(options[tab])) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      if (tab !== "Body hair") {
+        const image = document.createElement("img");
+        image.src = "/thumbs/pick-" + tab + box.children.length + ".webp";
+        image.alt = "";
+        b.prepend(image);
+      }
+      b.setAttribute(
+        "aria-pressed",
+        String(values.every((v, i) => Math.round(fields[i].value * 100) === v)),
+      );
+      b.onclick = () =>
+        change(() => values.forEach((v, i) => fields[i].set(v / 100)));
+      box.append(b);
+    }
+    aside.append(box);
+  }
+}
+
 function panel() {
   const previous = $(".picker");
   const collapsed = previous?.dataset.feature === tab && !previous.open;
@@ -440,9 +512,11 @@ function panel() {
 
   document
     .querySelectorAll("nav button")
-    .forEach((b) => b.classList.toggle("active", b.textContent === tab));
+    .forEach((b) =>
+      b.classList.toggle("active", b.textContent === parentTab()),
+    );
   let aside = $("aside"),
-    fields = groups[tab].slice(1).map(field),
+    fields = (sections[tab] || groups[tab].slice(1)).map(field),
     menu = menus[tab] || {};
   aside.innerHTML =
     "<h2>" +
@@ -455,7 +529,9 @@ function panel() {
       fields.forEach((f) => f.reset());
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
       if (tab === "Face") shape(0);
+      if (tab === "Facial hair") data.facialHair = "none";
     });
+  extraPanel(aside, fields);
   if (tab === "Face") {
     description(aside);
     presets(aside);
@@ -500,6 +576,18 @@ function panel() {
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
       aside.insertAdjacentHTML("beforeend", "<h3>" + name + "</h3>");
+      if (k === "outfit" || k === "shoes") {
+        const b = document.createElement("button");
+        b.textContent = k === "outfit" ? "Base layers & bare feet" : "Barefoot";
+        b.className = "basepick";
+        b.classList.toggle("active", data[k] === "none");
+        b.onclick = () =>
+          change(() => {
+            data[k] = "none";
+            if (k === "outfit") data.shoes = "none";
+          });
+        aside.append(b);
+      }
       gallery(
         aside,
         options.map((id) => ({ id, name: itemName(id) })),
@@ -512,12 +600,12 @@ function panel() {
       select = document.createElement("select");
     label.textContent = name;
     label.append(select);
-    if (k === "hairTint") aside.querySelector("h2").after(label);
+    if (k === "hairTint") aside.querySelector(".parts").after(label);
     else aside.append(label);
     for (let v of options)
       select.add(
         new Option(
-          k === "hairTint"
+          ["hairTint", "bodyTint", "beardColor"].includes(k)
             ? Object.keys(tints).find((key) => tints[key] === v)
             : v.replaceAll("_", " "),
           v,
@@ -530,7 +618,8 @@ function panel() {
   details.open = !!fineOpen;
   details.innerHTML = "<summary>Fine details</summary>";
   fields.forEach((f, i) => {
-    let container = i < (tab === "Body" ? 5 : 4) ? aside : details,
+    let container =
+        i < (tab === "Body" || tab === "Glutes" ? 5 : 4) ? aside : details,
       label = document.createElement("label"),
       range = document.createElement("input"),
       out = document.createElement("output");
@@ -573,7 +662,9 @@ function panel() {
       if (!editing) remember();
       editing = true;
       document
-        .querySelectorAll(".picker [aria-pressed=true]")
+        .querySelectorAll(
+          ".picker [aria-pressed=true],.builds [aria-pressed=true]",
+        )
         .forEach((b) => b.setAttribute("aria-pressed", "false"));
       f.set(age ? ageValue(+range.value) : range.value / 100);
       paint();
@@ -582,7 +673,8 @@ function panel() {
     range.onchange = () => (editing = false);
     range.ondblclick = () => change(f.reset);
   });
-  if (fields.length > (tab === "Body" ? 5 : 4)) aside.append(details);
+  if (fields.length > (tab === "Body" || tab === "Glutes" ? 5 : 4))
+    aside.append(details);
   createIcons({ icons });
 }
 function pickFeature(hit) {
@@ -590,9 +682,18 @@ function pickFeature(hit) {
   const x = Math.abs(point.x),
     d = hero.height - point.y;
   let key = "Face";
-  if (/hair/i.test(hit.object.name + hit.object.material.name)) key = "Hair";
-  else if (d > 0.27) key = "Body";
-  else if (d < 0.045) key = "Hair";
+  if (/beard|mustache/i.test(hit.object.material.name)) key = "Facial hair";
+  else if (/hair/i.test(hit.object.name + hit.object.material.name))
+    key = "Hair";
+  else if (d > 0.27) {
+    const t = point.y / hero.height;
+    key =
+      x < hero.height * 0.14 && t > 0.405 && t < 0.59 && point.z < 0
+        ? "Glutes"
+        : x < hero.height * 0.14 && t > 0.49 && t < 0.695 && point.z > 0
+          ? "Abdomen"
+          : "Body";
+  } else if (d < 0.045) key = "Hair";
   else if (d < 0.085) key = "Forehead";
   else if (x > 0.066 && d < 0.183) key = "Ears";
   else if (d < 0.104) key = "Brows";

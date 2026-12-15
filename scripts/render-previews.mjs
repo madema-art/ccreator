@@ -20,7 +20,8 @@ try {
   });
   const filter = process.argv[2] || "";
   for (const [index, id] of ids.entries()) {
-    if (!id.startsWith("pick-" + filter)) continue;
+    if (!filter.split(",").some((key) => id.startsWith("pick-" + key)))
+      continue;
     const image = await page.evaluate((i) => preview.render(i), index);
     await writeFile(
       "public/thumbs/" + id + ".webp",

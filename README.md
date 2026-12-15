@@ -33,3 +33,12 @@ Body → Starting build has 12 options. They change muscle, size and regional pr
 The camera stays in place when you switch categories. Drag to orbit, right-drag or middle-drag to pan, and use the wheel over the model to zoom toward the pointer. Double-click a detail to focus there. Double-click the background or press the framing icon below the zoom buttons to fit the whole character. On touchscreens, drag with one finger to orbit or use two fingers to pan and pinch.
 
 To update the reference images after editing features.js, start the dev server on port 5173, open the editor once to initialize Vite, then run `node scripts/render-previews.mjs Nose` in a second terminal. Omit the feature name to rebuild all shape and build previews. Set CHROMIUM_PATH if needed.
+
+## Body shaping and grooming
+
+New drafts start barefoot in a charcoal tank and shorts. Existing local drafts keep their outfit. Choose Outfit → Base layers & bare feet to switch.
+
+- Body → Abdomen changes projection, hang and pelvic fullness above a body size of 68. The controls change the resting shape. They do not run a soft-body simulation.
+- Body → Glutes has six starting shapes plus projection, lift, width, roundness and volume. A click on the rear hip region also selects this panel.
+- Hair → Facial hair offers a clean shave and seven beard or mustache styles. Hair → Body hair has four density presets and independent arm, leg, chest and back sliders. The strokes are baked into the skin texture, visible where clothing exposes that skin. This can increase export size.
+- The extreme sliders deform the mesh and its clothing together. The rig is unchanged. Check animation and clothing fit in the target game.

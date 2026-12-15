@@ -1,3 +1,4 @@
+import { defaults, beards } from "./shaping.js";
 const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 export const ageValue = (y) =>
   y < 25 ? 0.1875 + ((y - 11) / 14) * 0.3125 : 0.5 + (y - 25) / 130;
@@ -20,6 +21,12 @@ export const tints = {
 // beyond the end stops on a copy so fine edits and undo remain independent.
 export function buildParams(data, catalog) {
   const { heritage, ...p } = structuredClone(data);
+  for (const k in defaults) delete p[k];
+  if (p.outfit === "none") {
+    p.top = "tank_top";
+    p.bottom = "resort_shorts";
+    p.underwear = true;
+  }
   const extra =
     p.weight < 0 ? p.weight / 0.5 : p.weight > 1 ? (p.weight - 1) / 0.8 : 0;
   p.weight = clamp(p.weight);
@@ -43,7 +50,7 @@ export function buildParams(data, catalog) {
     adjust(g, i, f);
   if (extra > 0) {
     adjust(5, 0, 0.8);
-    adjust(21, 1, 0.5);
+    adjust(21, 1, 0.12);
   }
   for (let g of [29, 30, 31, 32]) {
     adjust(g, 3, 0.6);
@@ -200,6 +207,17 @@ export function describe(text, current) {
       if (id === "short03") notes.push("Closest available cut.");
       break;
     }
+  }
+  for (const [key, label] of Object.entries(beards).reverse()) {
+    if (s.includes(label.toLowerCase())) {
+      patch.facialHair = key;
+      matches.push(label);
+      break;
+    }
+  }
+  if (!patch.facialHair && /\bbeard\b/.test(s)) {
+    patch.facialHair = "full_beard";
+    matches.push("beard");
   }
   let heritage = text.match(/([A-Za-z]+)\s+(?:heritage|ancestry)\b/i);
   if (heritage) {

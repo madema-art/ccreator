@@ -101,3 +101,35 @@ test("every starting option maps to valid editable sliders and has a thumbnail",
     }
   }
 });
+
+import { defaults, beards, options, sections } from "./shaping.js";
+test("base layers and grooming use generator-supported settings", () => {
+  const result = buildParams(
+    {
+      ...initial,
+      ...defaults,
+      outfit: "none",
+      weight: 1.4,
+      facialHair: "stubble",
+    },
+    catalog,
+  );
+  assert.equal(result.top, "tank_top");
+  assert.equal(result.bottom, "resort_shorts");
+  assert.equal(result.facialHair, "stubble");
+  for (const key of Object.keys(defaults)) assert(!(key in result));
+  for (const [key, label] of Object.entries(beards)) {
+    assert.equal(describe(label, initial).patch.facialHair, key);
+    assert(existsSync("public/thumbs/beard-" + key + ".webp"));
+  }
+});
+test("shape and density presets cover all sliders", () => {
+  for (const [key, items] of Object.entries(options)) {
+    Object.values(items).forEach((values, i) => {
+      assert.equal(values.length, sections[key].length);
+      assert(values.every((v) => v >= 0 && v <= 100));
+      if (key !== "Body hair")
+        assert(existsSync("public/thumbs/pick-" + key + i + ".webp"));
+    });
+  }
+});
