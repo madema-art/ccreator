@@ -21,6 +21,23 @@ const tests = {
     tissue: { Sag: 0.82, "Lower fullness": 0.84 },
     layers: { top: "bikini_top", bottom: "bikini_bottom" },
   },
+  // Tall, deep hips previously made the gusset ray hit the torso.
+  apron: {
+    weight: 1.8,
+    height: 0.76,
+    muscle: 0.16,
+    age: 0.86,
+    breastSize: 1.5,
+    tissue: { Sag: 0.82, "Lower fullness": 0.84 },
+    modifiers: {
+      "torso/torso-scale-depth": 0.32,
+      "torso/torso-scale-horiz": 0.32,
+      "hip/hip-scale-depth": 0.32,
+      "hip/hip-scale-horiz": 0.32,
+      "armslegs/upperleg-fat": 0.48,
+      "armslegs/upperleg-fat:decr|incr": 0.48,
+    },
+  },
   athletic: {
     weight: 0.45,
     muscle: 0.8,
@@ -161,6 +178,15 @@ try {
       await p.mouse.move(400 + x, 360 + y, { steps: 2 });
       await p.mouse.up();
       await shot(label);
+    }
+    if (key === "apron") {
+      await p.click("#home");
+      await p.mouse.move(400, 350);
+      await p.mouse.down();
+      await p.mouse.move(296, 222, { steps: 2 });
+      await p.mouse.up();
+      for (let i = 0; i < 5; i++) await p.click("#plus");
+      await shot("seam");
     }
     console.log(key);
   }

@@ -2,6 +2,57 @@
 import { chromium } from "playwright";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+// Check the fitted mesh itself. A single material can still contain a
+// disconnected panel, a stretched gusset, or an extra strip of gold trim.
+function checkSeams(bytes, model, start, path) {
+  const pieces = model.meshes[0].primitives;
+  const named = (name) =>
+    pieces.filter((p) => model.materials[p.material].name === name);
+  const [bottom] = named("Bikini bottom");
+  assert.equal(named("Bikini bottom").length, 1, path);
+  function stream(id, width) {
+    const a = model.accessors[id],
+      v = model.bufferViews[a.bufferView];
+    const ArrayType = {
+      5126: Float32Array,
+      5125: Uint32Array,
+      5123: Uint16Array,
+    }[a.componentType];
+    return new ArrayType(
+      bytes.buffer,
+      bytes.byteOffset + start + (v.byteOffset || 0) + (a.byteOffset || 0),
+      a.count * width,
+    );
+  }
+  const pos = stream(bottom.attributes.POSITION, 3);
+  const indices = stream(bottom.indices, 1);
+  const height = model.accessors[bottom.attributes.POSITION].max[1];
+  const points = new Set();
+  for (const id of new Set(indices)) {
+    const i = 3 * id;
+    points.add(pos.subarray(i, i + 3).join(","));
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    const ys = [0, 1, 2].map((k) => pos[3 * indices[i + k] + 1]);
+    assert(
+      Math.max(...ys) - Math.min(...ys) < height * 0.04,
+      path + " has a stretched bikini triangle",
+    );
+  }
+  // Ara 0.29 gives each of the three UV panels its own vertices. Each of
+  // the two seams must coincide along all 15 points of its shared edge.
+  assert.equal(
+    new Set(indices).size - points.size,
+    30,
+    path + " has an open bikini seam",
+  );
+  assert.equal(
+    named("Bikini strings").length,
+    3,
+    path + " should have only the side ties and two top trims",
+  );
+}
+
 const files = process.argv.slice(2);
 assert(files.length, "Pass one or more GLBs with a bikini");
 const browser = await chromium.launch({
@@ -21,6 +72,7 @@ try {
         path + " " + part,
       );
     assert(!names.includes("Briefs"), path);
+    checkSeams(bytes, model, 28 + length, path);
     const skin = model.materials.find(
       (m) => m.name === "Skin",
     ).pbrMetallicRoughness;
