@@ -36,6 +36,28 @@ export function areolaPanel(
   );
 
   const options = (data.surface.areola ??= {});
+  const line = el(box, "div", null, "nippleLine");
+  el(line, "b", "Nipple position");
+  button(line, "Center both", () =>
+    change(() => {
+      delete options.horizontal;
+      delete options.vertical;
+    }),
+  );
+  control(
+    box,
+    options,
+    "horizontal",
+    "Both · inward to outward",
+    defaults.horizontal,
+  );
+  control(
+    box,
+    options,
+    "vertical",
+    "Both · lower to higher",
+    defaults.vertical,
+  );
   const presets = el(box, "div", null, "chips");
   const matches = (style) =>
     Object.entries(style).every(

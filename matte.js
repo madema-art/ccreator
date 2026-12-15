@@ -1,4 +1,5 @@
 import { MeshLambertMaterial } from "three";
+import { bindNipples } from "./nipple-position.js";
 import { chestFrames } from "./areola.js";
 
 // Flatten the body to a single pigment. The face occupies its own region of
@@ -43,6 +44,7 @@ export function applyMatte(hero) {
     if (garment(o.material.name)) remove.push(o);
     if (o.material !== material) return;
     hero.atlas.chest = chestFrames(o.geometry.attributes);
+    hero.atlas.nipples = bindNipples(o.geometry.attributes, hero.atlas.chest);
     o.material = matte;
   });
   for (const o of remove) {

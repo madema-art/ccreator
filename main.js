@@ -222,6 +222,7 @@ async function update() {
       const { surface, skinTint, portraits, ...shape } = settings;
       const key = JSON.stringify(shape);
       if (hero?.key === key) {
+        hero.atlas.nipples?.update(settings.surface.areola);
         paintSurface(hero, settings);
         refresh(hero.height);
         status.textContent = "";
@@ -243,6 +244,7 @@ async function update() {
       if (settings.outfit === noClothing) applyMatte(next);
       else drape(next, settings);
       next.key = key;
+      next.atlas.nipples?.update(settings.surface.areola);
       paintSurface(next, settings);
       if (hero) {
         scene.remove(hero.scene);

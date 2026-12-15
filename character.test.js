@@ -534,6 +534,8 @@ test("areola controls round-trip, reject malformed edits and leave older charact
       ...pigmentDefaults,
       ...style,
       color: "#884455",
+      horizontal: 0.32,
+      vertical: 0.75,
       balance: 0.14,
       angle: 0.86,
     };
@@ -547,6 +549,8 @@ test("areola controls round-trip, reject malformed edits and leave older charact
     { shape: -1 },
     { color: "rose" },
     { strength: NaN },
+    { vertical: -0.1 },
+    { horizontal: 1.1 },
     { unknown: 0.1 },
   ]) {
     assert.throws(
@@ -581,4 +585,57 @@ test("areola frames compensate for local stretching and shear on each side", () 
   assert(Math.abs(right.scaleX - 1) < 0.001);
   assert(Math.abs(right.scaleY - 1) < 0.001);
   assert(Math.abs(right.shear) < 0.001);
+});
+
+import { bindNipples } from "./nipple-position.js";
+
+test("linked nipple placement mirrors the mesh, preserves relief and resets exactly", () => {
+  const points = [],
+    normals = [],
+    coords = [],
+    tips = [];
+  for (const [x, side] of [
+    [666.45, -1],
+    [892.2, 1],
+  ]) {
+    for (let u = -90; u <= 90; u += 10)
+      for (let v = -90; v <= 90; v += 10) {
+        if (!u && !v) tips.push(points.length / 3);
+        coords.push((x + u) / 2048, (619 + v) / 2048);
+        points.push(
+          side * 0.1 + u / 1000,
+          1.2 - v / 1000,
+          !u && !v ? 0.106 : 0.1,
+        );
+        normals.push(0, 0, 1);
+      }
+  }
+  const attrs = {
+    position: new Float32BufferAttribute(points, 3),
+    normal: new Float32BufferAttribute(normals, 3),
+    uv: new Float32BufferAttribute(coords, 2),
+  };
+  const { position, normal, uv } = attrs;
+  const original = position.array.slice(),
+    originalNormals = normal.array.slice(),
+    atlas = uv.array.slice();
+  const placement = bindNipples(attrs, chestFrames(attrs));
+  for (const direction of [1, 0, 1, 0]) {
+    placement.update({ horizontal: direction, vertical: direction });
+    for (const i of tips) {
+      assert.equal(Math.abs(position.getX(i)) > 0.1, Boolean(direction));
+      assert.equal(position.getY(i) > 1.2, Boolean(direction));
+      assert.equal(position.getZ(i), original[3 * i + 2]);
+    }
+    assert(Math.abs(position.getX(tips[0]) + position.getX(tips[1])) < 1e-6);
+    assert(Math.abs(position.getY(tips[0]) - position.getY(tips[1])) < 1e-6);
+    assert.deepEqual(position.array.slice(0, 3), original.slice(0, 3));
+    assert.equal(uv.getY(tips[0]) < atlas[tips[0] * 2 + 1], Boolean(direction));
+    assert.equal(uv.getX(tips[0]) < atlas[tips[0] * 2], Boolean(direction));
+    assert.equal(uv.getX(tips[1]) > atlas[tips[1] * 2], Boolean(direction));
+  }
+  placement.update();
+  assert.deepEqual(uv.array, atlas);
+  assert.deepEqual(position.array, original);
+  assert.deepEqual(normal.array, originalNormals);
 });

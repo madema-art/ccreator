@@ -284,13 +284,16 @@ export async function bake(hero) {
   const { canvas, material } = hero.atlas;
   skin.roughnessFactor = material.roughness;
   skin.baseColorFactor = [...material.color.toArray(), 1];
+  // Snapshot the edited mesh before the asynchronous texture encoding.
+  const body = hero.atlas.nipples ? bytes.slice(start) : bytes.subarray(start);
+  hero.atlas.nipples?.write(json, body);
   const png = new Uint8Array(
     await (
       await new Promise((resolve) => canvas.toBlob(resolve))
     ).arrayBuffer(),
   );
   // Append a replacement atlas without shifting the geometry or rig buffers.
-  const binSize = bytes.length - start;
+  const binSize = body.length;
   let size = binSize;
   const blocks = [];
   function append(bytes) {
@@ -318,7 +321,8 @@ export async function bake(hero) {
   result.set(bytes.subarray(0, 20));
   result.fill(32, 20, offset - 8);
   result.set(encoded, 20);
-  result.set(bytes.subarray(start - 8), offset - 8);
+  result.set(bytes.subarray(start - 8, start), offset - 8);
+  result.set(body, offset);
   if (hero.atlas.chest) {
     // Discard the superseded texture bytes in the exported copy as well.
     const first = offset + (sourceAtlas.byteOffset || 0);

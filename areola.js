@@ -1,6 +1,8 @@
 import { Vector3 } from "three";
 
 export const defaults = {
+  horizontal: 0.5,
+  vertical: 0.5,
   size: 0.45,
   shape: 0.5,
   angle: 0.5,

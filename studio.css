@@ -750,3 +750,17 @@ aside label {
 .areola .chips button {
   flex-grow: 1;
 }
+
+.nippleLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 0 0;
+  font-size: 13px;
+}
+.nippleLine button {
+  color: var(--gold);
+  font-size: 12px;
+  padding: 5px 8px;
+}
