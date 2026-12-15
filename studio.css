@@ -504,3 +504,27 @@ footer {
     padding: 10px;
   }
 }
+.fold {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.fold summary {
+  margin: 0;
+  font-size: 14px;
+  color: #e4ded5;
+}
+.fold[open] summary {
+  margin-bottom: 18px;
+  color: var(--gold);
+}
+aside input[type="color"] {
+  padding: 0;
+  border: 0;
+  width: 46px;
+  height: 28px;
+  background: none;
+  cursor: pointer;
+}
+aside label {
+  margin-top: 15px;
+}

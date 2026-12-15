@@ -1,7 +1,9 @@
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
+import { deformation, refitRig } from "./tissue.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
+  const tissue = deformation(settings.tissue);
   const shape = { ...defaults, ...settings };
   const chestSize = settings.breastSize ?? 0.5;
   const seatSize =
@@ -10,6 +12,7 @@ export function addVolume(hero, weight, settings = {}) {
   const seatExtra = Math.max(0, seatSize - 1) / 2;
   const flatten = Math.max(0, 1 - seatSize * 4);
   if (
+    !tissue.active &&
     !chestExtra &&
     !seatExtra &&
     !flatten &&
@@ -112,6 +115,7 @@ export function addVolume(hero, weight, settings = {}) {
       (0.87 + 0.13 * bell((side - 0.047) / 0.038));
     out[2] += h * (0.145 * chest - 0.155 * back + 0.022 * flatten * seat);
     out[0] += x * (0.67 * chest + 0.68 * back);
+    if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
   }
   function warp(pos, norm, bounds) {
@@ -167,6 +171,7 @@ export function addVolume(hero, weight, settings = {}) {
     o.geometry.computeBoundingSphere();
     o.frustumCulled = false;
   });
+  if (tissue.rigged) refitRig(hero, json, bin, tissue);
   const encoded = new TextEncoder().encode(JSON.stringify(json));
   const nextBin = 28 + Math.ceil(encoded.length / 4) * 4;
   const result = new Uint8Array(nextBin + bytes.length - bin);

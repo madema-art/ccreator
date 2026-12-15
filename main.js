@@ -17,6 +17,7 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  tissue: {},
   eyebrows: "eyebrow001",
   breastSize: 0.5,
   breastFirmness: 0.5,
@@ -501,7 +502,7 @@ function featurePicker(aside, fields) {
 }
 const subgroups = {
   Outfit: ["Outfit", "Shoes"],
-  Body: ["Body", "Abdomen", "Breasts", "Glutes"],
+  Body: ["Body", "Shoulders", "Abdomen", "Distribution", "Breasts", "Glutes"],
   Hair: ["Hair", "Facial hair", "Body hair"],
 };
 const parentTab = () =>
@@ -566,12 +567,19 @@ function extraPanel(aside, fields) {
   }
 }
 
+import { anatomy } from "./tissue.js";
+import { ui, regions, anatomyPanel } from "./controls.js";
 function panel() {
   document.body.classList.toggle("guided", step >= 0);
   $("#recover").hidden = !previous;
   if (step >= 0) return guided();
 
   $(".tracker").replaceChildren();
+  const openFolds = [...document.querySelectorAll("aside .fold[open]")].map(
+    (e) => e.firstChild.textContent,
+  );
+  const prevTab = $("aside").dataset.tab;
+  $("aside").dataset.tab = tab;
   const oldPicker = $(".picker");
   const collapsed = oldPicker?.dataset.feature === tab && !oldPicker.open;
   const fineOpen =
@@ -596,6 +604,8 @@ function panel() {
   $("aside button").onclick = () =>
     change(() => {
       fields.forEach((f) => f.reset());
+      for (const region of regions(tab))
+        for (const k in anatomy[region]) delete data.tissue[k];
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
       if (tab === "Face") shape(0);
       if (tab === "Brows") data.eyebrows = base.eyebrows;
@@ -759,6 +769,10 @@ function panel() {
     range.ondblclick = () => change(f.reset);
   });
   if (fields.length > visibleCount) aside.append(details);
+  anatomyPanel(tab, ui(aside, { change, remember, sync }), data);
+  if (prevTab === tab)
+    for (const e of aside.querySelectorAll(".fold"))
+      e.open = openFolds.includes(e.firstChild.textContent);
   createIcons({ icons });
 }
 function pickFeature(hit) {
