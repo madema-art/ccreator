@@ -34,7 +34,7 @@ export function wardrobePanel(ui, data, gallery) {
     items.Outfit = data.outfit;
   for (const slot in slots) if (parts[slot]) items[slot] = parts[slot];
   if (data.shoes !== "none") items.Shoes = data.shoes;
-  if (!Object.keys(items).length) el(root, "p", "Base layers · Barefoot");
+  if (!Object.keys(items).length) el(root, "p", "Bikini · Barefoot");
   if (l.solo)
     button(root, "Show all layers", () => change(() => delete l.solo));
   const editors = {};
@@ -75,7 +75,7 @@ export function wardrobePanel(ui, data, gallery) {
   el(
     root,
     "p",
-    "Dresses replace tops and bottoms while visible. Fitted base layers stay underneath. Export uses the visible layers.",
+    "Dresses replace tops and bottoms while visible. Empty top and bottom slots use the bikini. Export uses the visible layers.",
   );
   for (const [slot, label] of Object.entries(slots)) {
     const box = (editors[slot] = section(label));

@@ -245,3 +245,27 @@ test("all regional displacements are finite, localized and nonzero", () => {
       assert(out.every(Number.isFinite) && Math.hypot(...out) > 0.0001, key);
     }
 });
+
+test("the default and explicit bikini use a single layer and preserve custom styles", () => {
+  const styles = { bikini_top: { color: "#983e22", pattern: "solid" } };
+  for (const layers of [
+    {},
+    { top: "bikini_top", bottom: "bikini_bottom", styles },
+    {
+      top: "tank_top",
+      bottom: "cargo_shorts",
+      hidetop: true,
+      hidebottom: true,
+    },
+    { top: "singlet", bottom: "trousers", solo: "Shoes" },
+  ]) {
+    const p = buildParams(
+      { ...initial, weight: 1.8, outfit: "none", layers },
+      catalog,
+    );
+    assert.equal(p.top, "bikini_top");
+    assert.equal(p.bottom, "bikini_bottom");
+    assert.equal(p.underwear, false);
+    assert.deepEqual(p.garmentStyles, layers.styles || {});
+  }
+});

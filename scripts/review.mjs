@@ -12,6 +12,15 @@ p.setDefaultTimeout(120000);
 fs.mkdirSync("work/review", { recursive: true });
 const tests = {
   average: { weight: 0.48 },
+  bikini: {
+    weight: 1.8,
+    breastSize: 1.65,
+    age: 0.73,
+    hair: "short03",
+    hairTint: "#e3be78",
+    tissue: { Sag: 0.82, "Lower fullness": 0.84 },
+    layers: { top: "bikini_top", bottom: "bikini_bottom" },
+  },
   athletic: {
     weight: 0.45,
     muscle: 0.8,

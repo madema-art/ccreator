@@ -193,10 +193,6 @@ async function update() {
       }
       const weight = settings.weight;
       let next = await createCharacter(buildParams(data, catalog), {
-        colors:
-          data.outfit === "none" && !Object.keys(data.layers).length
-            ? { top: "#424650", bottom: "#30343b" }
-            : undefined,
         assetsUrl: "/assets/",
         animations: "none",
         detail: "high",
@@ -728,8 +724,7 @@ function panel() {
       aside.insertAdjacentHTML("beforeend", "<h3>" + name + "</h3>");
       if (k === "outfit" || k === "shoes") {
         const b = document.createElement("button");
-        b.textContent =
-          k === "outfit" ? "Undergarments & bare feet" : "Barefoot";
+        b.textContent = k === "outfit" ? "Bikini & bare feet" : "Barefoot";
         b.className = "basepick";
         b.classList.toggle(
           "active",
@@ -1082,11 +1077,7 @@ function guided() {
       ],
       ["Age", ageYears(data.age) + " years", 3],
       ["Hair", itemName(data.hair), 14],
-      [
-        "Outfit",
-        data.outfit === "none" ? "Base layers" : itemName(data.outfit),
-        16,
-      ],
+      ["Outfit", data.outfit === "none" ? "Bikini" : itemName(data.outfit), 16],
     ]) {
       const link = document.createElement("button");
       link.className = "review";
@@ -1223,7 +1214,7 @@ function guided() {
       if (key !== "Hair")
         list.unshift({
           id: "none",
-          name: key === "Outfit" ? "Base layers" : "Barefoot",
+          name: key === "Outfit" ? "Bikini" : "Barefoot",
         });
       selected = data[prop];
       apply = (id) => equip(data, prop, id);

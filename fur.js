@@ -51,7 +51,6 @@ function fabric(ctx, uv, pos, indices, w, h, height, hip) {
 // Paint deterministic short strokes on the skin atlas. Use the exported
 // triangles for region selection so only exposed skin shows through.
 export async function bodyHair(hero, settings) {
-  const base = settings.outfit === "none";
   const bytes = hero.glb,
     header = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const start = 28 + header.getUint32(12, true);
@@ -60,6 +59,14 @@ export async function bodyHair(hero, settings) {
   );
   const mat = json.materials.findIndex((m) => m.name === "Skin");
   const skin = json.materials[mat];
+  // A missing garment must never cause a gap in coverage. Only back up
+  // a piece if fitting failed, never paint a second layer under a mesh.
+  const missingTop =
+    hero.params.top === "bikini_top" &&
+    !json.materials.some((m) => m.name === "Bikini top");
+  const missingBottom =
+    hero.params.bottom === "bikini_bottom" &&
+    !json.materials.some((m) => m.name === "Bikini bottom");
   const tex = json.textures[skin.pbrMetallicRoughness.baseColorTexture.index];
   const image = json.images[tex.source];
   const original = json.bufferViews[image.bufferView];
@@ -127,7 +134,7 @@ export async function bodyHair(hero, settings) {
       const y = center(1),
         x = Math.abs(center(0));
       if (
-        base &&
+        (y < 0.62 ? missingBottom : missingTop) &&
         x < 0.149 &&
         y > 0.37 &&
         y < 0.79 &&

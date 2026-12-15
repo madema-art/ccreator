@@ -37,13 +37,10 @@ export function dress(p) {
     p.top = gown ? dress : top && showing("top") ? top : "bikini_top";
     p.bottom = !gown && bottom && showing("bottom") ? bottom : "bikini_bottom";
     p.jacket = jacket && showing("jacket") ? jacket : "none";
-    p.garmentStyles = {
-      bikini_top: { pattern: "solid", color: "#393b47" },
-      bikini_bottom: { pattern: "solid", color: "#393b47" },
-      ...layers.styles,
-    };
+    p.garmentStyles = layers.styles || {};
   }
-  p.underwear = true;
+  // The fitted bottom already occupies the underwear slot.
+  p.underwear = p.bottom !== "bikini_bottom";
 }
 
 export function equip(data, slot, id) {

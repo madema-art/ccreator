@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Installation runs `node setup.js` to copy the asset library and apply a guarded base-layer mask fix to Ara3D 0.29.0. If dependencies were installed with scripts disabled, run that command manually before starting Vite. For production, run `npm run build` and serve `dist` at the root of a static web server.
+Open the address printed by Vite. Installation runs `node setup.js` to copy the asset library and apply guarded bikini fitting and skin mask fixes to Ara3D 0.29.0. If dependencies were installed with scripts disabled, run that command manually before starting Vite. For production, run `npm run build` and serve `dist` at the root of a static web server.
 
 ## Make your first character
 
@@ -33,7 +33,7 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 
 **Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 16 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders. **Hair** includes head hair, facial hair and regional body hair.
 
-**Outfit** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Extreme settings can stretch or intersect garments. Review the exported result in your target engine.
+New characters start in a gold bikini and bare feet. Choose **Outfit → Bikini & bare feet** to return to that starting outfit. **Outfit** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Extreme settings can stretch or intersect garments. Review the exported result in your target engine.
 
 ## Development
 
