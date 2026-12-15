@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>Forma • Character Studio</title
+  ><link rel="stylesheet" href="/style.css" />
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="31"
+          height="31"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        >
+          <path
+            d="M16 2 30 10 30 22 16 30 2 22 2 10Z M2 10 16 18 30 10M16 18V30M9 14 23 6M9 14v12"
+          /></svg
+        >FORMA</strong
+      ><input
+        id="title"
+        value="Avery Morgan"
+        aria-label="Character name"
+        maxlength="36"
+      /><i data-lucide="pencil"></i><span></span
+      ><button id="undo" title="Undo"><i data-lucide="undo-2"></i></button
+      ><button id="redo" title="Redo"><i data-lucide="redo-2"></i></button
+      ><button id="random"><i data-lucide="dices"></i>Randomize</button
+      ><button id="export" disabled>
+        <i data-lucide="download"></i>Export GLB
+      </button>
+    </header>
+    <nav></nav>
+    <main>
+      <div id="views">
+        <button id="face">Portrait</button><button id="full">Full body</button>
+      </div>
+      <div id="status">Building character…</div>
+      <footer>
+        <i data-lucide="mouse-pointer-2"></i>Click to edit · Drag to rotate ·
+        Scroll to zoom
+      </footer>
+      <div id="tools">
+        <button id="plus" title="Zoom in">+</button
+        ><button id="minus" title="Zoom out">−</button
+        ><button id="home" title="Center view">
+          <i data-lucide="scan"></i>
+        </button>
+      </div>
+    </main>
+    <aside></aside>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
