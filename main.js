@@ -580,7 +580,7 @@ function extraPanel(aside, fields) {
   if (tab === "Abdomen")
     aside.insertAdjacentHTML(
       "beforeend",
-      "<p>These controls shape larger builds. Increase Body size above 68 under Build to see their effect.</p>",
+      "<p>The apron fold deepens as the belly grows. Try a Body size above 68 in Build, then adjust the fold below.</p>",
     );
   if (options[tab]) {
     const box = document.createElement("div");
@@ -636,7 +636,12 @@ function panel() {
   let aside = $("aside"),
     fields = (sections[tab] || groups[tab]?.slice(1) || []).map(field),
     menu = menus[tab] || {};
-  const visibleCount = ["Body", "Breasts", "Glutes"].includes(tab) ? 5 : 4;
+  const visibleCount =
+    tab === "Glutes"
+      ? fields.length
+      : ["Body", "Breasts"].includes(tab)
+        ? 5
+        : 4;
   aside.innerHTML =
     "<h2>" +
     (tab === "Glutes" ? "Backside" : tab) +

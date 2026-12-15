@@ -43,6 +43,7 @@ Checked items are implemented within the stated scope. Open items describe furth
    - [ ] The current library falls short of 100 distinct styles. Source licensed hair cards and add length, volume, thickness, curl, hairline, recession, parting, bangs, thinning, crown, flyaways, neatness, gray distribution and root, tip, highlight and lowlight color. Audit fit on extreme heads.
 10. **Fat distribution and folds**
     - [x] Head, cheeks, jaw, neck, dorsocervical and supraclavicular pads, shoulders, armpits, hanging triceps, elbow pads, upper and lower back rolls, bra line, flanks, abdominal regions, apron, overhang, pelvic and simplified external contours, lumbar curve, sacrum, tailbone, dimples, hip landmarks, lumbar pads, gluteal and hip creases, saddlebags, inner thighs, knees, calves, ankles, wrists, hands and fingers. Shared gravity, firmness and fold strength interact with local edits.
+    - [x] `folds.js` uses the hip joint to place a curved apron tuck and paired gluteal folds. Projected abdominal depth drives the drape. Body size, local volume, hang, gravity, firmness and fold definition influence the result. Abdomen and Backside each expose an independent control.
     - [ ] Improve compression, surface microdetail, independent looseness, overlapping fold contact and landmark tracking. Hand and finger fields affect grouped regions. Extreme values can intersect.
 11. **Shoulders**
     - [x] Width, height, slope, upper frame, deltoids and clavicle relief, including rest joint corrections and inverse-bind verification.

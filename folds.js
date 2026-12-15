@@ -1,0 +1,81 @@
+// Work relative to the hip joint, in fractions of standing height. Use the
+// original surface for the masks and the displaced surface for the drape.
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => {
+  const s = clamp(x);
+  return s * s * (3 - 2 * s);
+};
+const bell = (x) => Math.exp(-x * x);
+export function thighFolds(shape, weight, seatSize) {
+  const tissue = (k) => ((shape.tissue?.[k] ?? 0.5) - 0.5) * 2;
+  const mass = clamp((weight - 0.68) / 1.12);
+  const apron = tissue("Abdominal apron");
+  const overhang = tissue("Belly overhang");
+  const definition = 1 + 0.38 * tissue("Fold definition");
+  const softness = 1 + 0.18 * tissue("Gravity") - 0.14 * tissue("Firmness");
+  const frontLoad = clamp(
+    mass * (0.44 + 0.69 * shape.hang + 0.19 * shape.bellyDepth) +
+      0.48 * apron +
+      0.32 * overhang +
+      0.15 * tissue("Lower abdomen"),
+  );
+  const backLoad = clamp(
+    0.14 +
+      0.66 * mass +
+      0.65 * (seatSize - 0.5) +
+      0.35 * (shape.projection - 0.5) +
+      0.14 * tissue("Upper glutes"),
+  );
+  // Midpoint gives the automatic shape. Limit extra depth above it.
+  const gain = (x) => (x < 0.5 ? 2 * x : 1 + 0.65 * (x - 0.5));
+  const belly = frontLoad * gain(shape.apronFold);
+  const seat = backLoad * gain(shape.seatFold);
+  return {
+    active: belly > 0 || seat > 0,
+    apply(u, t, v, hip, h, out) {
+      const y = t - hip;
+      if (y < -0.18 || y > 0.155 || u > 0.185) return;
+      if (belly > 0 && v > 0.015 && y > -0.14) {
+        // The fold climbs toward each hip and fades before the outer thigh.
+        const width = ease((0.165 - u) / 0.072);
+        const d = y + 0.007 - 0.022 * (u / 0.126) ** 2;
+        const mask =
+          width *
+          ease((v - 0.015) / 0.052) *
+          ease((0.149 - y) / 0.052) *
+          ease((y + 0.14) / 0.06);
+        const amount = mask * belly;
+        const tuck = bell(d / (d < 0 ? 0.037 : 0.034));
+        const roll = bell((d - 0.065) / 0.042);
+        out[2] +=
+          h * amount * (0.005 * roll - 0.036 * tuck * (0.8 + 0.2 * definition));
+        // Drop the projecting lip farther than its root. Using the depth
+        // after the tuck keeps the underside clear of the upper thigh.
+        const depth = ease((out[2] / h - 0.111) / 0.073);
+        out[1] -=
+          h *
+          mask *
+          Math.min(belly, 1.13) *
+          (0.007 * bell(d / 0.067) + 0.061 * depth * softness);
+      }
+      if (seat > 0 && v < -0.01 && y < 0.05) {
+        // Two curved infragluteal folds with a soft roll just above each.
+        const mask =
+          ease((u - 0.004) / 0.036) *
+          ease((0.133 - u) / 0.059) *
+          ease((-v - 0.01) / 0.035);
+        const d =
+          y +
+          0.076 -
+          0.015 * ((u - 0.065) / 0.068) ** 2 -
+          0.018 * (shape.lift - 0.5);
+        const amount =
+          seat * mask * ease((0.05 - y) / 0.03) * ease((y + 0.18) / 0.04);
+        const crease = bell(d / 0.014);
+        const roll = bell((d - 0.039) / 0.033);
+        out[2] += h * amount * (0.012 * crease * definition - 0.007 * roll);
+        out[1] -= h * amount * (0.01 * roll * softness + 0.002 * crease);
+      }
+    },
+  };
+}

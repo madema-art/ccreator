@@ -269,3 +269,40 @@ test("the default and explicit bikini use a single layer and preserve custom sty
     assert.deepEqual(p.garmentStyles, layers.styles || {});
   }
 });
+import { thighFolds } from "./folds.js";
+
+// Sample a profile after broad volume shaping, in fractions of standing height.
+function profile(folds, x, y, z, depth, hip = 0.525, h = 1) {
+  const out = [x * h, (hip + y) * h, depth * h];
+  folds.apply(x, hip + y, z, hip, h, out);
+  return [out[1] / h - hip, out[2] / h];
+}
+
+test("a full apron curls down over the thigh and fades with body size", () => {
+  const front = (folds) => profile(folds, 0.052, -0.004, 0.095, 0.161);
+  const heavy = thighFolds(defaults, 1.8, 0.5);
+  const [rootY, rootZ] = front(heavy);
+  const [lipY, lipZ] = profile(heavy, 0.052, 0.032, 0.105, 0.185);
+  assert(lipY < rootY && lipZ > rootZ);
+  assert(rootZ < front(thighFolds(defaults, 1.2, 0.5))[1]);
+  assert.equal(front(thighFolds(defaults, 0.48, 0.5))[1], 0.161);
+  const off = thighFolds({ ...defaults, apronFold: 0 }, 1.8, 0.5);
+  assert.equal(front(off)[1], 0.161);
+  const chest = profile(heavy, 0.052, 0.19, 0.1, 0.2);
+  assert.equal(chest[1], 0.2);
+  assert(Math.abs(chest[0] - 0.19) < 1e-8);
+});
+
+test("each gluteal crease follows the hips and stays separate from the apron", () => {
+  const folds = thighFolds({ ...defaults, apronFold: 0 }, 1.8, 0.7);
+  const rear = (x, y) => profile(folds, x, y, -0.06, -0.08)[1];
+  const crease = rear(0.065, -0.076);
+  assert(crease > -0.08 && rear(0.065, -0.037) < -0.08);
+  assert.equal(rear(0, -0.076), -0.08);
+  assert.equal(rear(0.15, -0.076), -0.08);
+  const taller = profile(folds, 0.065, -0.076, -0.06, -0.08, 0.545, 1.94);
+  assert(Math.abs(taller[1] - crease) < 1e-8);
+  const off = thighFolds({ ...defaults, seatFold: 0 }, 1.8, 0.7);
+  assert.equal(profile(off, 0.065, -0.076, -0.06, -0.08)[1], -0.08);
+  assert(profile(off, 0.05, 0, 0.1, 0.16)[1] < 0.16);
+});

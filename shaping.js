@@ -2,6 +2,8 @@ export const defaults = {
   bellyDepth: 0.5,
   hang: 0.66,
   pelvis: 0.57,
+  apronFold: 0.5,
+  seatFold: 0.5,
   projection: 0.5,
   lift: 0.5,
   seatWidth: 0.5,
@@ -25,6 +27,7 @@ export const sections = {
     ["Belly projection", "bellyDepth"],
     ["Lower belly hang", "hang"],
     ["Pelvic fullness", "pelvis"],
+    ["Apron fold", "apronFold"],
   ],
   Breasts: [
     ["Breast size", "breastSize"],
@@ -39,6 +42,7 @@ export const sections = {
     ["Width", "seatWidth"],
     ["Roundness", "roundness"],
     ["Butt size", 22, 0],
+    ["Gluteal fold", "seatFold"],
   ],
   "Body hair": [
     ["Arms", "armHair"],
@@ -58,17 +62,17 @@ export const sections = {
 };
 export const options = {
   Abdomen: {
-    High: [40, 14, 32],
-    Balanced: [50, 50, 50],
-    "Low & full": [62, 84, 78],
+    High: [40, 14, 32, 25],
+    Balanced: [50, 50, 50, 50],
+    "Low & full": [62, 84, 78, 65],
   },
   Glutes: {
-    Flat: [23, 44, 43, 31, 24],
-    Natural: [50, 50, 50, 50, 50],
-    Rounded: [75, 53, 57, 84, 68],
-    Lifted: [64, 84, 47, 58, 61],
-    Wide: [55, 48, 84, 60, 60],
-    Full: [89, 42, 72, 78, 85],
+    Flat: [23, 44, 43, 31, 24, 25],
+    Natural: [50, 50, 50, 50, 50, 50],
+    Rounded: [75, 53, 57, 84, 68, 55],
+    Lifted: [64, 84, 47, 58, 61, 45],
+    Wide: [55, 48, 84, 60, 60, 52],
+    Full: [89, 42, 72, 78, 85, 65],
   },
   "Body hair": {
     Smooth: [0, 0, 0, 0, 0, 0, 0, 0, 0, 50, 15, 0],

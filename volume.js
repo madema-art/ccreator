@@ -1,6 +1,7 @@
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
 import { deformation, refitRig } from "./tissue.js";
+import { thighFolds } from "./folds.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
   const tissue = deformation(settings.tissue);
@@ -11,7 +12,9 @@ export function addVolume(hero, weight, settings = {}) {
   const chestExtra = Math.max(0, chestSize - 1) / 2;
   const seatExtra = Math.max(0, seatSize - 1) / 2;
   const flatten = Math.max(0, 1 - seatSize * 4);
+  const folds = thighFolds(shape, weight, seatSize);
   if (
+    !folds.active &&
     !tissue.active &&
     !chestExtra &&
     !seatExtra &&
@@ -49,6 +52,9 @@ export function addVolume(hero, weight, settings = {}) {
     norm = stream(attrs.NORMAL);
   const bounds = json.accessors[attrs.POSITION];
   const h = hero.height;
+  const hipHeight =
+    (json.nodes.find((n) => n.name === "Hips")?.translation?.[1] ?? h * 0.52) /
+    h;
   // Work in fractions of standing height. Bias the lower abdomen forward
   // without multiplying its projection by the existing stomach depth.
   const bell = (x) => Math.exp(-x * x);
@@ -117,6 +123,7 @@ export function addVolume(hero, weight, settings = {}) {
     out[0] += x * (0.67 * chest + 0.68 * back);
     if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
+    if (folds.active) folds.apply(side, t, v, hipHeight, h, out);
   }
   function warp(pos, norm, bounds) {
     const q = [],
