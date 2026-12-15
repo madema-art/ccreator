@@ -74,10 +74,13 @@ Checked items are implemented within the stated scope. Open items describe furth
     - [ ] Independent placement, scale, rotation, material and side, ear cuffs, gauges, nose, septum, lip, brow and navel pieces, chokers, anklets, waist chains, optical glasses and broader gemstone and leather options.
 20. **Wardrobe**
     - [x] 31 separate garment choices including a cocktail dress, gowns, mini skirt, swim separates, lace, jackets and trousers, plus original complete looks and footwear.
-    - [ ] Expand nightlife, lingerie, hosiery, swimwear, glamour, alternative fashion, tall boots, platforms, stilettos and strappy sandals with verified fitted assets. Fit on every build remains unverified.
+    - [x] Outfit → Lingerie offers eight sets and 30 separates. Choose a set, select a piece to change its color, fabric, trim or opacity, or use Match color across set. Stockings and bodystockings share the leg layer. Use Wardrobe to hide, isolate, edit or remove a piece.
+    - [x] Outfit → Shoes offers five heel profiles with three finishes and 2–10 cm target heights. The fitter measures the rise and adjusts the feet before fitting the shoes. Knee, hip and spine offsets also update the exported rest pose and inverse bind matrices. The ankle angle stops at 52° so shorter feet may give less lift.
+    - [ ] Expand nightlife, swimwear, alternative fashion, platforms and strappy sandals. Fit on every build remains unverified.
 21. **Layers and fabrics**
     - [x] Tops, bottoms, dresses, outerwear and shoes with thumbnails, visibility, removal, solo and separate garment color and pattern controls. Accessories are toggled under Jewelry. Base coverage stays on.
-    - [ ] Independent underwear, hosiery, manual ordering, opacity, sheer sorting, mesh, silk, stretch, fit and tension, waistband compression and collision-aware creasing. Materials depend on each asset. A fitted mini skirt can intersect the back of the suit jacket.
+    - [x] Bra and brief fabrics have opaque linings. Fitted details, garters and hosiery are composited into the skin texture for GLB export. Babydolls use a separate translucent skirt mesh attached to the hip joint. Its shape follows the current body at rest.
+    - [ ] Cloth dynamics, manual ordering, sheer sorting across garments, silk, stretch, fit and tension, waistband compression and collision-aware creasing. Materials depend on each asset. A fitted mini skirt can intersect the back of the suit jacket.
 22. **Mesh integrity**
     - [x] Reproduced missing skin under base garments and retained underlying polygons before subdivision. Opaque, single-sided skin and non-explicit coverage remain in place.
     - [ ] Audit the independent masks used by all other outfits and unusual camera positions. The check below is scoped to base layers.

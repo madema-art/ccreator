@@ -1,3 +1,4 @@
+import { pieces as lingerie } from "./intimates.js";
 import { pieces, jewels } from "./garments.js";
 import { outfitParts, looks } from "./wardrobe.js";
 const pretty = (id) =>
@@ -18,7 +19,7 @@ const fabrics = [
   "tropical",
   "ankara",
 ];
-export function wardrobePanel(ui, data, gallery) {
+export function wardrobePanel(ui, data, gallery, edit) {
   const { root, el, button, section, control, change } = ui,
     l = data.layers;
   const slots = {
@@ -30,9 +31,16 @@ export function wardrobePanel(ui, data, gallery) {
   const parts = outfitParts(data);
   el(root, "h3", "Wearing");
   const items = {};
+  for (const [slot, id] of Object.entries(l.lingerie || {})) items[slot] = id;
+  const covered = (slot) =>
+    (slot === "top" && l.lingerie?.bra && parts.top === "bikini_top") ||
+    (slot === "bottom" &&
+      l.lingerie?.brief &&
+      parts.bottom === "bikini_bottom");
   if (data.outfit !== "none" && !Object.hasOwn(looks, data.outfit))
     items.Outfit = data.outfit;
-  for (const slot in slots) if (parts[slot]) items[slot] = parts[slot];
+  for (const slot in slots)
+    if (parts[slot] && !covered(slot)) items[slot] = parts[slot];
   if (data.shoes !== "none") items.Shoes = data.shoes;
   if (!Object.keys(items).length) el(root, "p", "Bikini · Barefoot");
   if (l.solo)
@@ -41,10 +49,12 @@ export function wardrobePanel(ui, data, gallery) {
   for (const [slot, id] of Object.entries(items)) {
     const row = el(root, "article", null, "worn"),
       image = el(row, "img");
-    image.src = "/thumbs/" + (slots[slot] ? "part-" : "") + id + ".webp";
+    const piece = lingerie[id];
+    image.src =
+      "/thumbs/" + (piece ? "int-" : slots[slot] ? "part-" : "") + id + ".webp";
     image.alt = "";
     const info = el(row, "div");
-    el(info, "b", pretty(id));
+    el(info, "b", piece?.name ?? pretty(id));
     const buttons = el(info, "div");
     const hidden = l.solo ? l.solo !== slot : l["hide" + slot];
     button(buttons, hidden ? "Show" : "Hide", () =>
@@ -58,6 +68,7 @@ export function wardrobePanel(ui, data, gallery) {
         l.solo = l.solo === slot ? "" : slot;
       }),
     );
+    if (piece || slot === "Shoes") button(buttons, "Edit", () => edit(slot));
     if (slots[slot])
       button(buttons, "Edit", () => {
         editors[slot].open = true;
@@ -68,6 +79,7 @@ export function wardrobePanel(ui, data, gallery) {
         delete l.solo;
         if (slot === "Outfit" || slot === "Shoes")
           data[slot.toLowerCase()] = "none";
+        else if (piece) delete l.lingerie[slot];
         else l[slot] = "";
       }),
     );
@@ -80,14 +92,17 @@ export function wardrobePanel(ui, data, gallery) {
   for (const [slot, label] of Object.entries(slots)) {
     const box = (editors[slot] = section(label));
     const chosen = parts[slot];
-    if (chosen) {
+    if (chosen && !covered(slot)) {
       const styles = (l.styles ??= {});
       const style = (styles[chosen] ??= {});
       control(box, style, "color", "Garment color", "#51424b", true);
       const line = el(box, "label", "Fabric"),
         select = el(line, "select");
       select.add(new Option("Original", ""));
-      for (const name of fabrics) select.add(new Option(pretty(name), name));
+      for (const name of chosen.startsWith("bikini_")
+        ? ["solid", "satin", "lace", "foil", "velvet", "ankara", "leopard"]
+        : fabrics)
+        select.add(new Option(pretty(name), name));
       select.value = style.pattern || "";
       select.onchange = () =>
         change(() => {
@@ -110,6 +125,9 @@ export function wardrobePanel(ui, data, gallery) {
           delete l.hideOutfit;
           delete l["hide" + slot];
           l[slot] = id.slice(5);
+          if (l.lingerie && l[slot] === "bikini_top") delete l.lingerie.bra;
+          if (l.lingerie && l[slot] === "bikini_bottom")
+            delete l.lingerie.brief;
           if (slot === "top" || slot === "bottom") l.hidedress = true;
         }),
     );

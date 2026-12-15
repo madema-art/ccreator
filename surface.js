@@ -468,6 +468,7 @@ export function paintSurface(hero, settings) {
   spot(239, 365, 30, 6, color("Gloss"), level("Gloss") * 0.85, true);
   ctx.restore();
   ctx.drawImage(overlay, 0, 0, w, h);
+  if (hero.atlas.knit) ctx.drawImage(hero.atlas.knit, 0, 0);
   material.color.set(tone ? "#ffffff" : settings.skinTint);
   material.roughness =
     0.86 + 0.14 * amt("Roughness") - 0.1 * level("Highlighter");

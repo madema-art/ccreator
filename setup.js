@@ -68,4 +68,70 @@ replaceOnce(
   "v.push({mesh:B(S),material:Yh(t)})",
   "v.push({mesh:B(S),material:{...Yh(t),name:`Bikini waist ties`}})",
 );
+// Pass foot pitch into Ara before it builds the shoes, skeleton and floor.
+// The numeric style fields survive the worker's parameter normalization.
+replaceOnce(
+  "xp(A,e.base.arrays.regions,e.base.meta.joints)",
+  "xp(A,e.base.arrays.regions,e.base.meta.joints,(t.garmentStyles.heels?.number??24)%16)",
+);
+// Solve for the requested heel rise in Ara units. Small feet may reach
+// the pitch limit first. Always pose from the original vertices.
+replaceOnce(
+  "function xp(e,t,n){let r=Xe(",
+  [
+    "function xp(e,t,n,cm){let pitch=cm*4.5,trial=new Float32Array(e);",
+    "for(let step=0;step<4;step++){",
+    "trial.set(e);pitch=Math.min(52,Math.max(4,pitch));",
+    "pitchFeet(trial,t,n,pitch);",
+    "let foot=Xe(trial,new Float32Array(e.length),t,n),floor=Infinity;",
+    "for(let id of foot.verts(L.foot))floor=Math.min(floor,trial[id*3+1]);",
+    "let shoe=Sp(foot,1,floor-R(.45),1);if(!shoe)break;",
+    "let delta=cm-shoe.rise/R(1);if(Math.abs(delta)<.07)break;",
+    "pitch+=delta*4.6;",
+    "}e.set(trial)}",
+    "function pitchFeet(e,t,n,pitch){let yp=pitch*Math.PI/180,r=Xe(",
+  ].join(""),
+);
+replaceOnce("mid:z.lerp(i,a,.45)", "rise:te-n,mid:z.lerp(i,a,.45)");
+replaceOnce("build:Cp};function Ep", "build:Cp,number:24};function Ep");
+replaceOnce("Sp(n,e,i)).filter", "Sp(n,e,i,Math.floor(t.number/16))).filter");
+replaceOnce(
+  "function Sp(e,t,n){let r=e.verts",
+  "function Sp(e,t,n,profile){let r=e.verts",
+);
+replaceOnce(
+  "i=R(1)*(1-t)**1.6+R(.32),a=ee.x-R(.6)*t",
+  "i=R([.44+.7*(1-t)**2,.28+1.04*(1-t)**1.6,1.28+.17*(1-t),.48+3.5*(t-.48)**2,.43+1.18*(1-t)][profile]),a=ee.x-R(profile===0?-.7:.6)*t",
+);
+// Style number zero preserves the original bikini string color.
+replaceOnce("build:dg}];function pg", "build:dg,number:0}];function pg");
+replaceOnce(
+  "Yh=e=>K(`Bikini strings`,null,{color:e.color,",
+  "Yh=e=>K(`Bikini strings`,null,{color:e.number?e.color2:e.color,",
+);
+// A fuller arc at the sides of the lined support cups.
+replaceOnce(
+  "build:lg},{id:`bikini_bottom`",
+  "build:lg,number:0},{id:`bikini_bottom`",
+);
+replaceOnce(
+  "for(let e of i)ig(a,e);",
+  "for(let e of i){ig(a,e);e.support=Math.max(0,t.number-1)/100}",
+);
+replaceOnce(
+  "m=R(.8)*Math.sin(Math.PI*l)*(d-.5)*2",
+  "m=R(.8+2.6*t.support)*Math.sin(Math.PI*l)*(d-.5)*2",
+);
+for (const part of ["triangle", "string"]) {
+  const start =
+    "(" +
+    part +
+    ")`,slot:`" +
+    (part === "triangle" ? "top" : "bottom") +
+    "`,patterns:";
+  replaceOnce(
+    start + "[`foil`,`solid`,`ankara`,`leopard`]",
+    start + "[`foil`,`solid`,`ankara`,`leopard`,`lace`,`satin`,`velvet`]",
+  );
+}
 if (worker !== original) writeFileSync(file, worker);

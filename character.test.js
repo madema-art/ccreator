@@ -401,3 +401,86 @@ test("the studio uses the fitted GLB panel with local triangle indices", () => {
   assert.deepEqual([...position.array], [7, 8, 9, 1, 2, 3, 4, 5, 6]);
   assert.deepEqual([...normal.array], [0, 0, 1, 1, 0, 0, 0, 1, 0]);
 });
+
+import {
+  ensembles,
+  heels,
+  pieces as lingerie,
+  selection,
+  wear,
+} from "./intimates.js";
+
+test("every collection card and individual piece has a rendered preview", () => {
+  const cards = [
+    ...Object.keys(lingerie),
+    ...Object.keys(ensembles),
+    ...heels.map((_, i) => "pump" + i),
+  ];
+  assert.equal(new Set(cards).size, cards.length);
+  for (const id of cards)
+    assert(existsSync("public/thumbs/int-" + id + ".webp"), id);
+  for (const [, ...ids] of Object.values(ensembles)) {
+    const d = { layers: {}, outfit: "street" };
+    wear(d, ids, true);
+    assert.equal(d.outfit, "none");
+    assert.equal(Object.keys(d.layers.lingerie).length, ids.length);
+    for (const id of ids) assert.equal(selection(d, lingerie[id].slot).id, id);
+  }
+});
+test("hosiery switches cleanly, finishes persist and lift leaves the character editable", () => {
+  const d = {
+    ...initial,
+    weight: 0.48,
+    breastFirmness: 0.28,
+    outfit: "none",
+    layers: {},
+    shoeStyle: {},
+  };
+  wear(d, ensembles.noir.slice(1), true);
+  d.layers.finishes = {
+    stay: { color: "#224466", fabric: "Chiffon", opacity: 0.35 },
+    bloom: { support: 1, trim: "#123456" },
+  };
+  const p = buildParams(d, catalog);
+  assert.equal(p.breastFirmness, 1);
+  assert.equal(d.breastFirmness, 0.28);
+  assert.equal(p.garmentStyles.bikini_top.color2, "#123456");
+  assert(!p.underwear);
+  wear(d, ["sleeve"]);
+  assert.equal(selection(d, "hose"), undefined);
+  wear(d, ["stay"]);
+  assert.equal(selection(d, "body"), undefined);
+  assert.equal(selection(d, "hose").opacity, 0.35);
+  d.layers.solo = "belt";
+  assert.equal(selection(d, "hose"), undefined);
+  assert.equal(buildParams(d, catalog).breastFirmness, 0.28);
+  const saved = preset(d, "Test");
+  assert.deepEqual(unpack(saved, d).data, d);
+  d.layers.finishes.stay.opacity = 2;
+  assert.throws(() => unpack(saved, d));
+});
+test("heel settings round-trip with the model and hide with the shoes", () => {
+  const d = {
+    ...initial,
+    weight: 0.51,
+    shoes: "heels",
+    outfit: "none",
+    layers: {},
+    shoeStyle: {
+      heels: { type: 2, height: 7, pattern: "patent", color: "#385012" },
+    },
+  };
+  assert.deepEqual(buildParams(d, catalog).garmentStyles.heels, {
+    color: "#385012",
+    pattern: "patent",
+    number: 39,
+  });
+  d.layers.hideShoes = true;
+  const p = buildParams(d, catalog);
+  assert.equal(p.shoes, "none");
+  assert.equal(p.garmentStyles.heels, undefined);
+  assert.equal(p.shoeStyle, undefined);
+  assert.equal(unpack(preset(d, "Test"), d).data.shoeStyle.heels.height, 7);
+  d.shoeStyle.heels.type = -1;
+  assert.throws(() => unpack(preset(d, "Test"), d));
+});

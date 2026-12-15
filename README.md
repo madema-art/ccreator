@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the address printed by Vite. Installation runs `node setup.js` to copy the asset library and apply guarded bikini fitting and skin mask fixes to Ara3D 0.29.0. If dependencies were installed with scripts disabled, run that command manually before starting Vite. For production, run `npm run build` and serve `dist` at the root of a static web server.
+Open the address printed by Vite. Installation runs `node setup.js` to copy the asset library and apply guarded garment, skin mask and shoe fitting changes to Ara3D 0.29.0. If dependencies were installed with scripts disabled, run that command manually before starting Vite. For production, run `npm run build` and serve `dist` at the root of a static web server.
 
 ## Make your first character
 
@@ -37,8 +37,16 @@ For a low belly, choose a larger build and try **Abdomen → Low & full**. Adjus
 
 New characters start in a gold bikini and bare feet. Choose **Outfit → Bikini & bare feet** to return to that starting outfit. **Outfit** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Extreme settings can stretch or intersect garments. Review the exported result in your target engine.
 
+### Try a matching set
+
+Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
+
+In **Outfit → Shoes**, choose a heel profile, then adjust its height, finish and color. The 2–10 cm slider sets a target rise. The ankle angle has a limit for small feet. Changing height also shifts the knees, pelvis and spine. Select **Barefoot** to return to the normal stance.
+
+Keep the editable Forma file to change pieces later. In GLB files, hosiery and fitted details share the skin texture. Babydoll skirts export as separate geometry bound to the hips. Check clipping during movement in your target engine.
+
 ## Development
 
-See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs` and `node scripts/studio.test.mjs`.
+See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs` and `node scripts/check-boutique.mjs`.
 
 [Ara3D](https://www.npmjs.com/package/ara3d) provides the rigged generator and GLB export. [ara3d-data](https://www.npmjs.com/package/ara3d-data) identifies its MakeHuman data as CC0. Gallery renders were produced from these resources. Icons are from Lucide. Manrope and Newsreader are served locally via Fontsource under the SIL Open Font License. Review the provenance of additional assets before distributing them.

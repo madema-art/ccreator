@@ -3,9 +3,11 @@
 import { deformation, refitRig } from "./tissue.js";
 import { bindBottom, copyFittedBottom } from "./bikini.js";
 import { thighFolds } from "./folds.js";
+import { heelStyle } from "./intimates.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
   const tissue = deformation(settings.tissue);
+  const heel = heelStyle(settings);
   const shape = { ...defaults, ...settings };
   const chestSize = settings.breastSize ?? 0.5;
   const seatSize =
@@ -15,6 +17,7 @@ export function addVolume(hero, weight, settings = {}) {
   const flatten = Math.max(0, 1 - seatSize * 4);
   const folds = thighFolds(shape, weight, seatSize);
   if (
+    !heel &&
     !folds.active &&
     !tissue.active &&
     !chestExtra &&
@@ -70,6 +73,25 @@ export function addVolume(hero, weight, settings = {}) {
       accessor.count,
     );
   }
+  // Keep the shoe and ankle fixed. Ease into knee flexion, counterbalance
+  // at the pelvis and return the shoulders over the supporting foot.
+  const posture =
+    heel &&
+    ((y) => {
+      const level = y / h - hipHeight;
+      const amount = (heel.height / 10) * h;
+      const bell = (t) => Math.exp(-t * t);
+      const u = Math.max(0, Math.min(1, (level + 0.385) / 0.12));
+      const flex = u * u * (3 - 2 * u) * amount;
+      return [
+        -0.004 * flex,
+        flex *
+          (0.017 * bell((level + 0.226) / 0.091) -
+            0.014 * bell((level - 0.012) / 0.098) +
+            0.009 * bell((level - 0.185) / 0.103) +
+            0.004),
+      ];
+    });
   const fitBottom = bindBottom(
     json,
     indices,
@@ -147,6 +169,11 @@ export function addVolume(hero, weight, settings = {}) {
     if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
     if (folds.active) folds.apply(side, t, v, hipHeight, h, out);
+    if (posture) {
+      const [dy, dz] = posture(y);
+      out[1] += dy;
+      out[2] += dz;
+    }
   }
   function warp(pos, norm, bounds) {
     const q = [],
@@ -214,7 +241,7 @@ export function addVolume(hero, weight, settings = {}) {
     o.geometry.computeBoundingSphere();
     o.frustumCulled = false;
   });
-  if (tissue.rigged) refitRig(hero, json, bin, tissue);
+  if (tissue.rigged || posture) refitRig(hero, json, bin, tissue, posture);
   const encoded = new TextEncoder().encode(JSON.stringify(json));
   const nextBin = 28 + Math.ceil(encoded.length / 4) * 4;
   const result = new Uint8Array(nextBin + bytes.length - bin);

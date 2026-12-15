@@ -1,0 +1,203 @@
+import * as T from "three";
+import { selection } from "./intimates.js";
+import { dye, weave } from "./fabric.js";
+
+function cloth(item) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d"),
+    img = ctx.createImageData(512, 512);
+  for (let y = 0; y < 512; y++)
+    for (let x = 0; x < 512; x++) {
+      const u = (16 * x) / 512,
+        v = (10 * y) / 512;
+      const edge =
+        y < 14 ||
+        y > 506 ||
+        Math.abs(y - 475) < 2 ||
+        (item.split && (x < 3 || x > 508));
+      const lace = y > 475 && !edge;
+      const color = edge ? item.edge : item.main;
+      const a = edge ? 1 : weave(lace ? "Lace" : item.fabric, u, v);
+      const pixel = (y * 512 + x) * 4;
+      for (let c = 0; c < 3; c++) img.data[pixel + c] = color[c];
+      img.data[pixel + 3] = 255 * a;
+    }
+  ctx.putImageData(img, 0, 0);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.flipY = false;
+  return map;
+}
+
+// Enclose each horizontal slice with a convex support polygon. Ease the
+// envelope outward toward the hem so the fabric clears both thighs.
+export function drape(hero, settings) {
+  const item = dye(selection(settings, "slip"));
+  if (
+    !item ||
+    hero.params.top !== "bikini_top" ||
+    hero.params.bottom !== "bikini_bottom"
+  )
+    return;
+  const H = hero.height,
+    rows = 40,
+    cols = 128,
+    turn = 2 * Math.PI;
+  const bytes = hero.glb,
+    start =
+      28 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true);
+  const json = JSON.parse(
+    new TextDecoder().decode(bytes.subarray(20, start - 8)),
+  );
+  const hip = json.nodes.find((n) => n.name === "Hips").translation[1] / H;
+  const top = hip + 0.157,
+    base = hip - 0.52 + item.hem;
+  const normals = Array.from({ length: 36 }, (_, i) => [
+    Math.sin((turn * i) / 36),
+    Math.cos((turn * i) / 36),
+  ]);
+  const support = Array.from({ length: rows + 1 }, () =>
+    new Float32Array(normals.length).fill(0.042),
+  );
+  const arms = json.skins[0].joints.map((i) =>
+    /Arm|Hand|Shoulder/.test(json.nodes[i].name),
+  );
+  hero.scene.traverse((obj) => {
+    if (
+      !obj.isMesh ||
+      !/^(Skin|Bikini bottom|Bikini waist ties|Bikini top)$/.test(
+        obj.material.name,
+      )
+    )
+      return;
+    const { position, skinIndex, skinWeight } = obj.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i) / H;
+      if (y < base - 0.018 || y > top + 0.012) continue;
+      if (skinIndex && arms[skinIndex.getX(i)] && skinWeight.getX(i) > 0.36)
+        continue;
+      const x = position.getX(i) / H,
+        z = position.getZ(i) / H;
+      if (Math.abs(x) > 0.226) continue;
+      const row = Math.min(
+        rows,
+        Math.max(0, Math.round(((top - y) / (top - base)) * rows)),
+      );
+      const slice = support[row];
+      for (let j = 0; j < normals.length; j++) {
+        const [nx, nz] = normals[j];
+        slice[j] = Math.max(slice[j], nx * x + nz * z);
+      }
+    }
+  });
+  for (let j = 0; j < normals.length; j++) {
+    for (let i = rows - 1; i >= 0; i--)
+      support[i][j] = Math.max(support[i][j], support[i + 1][j] - 0.006);
+    for (let i = 1; i <= rows; i++)
+      support[i][j] = Math.max(support[i][j], support[i - 1][j] - 0.0014);
+  }
+  const pos = [],
+    uv = [],
+    triangles = [];
+  for (let row = 0; row <= rows; row++) {
+    const v = row / rows;
+    for (let col = 0; col <= cols; col++) {
+      const u = col / cols,
+        angle = u * turn + (1 - 2 * u) * (item.split ? 0.045 + 0.7 * v * v : 0);
+      const x = Math.sin(angle),
+        z = Math.cos(angle);
+      let r = Infinity;
+      for (let j = 0; j < normals.length; j++) {
+        const dot = x * normals[j][0] + z * normals[j][1];
+        if (dot > 0.1) r = Math.min(r, support[row][j] / dot);
+      }
+      const wave = Math.cos(18 * angle + 0.55 * v);
+      r += 0.005 + v * (item.id === "night" ? 0.019 : 0.048) + 0.008 * wave * v;
+      pos.push(
+        H * x * r,
+        H * (top - (top - base) * v + 0.003 * wave * v * v),
+        H * z * r,
+      );
+      uv.push(u, v);
+      const i = row * (cols + 1) + col;
+      if (row && col)
+        triangles.push(i - cols - 2, i - 1, i, i - cols - 2, i, i - cols - 1);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(triangles);
+  geo.computeVertexNormals();
+  const material = new T.MeshStandardMaterial({
+    name: item.name,
+    map: cloth(item),
+    transparent: true,
+    opacity: item.opacity,
+    side: T.DoubleSide,
+    roughness: item.fabric === "Satin" ? 0.29 : 0.74,
+    depthWrite: false,
+  });
+  const mesh = (hero.drape = new T.Mesh(geo, material));
+  hero.scene.add(mesh);
+}
+
+// Export the same triangles, texture and material with the existing hip joint.
+export async function exportDrape(mesh, json, append) {
+  const { geometry: g, material: m } = mesh;
+  const add = (array, type, width, componentType = 5126, extra = {}) =>
+    json.accessors.push({
+      bufferView: append(
+        new Uint8Array(array.buffer, array.byteOffset, array.byteLength),
+      ),
+      type,
+      componentType,
+      count: array.length / width,
+      ...extra,
+    }) - 1;
+  const image = await new Promise((resolve) => m.map.image.toBlob(resolve));
+  const view = append(new Uint8Array(await image.arrayBuffer()));
+  const source =
+    json.images.push({ bufferView: view, mimeType: "image/png" }) - 1;
+  const index = json.textures.push({ source }) - 1;
+  const material =
+    json.materials.push({
+      name: m.name,
+      doubleSided: true,
+      alphaMode: "BLEND",
+      pbrMetallicRoughness: {
+        baseColorTexture: { index },
+        baseColorFactor: [1, 1, 1, m.opacity],
+        metallicFactor: 0,
+        roughnessFactor: m.roughness,
+      },
+    }) - 1;
+  const { position, normal, uv } = g.attributes;
+  const hip = json.skins[0].joints.findIndex(
+    (id) => json.nodes[id].name === "Hips",
+  );
+  const joints = new Uint16Array(4 * position.count),
+    weights = new Float32Array(4 * position.count);
+  for (let i = 0; i < position.count; i++) {
+    joints[i * 4] = hip;
+    weights[i * 4] = 1;
+  }
+  g.computeBoundingBox();
+  const attributes = {
+    POSITION: add(position.array, "VEC3", 3, 5126, {
+      min: g.boundingBox.min.toArray(),
+      max: g.boundingBox.max.toArray(),
+    }),
+    NORMAL: add(normal.array, "VEC3", 3),
+    TEXCOORD_0: add(uv.array, "VEC2", 2),
+    JOINTS_0: add(joints, "VEC4", 4, 5123),
+    WEIGHTS_0: add(weights, "VEC4", 4),
+  };
+  json.meshes[0].primitives.push({
+    attributes,
+    material,
+    indices: add(g.index.array, "SCALAR", 1, 5123),
+  });
+}

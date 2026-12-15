@@ -237,7 +237,7 @@ export function deformation(values = {}, age = 0) {
   };
 }
 // Transfer the displaced rest pose to local joint translations and inverse binds.
-export function refitRig(hero, json, bin, shape) {
+export function refitRig(hero, json, bin, shape, posture) {
   const h = hero.height / 1000,
     skin = json.skins[0],
     a = json.accessors[skin.inverseBindMatrices],
@@ -257,13 +257,20 @@ export function refitRig(hero, json, bin, shape) {
       .multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1)));
     const target = world.clone();
     arm = arm || /Shoulder$/.test(n.name);
-    if (arm) {
+    if (arm && shape.rigged) {
       const [dx, dy] = shape.shoulder(
         world.elements[12] / h,
         world.elements[13] / h,
       );
       target.elements[12] += dx * h;
       target.elements[13] += dy * h;
+    }
+    if (posture) {
+      const [dy, dz] = posture(world.elements[13]);
+      target.elements[13] += dy;
+      target.elements[14] += dz;
+    }
+    if (arm || posture) {
       const local = updated.clone().invert().multiply(target);
       n.translation = new Vector3().setFromMatrixPosition(local).toArray();
       revised.set(n.name, n.translation);

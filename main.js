@@ -2,6 +2,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
 import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
+import { boutique, shoePanel, editPiece } from "./boutique.js";
 import { cuts } from "./garments.js";
 import { wardrobePanel, jewelryPanel } from "./closet.js";
 import { looks, footwear, equip } from "./wardrobe.js";
@@ -9,6 +10,7 @@ import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
 import { bodyHair, bake } from "./fur.js";
+import { drape } from "./drape.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
 import { structures, heritagePanel } from "./heritage.js";
@@ -24,6 +26,7 @@ const data = {
   ...defaults,
   portraits: { a: 0, b: 1, target: "a", amount: 0 },
   layers: {},
+  shoeStyle: {},
   accessories: [],
   earrings: "none",
   earringMetal: "gold",
@@ -203,6 +206,7 @@ async function update() {
       }
       await bodyHair(next, settings);
       addVolume(next, weight, settings);
+      drape(next, settings);
       next.key = key;
       paintSurface(next, settings);
       if (hero) {
@@ -540,7 +544,7 @@ function featurePicker(aside, fields) {
   aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
 }
 const subgroups = {
-  Outfit: ["Outfit", "Wardrobe", "Shoes"],
+  Outfit: ["Outfit", "Lingerie", "Wardrobe", "Shoes"],
   Body: ["Body", "Shoulders", "Abdomen", "Distribution", "Breasts", "Glutes"],
   Hair: ["Hair", "Facial hair", "Body hair"],
 };
@@ -655,6 +659,11 @@ function panel() {
         data.earringMetal = "gold";
         data.accessories = [];
       }
+      if (tab === "Lingerie") {
+        delete data.layers.lingerie;
+        delete data.layers.finishes;
+      }
+      if (tab === "Shoes") data.shoeStyle = {};
       if (tab === "Wardrobe" || tab === "Outfit") {
         data.layers = {};
         data.outfit = "none";
@@ -677,6 +686,9 @@ function panel() {
       if (tab === "Facial hair") data.facialHair = "none";
     });
   extraPanel(aside, fields);
+  const kit = ui(aside, { change, remember, sync });
+  if (tab === "Lingerie") boutique(kit, data, panel);
+  if (tab === "Shoes") shoePanel(kit, data);
   if (tab === "Face") {
     description(aside);
     presets(aside);
@@ -736,6 +748,7 @@ function panel() {
           data[k] === "none" &&
             (k !== "outfit" ||
               (data.shoes === "none" &&
+                !data.layers.lingerie &&
                 !data.layers.top &&
                 !data.layers.bottom &&
                 !data.layers.dress &&
@@ -845,10 +858,12 @@ function panel() {
     range.ondblclick = () => change(f.reset);
   });
   if (fields.length > visibleCount) aside.append(details);
-  const kit = ui(aside, { change, remember, sync });
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
-  if (tab === "Wardrobe") wardrobePanel(kit, data, gallery);
+  if (tab === "Wardrobe")
+    wardrobePanel(kit, data, gallery, (slot) =>
+      slot === "Shoes" ? openTab("Shoes") : editPiece(slot, openTab),
+    );
   if (tab === "Hair" || tab === "Body hair" || tab === "Facial hair") {
     const key =
       tab === "Hair"
@@ -881,6 +896,7 @@ function pickFeature(hit) {
     d = hero.height - point.y;
   let key = "Face";
   const material = hit.object.material.name;
+  if (hit.object === hero.drape) return "Lingerie";
   if (/brow/i.test(material)) return "Brows";
   if (/eyelash/i.test(material)) return "Makeup";
   if (/eyes/i.test(material)) return "Eyes";

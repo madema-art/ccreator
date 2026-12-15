@@ -1,0 +1,200 @@
+.departments,
+.tryon,
+.lineup,
+.dyes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.departments {
+  margin: 15px 0;
+}
+.departments button,
+.tryon button {
+  padding: 7px 10px;
+  font-size: 12px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+}
+.departments button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #252121;
+  font-weight: 750;
+}
+.tryon {
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+  margin-bottom: 15px;
+}
+.tryon button {
+  padding: 5px 7px;
+  background: #27272a;
+  font-size: 11px;
+}
+.tryon button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.tryon button:not(:last-child):before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dye);
+  border: 1px solid #ffffff44;
+}
+.tryon button:last-child {
+  border: none;
+  background: none;
+  text-decoration: underline;
+}
+.merch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.merch button {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 0 11px;
+  overflow: hidden;
+  border: 1px solid #39393d;
+  background: #222327;
+  border-radius: 12px;
+}
+.merch button:hover {
+  border-color: #a9967c;
+}
+.merch img {
+  width: 100%;
+  height: auto;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    #867875,
+    #514948 78%,
+    #473e3f
+  );
+  margin-bottom: 7px;
+}
+.merch b,
+.merch small {
+  padding: 0 9px;
+  text-align: left;
+}
+.merch b {
+  font-size: 12px;
+  color: #fff4e6;
+  font-weight: 650;
+}
+.merch small {
+  font-size: 11px;
+  color: #bab6b3;
+}
+.merch button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #372f28;
+}
+.merch button[aria-pressed="true"]:after {
+  content: "✓";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  background: var(--gold);
+  color: #33291d;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 800;
+  width: 20px;
+  line-height: 20px;
+}
+.pumps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.fitting {
+  display: block;
+  margin: 14px 0 18px;
+  padding: 13px;
+  background: #222327;
+  border: 1px solid #39393d;
+  border-radius: 12px;
+}
+.fitting .lineup b {
+  margin-right: auto;
+  font-weight: 650;
+  color: #f4debb;
+}
+.fitting .lineup button {
+  font-size: 11px;
+  padding: 4px 6px;
+}
+.fitting label {
+  font-size: 12px;
+  margin-top: 10px;
+}
+.fitting p {
+  margin: 0;
+  font-size: 11px;
+}
+.fitting select {
+  max-width: 60%;
+  font-size: 12px;
+  padding: 6px;
+}
+.dyes {
+  margin: 12px 0;
+  flex-wrap: nowrap;
+}
+.dyes button,
+.dyes label {
+  min-width: 0;
+  flex: 1;
+  aspect-ratio: 1;
+  max-width: 26px;
+  border-radius: 50%;
+  padding: 0;
+  border: 1px solid #ffffff45;
+}
+.dyes button[aria-pressed="true"] {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}
+.fitting .dyes label {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  background: conic-gradient(
+    #ff9f7f,
+    #cf8afa,
+    #6298f5,
+    #94d095,
+    #ffdc86,
+    #ff9f7f
+  );
+  font-size: 0;
+}
+.fitting .dyes input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+}
+.dyes label:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.fitting .coordinate {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--gold);
+  width: 100%;
+}
+.fitting label output:empty {
+  display: none;
+}

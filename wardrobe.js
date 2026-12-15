@@ -1,3 +1,4 @@
+import { fitIntimates } from "./intimates.js";
 export const looks = {
   lounge: ["tank_top", "resort_shorts", "Tank & shorts"],
   street: ["oversized_tee", "baggy_jeans", "Streetwear"],
@@ -27,7 +28,9 @@ export function dress(p) {
   const layers = p.layers || {};
   const showing = (slot) =>
     !layers.solo ? !layers["hide" + slot] : layers.solo === slot;
+  const wardrobe = { layers, shoeStyle: p.shoeStyle, shoes: p.shoes };
   delete p.layers;
+  delete p.shoeStyle;
   if (!showing("Shoes")) p.shoes = "none";
   if (layers.hideOutfit || layers.solo === "Shoes") p.outfit = "none";
   if (p.outfit === "none" || Object.hasOwn(looks, p.outfit)) {
@@ -39,6 +42,7 @@ export function dress(p) {
     p.jacket = jacket && showing("jacket") ? jacket : "none";
     p.garmentStyles = layers.styles || {};
   }
+  fitIntimates(p, wardrobe);
   // The fitted bottom already occupies the underwear slot.
   p.underwear = p.bottom !== "bikini_bottom";
 }

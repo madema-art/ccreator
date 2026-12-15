@@ -1,3 +1,6 @@
+import { legacyShoe } from "./intimates.js";
+import { exportDrape } from "./drape.js";
+import { knit } from "./fabric.js";
 // Clip each surface triangle to the fabric edges in body space, then
 // draw in UV space. Bleed the edges slightly to cover texture seams.
 function fabric(ctx, uv, pos, indices, w, h, height, hip) {
@@ -125,6 +128,17 @@ export async function bodyHair(hero, settings) {
         if (arm[joints[j]]) total += weights[j];
       return total;
     }
+    const top = json.meshes[0].primitives.find(
+      (p) => json.materials[p.material].name === "Bikini top",
+    );
+    knit(settings, hero, {
+      idx,
+      pos,
+      uv,
+      armWeight,
+      hip,
+      cup: top && attr(top.indices),
+    });
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i],
         b = idx[i + 1],
@@ -229,7 +243,20 @@ export async function bodyHair(hero, settings) {
       }
     }
   }
+  // Older proxy shoes have a fixed texture and no garment-style slot.
+  const tint = settings.shoeStyle?.[settings.shoes]?.color;
   hero.scene.traverse((o) => {
+    if (
+      tint &&
+      legacyShoe(settings.shoes) &&
+      /shoe|sandal|boot|flip.flop/i.test(o.material?.name)
+    ) {
+      o.material.color.set(tint);
+      (hero.shoeTints ??= new Map()).set(
+        o.material.name,
+        o.material.color.toArray(),
+      );
+    }
     if (o.material?.name === "Skin") hero.atlas.material = o.material;
   });
 }
@@ -245,6 +272,10 @@ export async function bake(hero) {
     (m) => m.name === "Skin",
   ).pbrMetallicRoughness;
   const image = json.images[json.textures[skin.baseColorTexture.index].source];
+  for (const mat of json.materials) {
+    const tint = hero.shoeTints?.get(mat.name);
+    if (tint) mat.pbrMetallicRoughness.baseColorFactor = [...tint, 1];
+  }
   const { canvas, material } = hero.atlas;
   skin.roughnessFactor = material.roughness;
   skin.baseColorFactor = [...material.color.toArray(), 1];
@@ -255,16 +286,25 @@ export async function bake(hero) {
   );
   // Append a replacement atlas without shifting the geometry or rig buffers.
   const binSize = bytes.length - start;
-  image.bufferView =
-    json.bufferViews.push({
-      buffer: 0,
-      byteOffset: binSize,
-      byteLength: png.length,
-    }) - 1;
+  let size = binSize;
+  const blocks = [];
+  function append(bytes) {
+    const offset = size;
+    blocks.push({ offset, bytes });
+    size += Math.ceil(bytes.byteLength / 4) * 4;
+    return (
+      json.bufferViews.push({
+        buffer: 0,
+        byteOffset: offset,
+        byteLength: bytes.byteLength,
+      }) - 1
+    );
+  }
+  image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
-  const size = (json.buffers[0].byteLength =
-    binSize + Math.ceil(png.length / 4) * 4);
+  if (hero.drape) await exportDrape(hero.drape, json, append);
+  json.buffers[0].byteLength = size;
   const encoded = new TextEncoder().encode(JSON.stringify(json)),
     offset = 28 + Math.ceil(encoded.length / 4) * 4;
   const result = new Uint8Array(offset + size);
@@ -272,7 +312,7 @@ export async function bake(hero) {
   result.fill(32, 20, offset - 8);
   result.set(encoded, 20);
   result.set(bytes.subarray(start - 8), offset - 8);
-  result.set(png, offset + binSize);
+  for (const block of blocks) result.set(block.bytes, offset + block.offset);
   const dv = new DataView(result.buffer);
   dv.setUint32(8, result.length, true);
   dv.setUint32(12, offset - 28, true);

@@ -1,0 +1,229 @@
+import {
+  departments,
+  pieces,
+  ensembles,
+  shades,
+  textiles,
+  heels,
+  heelStyle,
+  wear,
+} from "./intimates.js";
+import { equip } from "./wardrobe.js";
+import "./boutique.css";
+
+let department = "sets";
+export function editPiece(slot, openTab) {
+  department = slot;
+  openTab("Lingerie");
+}
+function card(ui, parent, id, name, caption, active, choose) {
+  const b = ui.button(parent, "", choose, active);
+  b.title = name;
+  const img = ui.el(b, "img");
+  img.alt = "";
+  img.src = "/thumbs/int-" + id + ".webp";
+  ui.el(b, "b", name);
+  ui.el(b, "small", caption);
+}
+function colors(ui, parent, style, initial, title) {
+  const { el, button, control, change } = ui;
+  const row = el(parent, "div", null, "dyes");
+  for (const [label, color] of Object.entries(shades)) {
+    const b = button(
+      row,
+      "",
+      () => change(() => (style.color = color)),
+      (style.color ?? initial) === color,
+    );
+    b.style.background = color;
+    b.title = label;
+    b.setAttribute("aria-label", label);
+  }
+  const input = control(row, style, "color", title, initial, true);
+  input.parentElement.title = title;
+  input.addEventListener("input", () =>
+    row
+      .querySelectorAll("button")
+      .forEach((b) => b.setAttribute("aria-pressed", "false")),
+  );
+}
+function select(ui, parent, name, items, style, field, initial) {
+  const label = ui.el(parent, "label", name),
+    menu = ui.el(label, "select");
+  for (const value of items)
+    menu.add(new Option(value[0].toUpperCase() + value.slice(1), value));
+  menu.value = style[field] ?? initial;
+  menu.onchange = () => ui.change(() => (style[field] = menu.value));
+}
+export function boutique(ui, data, redraw) {
+  const { root, el, button, control, change } = ui;
+  const l = data.layers,
+    items = l.lingerie || {};
+  const go = (slot) => {
+    department = slot;
+    redraw();
+    root.scrollTop = 0;
+  };
+  const nav = el(root, "div", null, "departments");
+  for (const [slot, title] of Object.entries(departments))
+    button(nav, title, () => go(slot), department === slot);
+  const selected = Object.values(items)
+    .map((id) => pieces[id])
+    .filter(Boolean);
+  if (selected.length) {
+    const row = el(root, "div", null, "tryon");
+    for (const item of selected) {
+      const b = button(
+        row,
+        item.name,
+        () => go(item.slot),
+        department === item.slot,
+      );
+      b.style.setProperty("--dye", l.finishes?.[item.id]?.color ?? item.color);
+    }
+    button(row, "Clear", () =>
+      change(() => {
+        delete l.lingerie;
+        delete l.solo;
+      }),
+    );
+  }
+  const item = pieces[items[department]];
+  if (item) {
+    const editor = el(root, "section", null, "fitting");
+    const title = el(editor, "div", null, "lineup");
+    el(title, "b", item.name);
+    button(title, "Reset", () => change(() => delete l.finishes[item.id]));
+    button(title, "Remove", () =>
+      change(() => {
+        delete items[department];
+        delete l.solo;
+      }),
+    );
+    const finish = ((l.finishes ??= {})[item.id] ??= {});
+    colors(ui, editor, finish, item.color, "Custom color");
+    if (selected.length > 1)
+      button(editor, "Match color across set", () =>
+        change(() => {
+          for (const piece of selected)
+            (l.finishes[piece.id] ??= {}).color = finish.color ?? item.color;
+        }),
+      ).className = "coordinate";
+    select(ui, editor, "Fabric", textiles, finish, "fabric", item.fabric);
+    control(
+      editor,
+      finish,
+      "trim",
+      "Trim color",
+      item.trim ?? finish.color ?? item.color,
+      true,
+    );
+    control(editor, finish, "opacity", "Opacity", item.opacity);
+    if (item.lift)
+      control(editor, finish, "support", "Push-up lift", item.lift);
+    if (["brief", "bra"].includes(department))
+      el(editor, "p", "The outer fabric adjusts over an opaque lining.");
+  }
+  const grid = el(root, "div", null, "merch");
+  if (department === "sets") {
+    for (const [key, [title, ...ids]] of Object.entries(ensembles)) {
+      const active =
+        ids.length === selected.length &&
+        ids.every((id) => items[pieces[id].slot] === id);
+      card(
+        ui,
+        grid,
+        key,
+        title,
+        ids.length + " pieces · " + pieces[ids[0]].fabric,
+        active,
+        () => {
+          change(() => wear(data, ids, true));
+          root.scrollTop = 0;
+        },
+      );
+    }
+  } else {
+    for (const p of Object.values(pieces).filter(
+      (p) => p.slot === department,
+    )) {
+      card(
+        ui,
+        grid,
+        p.id,
+        p.name,
+        l.finishes?.[p.id]?.fabric ?? p.fabric,
+        item === p,
+        () => {
+          change(() => wear(data, [p.id]));
+          root.scrollTop = 0;
+        },
+      );
+    }
+  }
+}
+export function shoePanel(ui, data) {
+  const { root, el, button, change, remember, sync } = ui;
+  const current = heelStyle(data);
+  el(root, "h3", "Heel collection");
+  const grid = el(root, "div", null, "merch pumps");
+  heels.forEach(([name, height, , material], type) => {
+    card(
+      ui,
+      grid,
+      "pump" + type,
+      name,
+      (current?.type === type ? current.height : height) + " cm",
+      current?.type === type,
+      () =>
+        change(() => {
+          equip(data, "shoes", "heels");
+          data.shoeStyle.heels = { type, height, pattern: material };
+        }),
+    );
+  });
+  if (data.shoes === "none") return;
+  const editor = el(root, "section", null, "fitting");
+  const style = (data.shoeStyle[data.shoes] ??= {});
+  const row = el(editor, "div", null, "lineup");
+  el(row, "b", current ? heels[current.type][0] : "Shoe color");
+  button(row, "Reset", () => change(() => delete data.shoeStyle[data.shoes]));
+  button(row, "Barefoot", () => change(() => equip(data, "shoes", "none")));
+  if (current) {
+    const label = el(editor, "label", "Heel height"),
+      output = el(label, "output"),
+      input = el(editor, "input");
+    input.type = "range";
+    input.min = 2;
+    input.max = 10;
+    input.value = current.height;
+    input.setAttribute("aria-label", "Heel height");
+    function show() {
+      output.value = input.value + " cm";
+      grid.querySelector("[aria-pressed=true] small").textContent =
+        output.value;
+      input.setAttribute("aria-valuetext", output.value);
+      input.style.setProperty("--x", (input.value - 2) * 12.5 + "%");
+    }
+    show();
+    let editing = false;
+    input.oninput = () => {
+      if (!editing) remember();
+      editing = true;
+      style.height = Number(input.value);
+      show();
+      sync();
+    };
+    input.onchange = () => (editing = false);
+    select(
+      ui,
+      editor,
+      "Finish",
+      ["patent", "nappa", "leather"],
+      style,
+      "pattern",
+      current.pattern,
+    );
+  }
+  colors(ui, editor, style, current?.color ?? "#ffffff", "Shoe color");
+}

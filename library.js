@@ -1,3 +1,4 @@
+import { pieces, textiles, heels } from "./intimates.js";
 export const preset = (data, title) => ({
   format: "forma",
   version: 2,
@@ -57,7 +58,51 @@ export function unpack(file, base) {
         throw Error("Invalid makeup");
     }
   }
+  if (copy.shoeStyle) {
+    for (const [id, style] of Object.entries(copy.shoeStyle)) {
+      if (
+        !/^[a-z0-9_]+$/.test(id) ||
+        !record(style) ||
+        (style.color != null && !hex(style.color)) ||
+        (style.pattern != null &&
+          !["nappa", "patent", "leather"].includes(style.pattern)) ||
+        (style.type != null &&
+          (!Number.isInteger(style.type) || !heels[style.type])) ||
+        (style.height != null &&
+          (!Number.isInteger(style.height) ||
+            style.height < 2 ||
+            style.height > 10))
+      )
+        throw Error("Invalid shoe style");
+    }
+  }
   if (copy.layers) {
+    const { lingerie = {}, finishes = {} } = copy.layers;
+    if (!record(lingerie) || !record(finishes)) throw Error("Invalid wardrobe");
+    for (const [slot, id] of Object.entries(lingerie))
+      if (
+        typeof id !== "string" ||
+        !Object.hasOwn(pieces, id) ||
+        pieces[id].slot !== slot
+      )
+        throw Error("Invalid lingerie piece");
+    for (const [id, style] of Object.entries(finishes)) {
+      if (!Object.hasOwn(pieces, id) || !record(style))
+        throw Error("Invalid garment finish");
+      for (const [key, v] of Object.entries(style)) {
+        if (
+          !(key === "color" || key === "trim"
+            ? hex(v)
+            : key === "fabric"
+              ? textiles.includes(v)
+              : ["opacity", "support"].includes(key) &&
+                Number.isFinite(v) &&
+                v >= 0 &&
+                v <= 1)
+        )
+          throw Error("Invalid garment setting");
+      }
+    }
     for (const slot of ["top", "bottom", "jacket", "dress"])
       if (copy.layers[slot] && !/^[a-z0-9_]+$/.test(copy.layers[slot]))
         throw Error("Invalid layer");
