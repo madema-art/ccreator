@@ -319,3 +319,92 @@ aside > label:has(select) {
     bottom: 6px;
   }
 }
+.prompt {
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.prompt textarea,
+.prompt input {
+  display: block;
+  width: 100%;
+  background: #141518;
+  border: 1px solid #43444a;
+  color: #f6f5f3;
+  border-radius: 8px;
+  padding: 11px;
+  font: 14px/1.45 Arial;
+  margin: 10px 0 8px;
+  resize: vertical;
+}
+.prompt button {
+  width: 100%;
+  color: var(--gold);
+  background: #393029;
+  border-color: #74573b;
+  font-weight: bold;
+}
+aside p,
+.ends,
+summary small {
+  color: #b5b5be;
+  font-size: 12px;
+  line-height: 1.48;
+}
+summary small {
+  float: right;
+}
+.ends {
+  display: flex;
+  justify-content: space-between;
+  margin: -16px 0 16px;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+}
+.tabs button {
+  flex: 1;
+  border: 1px solid var(--line);
+}
+.tabs button.active {
+  color: var(--gold);
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 20px;
+}
+.gallery button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 3px 3px 8px;
+  overflow-wrap: anywhere;
+  background: #28292e;
+  font-size: 12px;
+  color: #ddd;
+  border: 1px solid #38393f;
+}
+.gallery img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.gallery button:hover,
+.gallery button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #3b312a;
+}
+aside details .gallery {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+aside h2 {
+  margin-bottom: 16px;
+}
+aside textarea:focus {
+  outline: 1px solid var(--gold);
+}

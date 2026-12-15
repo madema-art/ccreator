@@ -1,7 +1,19 @@
+import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
+import { faces } from "./faces.js";
+import {
+  ageValue,
+  ageYears,
+  describe,
+  buildParams,
+  tints,
+} from "./character.js";
 const data = {
+  heritage: "",
+  skinTint: "#ffffff",
+  hairTint: "#ffffff",
   gender: 0,
-  age: 0.32,
+  age: 0.5,
   weight: 0.48,
   muscle: 0.45,
   height: 0.5,
@@ -86,7 +98,7 @@ function draw() {
   camera.position.set(
     0,
     full ? height / 2 : height - 0.149,
-    ((full ? height * 2.65 : 1.04) * Math.max(1, 0.72 / camera.aspect)) / zoom,
+    ((full ? height * 3.14 : 1.04) * Math.max(1, 0.72 / camera.aspect)) / zoom,
   );
   camera.updateProjectionMatrix();
   if (hero) hero.scene.rotation.y = yaw;
@@ -133,11 +145,13 @@ async function update() {
   do {
     current = revision;
     try {
-      let next = await createCharacter(structuredClone(data), {
+      const weight = data.weight;
+      let next = await createCharacter(buildParams(data, catalog), {
         assetsUrl: "/assets/",
         animations: "none",
         detail: "high",
       });
+      addVolume(next, weight);
       if (hero) {
         scene.remove(hero.scene);
         dispose(hero.scene);
@@ -224,7 +238,12 @@ const groups = {
     ["Build · feminine to masculine", "gender"],
     ["Height", "height"],
     ["Muscle", "muscle"],
-    ["Weight", "weight"],
+    ["Body size", "weight"],
+    ["Age", "age"],
+    ["Torso depth", 19, 0],
+    ["Waist depth", 20, 0],
+    ["Upper arm fullness", 29, 8, 30],
+    ["Thigh fullness", 31, 8, 32],
     ["Torso width", 19, 1],
     ["Hip width", 20, 1],
     ["Neck width", 5, 2],
@@ -235,10 +254,7 @@ const groups = {
 const menus = {
   Hair: {
     hair: ["Hair style", catalog.hair.map((x) => x.id).concat("none")],
-    hairTint: [
-      "Hair tint",
-      ["#ffffff", "#bc8a69", "#973f25", "#502f21", "#211d22"],
-    ],
+    hairTint: ["Hair tint", Object.values(tints)],
   },
   Skin: {
     skin: ["Texture", catalog.skins.map((x) => x.id)],
@@ -276,6 +292,7 @@ function sync() {
 try {
   let saved = JSON.parse(localStorage.forma);
   Object.assign(data, saved.data);
+  data.age = Math.max(ageValue(18), data.age);
   $("#title").value = saved.title;
 } catch {}
 $("#title").onchange = sync;
@@ -291,6 +308,7 @@ function change(fn) {
 function restore(from, to) {
   if (from.length) {
     to.push(snapshot());
+    description.feedback = "";
     Object.assign(data, from.pop());
     panel();
     sync();
@@ -336,6 +354,7 @@ $("#random").onclick = () =>
     }
   });
 function openTab(k) {
+  $("aside").scrollTop = 0;
   tab = k;
   panel();
   view(["Body", "Outfit"].includes(k));
@@ -346,6 +365,118 @@ for (let [key, [icon]] of Object.entries(groups)) {
   b.onclick = () => openTab(key);
   $("nav").append(b);
 }
+const starts = faces(catalog);
+let collection = null;
+function gallery(parent, items, selected, pick) {
+  const grid = document.createElement("div");
+  grid.className = "gallery";
+  for (let { id, name } of items) {
+    const b = document.createElement("button"),
+      img = document.createElement("img");
+    img.src = "/thumbs/" + id + ".webp";
+    img.alt = "";
+    b.title = name;
+    b.setAttribute("aria-pressed", String(selected === id));
+    b.append(img, document.createTextNode(name));
+    b.onclick = () => pick(id);
+    grid.append(b);
+  }
+  parent.append(grid);
+}
+function presets(parent) {
+  collection ??= data.gender >= 0.5 ? 1 : 0;
+  const d = document.createElement("details");
+  d.open = presets.open || false;
+  d.innerHTML =
+    '<summary>Starting faces <small>20 presets</small></summary><div class="tabs"><button>Female</button><button>Male</button></div><p>Sets face, skin and body frame. Keeps your hair, clothes and size.</p>';
+  d.ontoggle = () => {
+    if (d.isConnected) presets.open = d.open;
+  };
+  d.querySelectorAll("button").forEach((b, i) => {
+    b.classList.toggle("active", collection === i);
+    b.onclick = () => {
+      collection = i;
+      presets.open = true;
+      panel();
+    };
+  });
+  const active = starts.find(({ params: p }) =>
+    Object.entries(p).every(([k, v]) =>
+      k === "modifiers"
+        ? Object.entries(v).every(([id, w]) => data.modifiers[id] === w)
+        : data[k] === v,
+    ),
+  );
+  gallery(
+    d,
+    starts.filter((f) => f.params.gender === collection),
+    active?.id,
+    (id) =>
+      change(() => {
+        const p = structuredClone(starts.find((f) => f.id === id).params);
+        for (let [i, g] of catalog.sliders.entries())
+          if (i > 0 && i < 19 && i !== 5)
+            for (let s of g.sliders) delete data.modifiers[s.id];
+        Object.assign(data, {
+          ...p,
+          modifiers: { ...data.modifiers, ...p.modifiers },
+        });
+      }),
+  );
+  parent.append(d);
+}
+function description(parent) {
+  const box = document.createElement("div");
+  box.className = "prompt";
+  box.innerHTML =
+    '<label for="brief">Describe your character</label><textarea id="brief" rows="3" placeholder="Tall white male, 260 lbs, short blond hair parted to the side, 52 years old, Dutch heritage"></textarea><button>Apply description</button><p role="status"></p>';
+  const area = box.querySelector("textarea");
+  area.value = description.text || "";
+  area.oninput = () => (description.text = area.value);
+  box.querySelector("p").textContent =
+    description.feedback ||
+    "Use plain keywords for build, age, skin, eyes and hair. Only matched traits change.";
+  box.querySelector("button").onclick = () => {
+    const { patch, summary } = describe(area.value, data);
+    description.feedback = summary;
+    if (!Object.keys(patch).length) {
+      box.querySelector("p").textContent = summary;
+      return;
+    }
+    collection = (patch.gender ?? data.gender) >= 0.5 ? 1 : 0;
+    presets.open = false;
+    change(() => Object.assign(data, patch));
+    view(false);
+  };
+  if (data.heritage) {
+    const note = document.createElement("input");
+    note.value = data.heritage;
+    note.setAttribute("aria-label", "Heritage");
+    note.onchange = () => change(() => (data.heritage = note.value));
+    box.append("Heritage ", note);
+  }
+  parent.append(box);
+}
+function itemName(id) {
+  const special = {
+    none: "Bald",
+    short03: "Side part",
+    short04: "Slick back",
+    short01: "Crop",
+    short02: "Short fringe",
+    rehmanpolanski_hair_bun_brown: "Bun",
+  };
+  return (
+    special[id] ||
+    id
+      .replace(/^(toigo|elvs|culturalibre|aethelraed|wdg)_/, "")
+      .replaceAll("_", " ")
+      .replace("casualsuit", "casual")
+      .replace(/0(\d)$/, " $1")
+      .replace(/^./, (x) => x.toUpperCase())
+  );
+}
+
 function panel() {
   document
     .querySelectorAll("nav button")
@@ -365,6 +496,10 @@ function panel() {
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
       if (tab === "Face") shape(0);
     });
+  if (tab === "Face") {
+    description(aside);
+    presets(aside);
+  }
   if (tab === "Face") {
     aside.insertAdjacentHTML(
       "beforeend",
@@ -390,19 +525,38 @@ function panel() {
     });
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
+    if (["hair", "outfit", "shoes"].includes(k)) {
+      aside.insertAdjacentHTML("beforeend", "<h3>" + name + "</h3>");
+      gallery(
+        aside,
+        options.map((id) => ({ id, name: itemName(id) })),
+        data[k],
+        (id) => change(() => (data[k] = id)),
+      );
+      continue;
+    }
     let label = document.createElement("label"),
       select = document.createElement("select");
     label.textContent = name;
     label.append(select);
-    aside.append(label);
-    for (let v of options) select.add(new Option(v.replaceAll("_", " "), v));
+    if (k === "hairTint") aside.querySelector("h2").after(label);
+    else aside.append(label);
+    for (let v of options)
+      select.add(
+        new Option(
+          k === "hairTint"
+            ? Object.keys(tints).find((key) => tints[key] === v)
+            : v.replaceAll("_", " "),
+          v,
+        ),
+      );
     select.value = data[k] ?? "#ffffff";
     select.onchange = () => change(() => (data[k] = select.value));
   }
   let details = document.createElement("details");
   details.innerHTML = "<summary>Fine details</summary>";
   fields.forEach((f, i) => {
-    let container = i < 4 ? aside : details,
+    let container = i < (tab === "Body" ? 5 : 4) ? aside : details,
       label = document.createElement("label"),
       range = document.createElement("input"),
       out = document.createElement("output");
@@ -412,24 +566,46 @@ function panel() {
     label.textContent = f.name;
     label.append(out);
     container.append(label, range);
-    range.value = Math.round(f.value * 100);
+    const mass = f.name === "Body size",
+      age = f.name === "Age";
+    if (mass) {
+      range.min = -50;
+      range.max = 180;
+      container.insertAdjacentHTML(
+        "beforeend",
+        '<div class="ends">Very thin <span>Very heavy</span></div>',
+      );
+    }
+    if (age) {
+      range.min = 18;
+      range.max = 90;
+    }
+    range.value = age
+      ? Math.max(18, ageYears(f.value))
+      : Math.round(f.value * 100);
     function paint() {
       out.value = range.value;
-      range.style.setProperty("--x", range.value + "%");
+      range.style.setProperty(
+        "--x",
+        ((range.value - Number(range.min)) /
+          (Number(range.max || 100) - Number(range.min))) *
+          100 +
+          "%",
+      );
     }
     paint();
     let editing = false;
     range.oninput = () => {
       if (!editing) remember();
       editing = true;
-      f.set(range.value / 100);
+      f.set(age ? ageValue(+range.value) : range.value / 100);
       paint();
       sync();
     };
     range.onchange = () => (editing = false);
     range.ondblclick = () => change(f.reset);
   });
-  if (fields.length > 4) aside.append(details);
+  if (fields.length > (tab === "Body" ? 5 : 4)) aside.append(details);
   createIcons({ icons });
 }
 let start;
