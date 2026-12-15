@@ -134,7 +134,13 @@ test("shape and density presets cover all sliders", () => {
   }
 });
 
-import { looks, footwear } from "./wardrobe.js";
+import {
+  looks,
+  footwear,
+  noClothing,
+  equip,
+  restoreOutfit,
+} from "./wardrobe.js";
 test("wardrobe looks preserve footwear and use individual garment IDs", () => {
   for (const [outfit, [top, bottom]] of Object.entries(looks)) {
     const p = buildParams(
@@ -404,6 +410,7 @@ test("the studio uses the fitted GLB panel with local triangle indices", () => {
 
 import {
   ensembles,
+  heelStyle,
   heels,
   pieces as lingerie,
   selection,
@@ -483,4 +490,35 @@ test("heel settings round-trip with the model and hide with the shoes", () => {
   assert.equal(unpack(preset(d, "Test"), d).data.shoeStyle.heels.height, 7);
   d.shoeStyle.heels.type = -1;
   assert.throws(() => unpack(preset(d, "Test"), d));
+});
+
+test("No clothing clears garment effects, saves and restores without losing edits", () => {
+  const d = {
+    ...initial,
+    weight: 0.48,
+    breastFirmness: 0.35,
+    shoes: "heels",
+    shoeStyle: { heels: { type: 1, height: 9 } },
+    outfit: "none",
+    layers: {},
+    accessories: ["sport_socks"],
+    earrings: "studs",
+    earringMetal: "gold",
+  };
+  wear(d, ["lift", "stay"], true);
+  const prior = structuredClone(d);
+  assert(buildParams(d, catalog).breastFirmness > 0.35);
+  assert.equal(heelStyle(d).height, 9);
+  equip(d, "outfit", noClothing);
+  assert(!selection(d, "bra"));
+  assert(!heelStyle(d));
+  assert.equal(buildParams(d, catalog).breastFirmness, 0.35);
+  assert.deepEqual(unpack(preset(d, "Test"), prior).data, d);
+  d.weight = 1.4;
+  restoreOutfit(d, prior);
+  assert.deepEqual(d, { ...prior, weight: 1.4 });
+  equip(d, "outfit", noClothing);
+  wear(d, ["stay"]);
+  assert.equal(d.outfit, "none");
+  assert.equal(selection(d, "hose").id, "stay");
 });

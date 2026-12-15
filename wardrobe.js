@@ -24,7 +24,14 @@ export const footwear = [
   "slides",
   "flipflops",
 ];
+// Keep the previous "none" value as the bikini for existing saves.
+// The illustrated outfit starts from the same fully fitted mesh.
+export const noClothing = "no_clothing";
 export function dress(p) {
+  if (p.outfit === noClothing) {
+    p.outfit = "none";
+    p.layers = { hideShoes: p.layers?.hideShoes, solo: p.layers?.solo };
+  }
   const layers = p.layers || {};
   const showing = (slot) =>
     !layers.solo ? !layers["hide" + slot] : layers.solo === slot;
@@ -49,7 +56,14 @@ export function dress(p) {
 
 export function equip(data, slot, id) {
   data[slot] = id;
-  if (slot === "outfit") data.layers = {};
+  if (slot === "outfit") {
+    data.layers = {};
+    if (id === noClothing) {
+      data.shoes = "none";
+      data.accessories = [];
+      data.earrings = "none";
+    }
+  }
   if (slot === "shoes") {
     delete data.layers.hideShoes;
     delete data.layers.solo;
@@ -58,4 +72,17 @@ export function equip(data, slot, id) {
 export function outfitParts(p) {
   const [top, bottom] = Object.hasOwn(looks, p.outfit) ? looks[p.outfit] : [];
   return { top, bottom, ...p.layers };
+}
+
+export function restoreOutfit(data, previous) {
+  for (const key of [
+    "outfit",
+    "layers",
+    "shoes",
+    "shoeStyle",
+    "accessories",
+    "earrings",
+    "earringMetal",
+  ])
+    data[key] = structuredClone(previous[key]);
 }

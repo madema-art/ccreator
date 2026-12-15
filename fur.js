@@ -1,3 +1,5 @@
+import { illustratedAtlas, exportIllustration } from "./illustration.js";
+import { noClothing } from "./wardrobe.js";
 import { legacyShoe } from "./intimates.js";
 import { exportDrape } from "./drape.js";
 import { knit } from "./fabric.js";
@@ -65,20 +67,23 @@ export async function bodyHair(hero, settings) {
   // A missing garment must never cause a gap in coverage. Only back up
   // a piece if fitting failed, never paint a second layer under a mesh.
   const missingTop =
+    settings.outfit !== noClothing &&
     hero.params.top === "bikini_top" &&
     !json.materials.some((m) => m.name === "Bikini top");
   const missingBottom =
+    settings.outfit !== noClothing &&
     hero.params.bottom === "bikini_bottom" &&
     !json.materials.some((m) => m.name === "Bikini bottom");
   const tex = json.textures[skin.pbrMetallicRoughness.baseColorTexture.index];
   const image = json.images[tex.source];
   const original = json.bufferViews[image.bufferView];
   const begin = start + (original.byteOffset || 0);
-  const bitmap = await createImageBitmap(
+  let bitmap = await createImageBitmap(
     new Blob([bytes.subarray(begin, begin + original.byteLength)], {
       type: image.mimeType,
     }),
   );
+  if (settings.outfit === noClothing) bitmap = await illustratedAtlas(bitmap);
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
@@ -300,6 +305,9 @@ export async function bake(hero) {
       }) - 1
     );
   }
+  const sourceAtlas = json.bufferViews[image.bufferView];
+  if (hero.atlas.illustrated)
+    exportIllustration(json, bytes.subarray(start), append);
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
@@ -312,6 +320,11 @@ export async function bake(hero) {
   result.fill(32, 20, offset - 8);
   result.set(encoded, 20);
   result.set(bytes.subarray(start - 8), offset - 8);
+  if (hero.atlas.illustrated) {
+    // Discard the superseded texture bytes in the exported copy as well.
+    const first = offset + (sourceAtlas.byteOffset || 0);
+    result.fill(0, first, first + sourceAtlas.byteLength);
+  }
   for (const block of blocks) result.set(block.bytes, offset + block.offset);
   const dv = new DataView(result.buffer);
   dv.setUint32(8, result.length, true);

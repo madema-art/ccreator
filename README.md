@@ -41,6 +41,8 @@ For a low belly, choose a larger build and try **Abdomen → Low & full**. Adjus
 
 **Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 16 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders. **Hair** includes head hair, facial hair and regional body hair.
 
+Choose **Outfit → No clothing** to remove every layer, shoes and accessories on the current character. This choice keeps your sliders and camera in place and uses illustrated shading with simplified anatomy. **Restore outfit** brings back the last outfit from this editing session and keeps your body edits. Character saves retain the clothing choice, and GLB exports include the illustrated finish.
+
 New characters start in a gold bikini and bare feet. Choose **Outfit → Bikini & bare feet** to return to that starting outfit. **Outfit** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Extreme settings can stretch or intersect garments. Review the exported result in your target engine.
 
 ### Try a matching set
@@ -53,7 +55,7 @@ Keep the editable Forma file to change pieces later. In GLB files, hosiery and f
 
 ## Development
 
-See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js face-geometry.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs`, `node scripts/check-boutique.mjs` and `node scripts/check-reference.mjs`.
+See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js face-geometry.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs`, `node scripts/check-boutique.mjs`, `node scripts/check-unclothed.mjs` and `node scripts/check-reference.mjs`.
 
 [Ara3D](https://www.npmjs.com/package/ara3d) provides the rigged generator and GLB export. [ara3d-data](https://www.npmjs.com/package/ara3d-data) identifies its MakeHuman data as CC0. Gallery renders were produced from these resources. Icons are from Lucide. Manrope and Newsreader are served locally via Fontsource under the SIL Open Font License. Review the provenance of additional assets before distributing them.
 

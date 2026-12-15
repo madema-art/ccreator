@@ -120,6 +120,7 @@ export function selection(data, slot) {
   return { ...item, ...l.finishes?.[item.id] };
 }
 export function wear(data, ids, replace = false) {
+  if (data.outfit === "no_clothing" && ids.length) data.outfit = "none";
   const l = data.layers;
   delete l.solo;
   if (replace) l.lingerie = {};

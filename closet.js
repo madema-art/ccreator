@@ -1,6 +1,6 @@
 import { pieces as lingerie } from "./intimates.js";
 import { pieces, jewels } from "./garments.js";
-import { outfitParts, looks } from "./wardrobe.js";
+import { outfitParts, looks, noClothing } from "./wardrobe.js";
 const pretty = (id) =>
   id.replaceAll("_", " ").replace(/^./, (l) => l.toUpperCase());
 const fabrics = [
@@ -37,12 +37,23 @@ export function wardrobePanel(ui, data, gallery, edit) {
     (slot === "bottom" &&
       l.lingerie?.brief &&
       parts.bottom === "bikini_bottom");
-  if (data.outfit !== "none" && !Object.hasOwn(looks, data.outfit))
+  if (
+    data.outfit !== noClothing &&
+    data.outfit !== "none" &&
+    !Object.hasOwn(looks, data.outfit)
+  )
     items.Outfit = data.outfit;
   for (const slot in slots)
     if (parts[slot] && !covered(slot)) items[slot] = parts[slot];
   if (data.shoes !== "none") items.Shoes = data.shoes;
-  if (!Object.keys(items).length) el(root, "p", "Bikini · Barefoot");
+  if (!Object.keys(items).length)
+    el(
+      root,
+      "p",
+      data.outfit === noClothing
+        ? "No clothing · Barefoot"
+        : "Bikini · Barefoot",
+    );
   if (l.solo)
     button(root, "Show all layers", () => change(() => delete l.solo));
   const editors = {};
@@ -87,7 +98,9 @@ export function wardrobePanel(ui, data, gallery, edit) {
   el(
     root,
     "p",
-    "Dresses replace tops and bottoms while visible. Empty top and bottom slots use the bikini. Export uses the visible layers.",
+    data.outfit === noClothing
+      ? "Choose a piece to dress your character again."
+      : "Dresses replace tops and bottoms while visible. Empty top and bottom slots use the bikini. Export uses the visible layers.",
   );
   for (const [slot, label] of Object.entries(slots)) {
     const box = (editors[slot] = section(label));

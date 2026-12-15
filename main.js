@@ -5,11 +5,18 @@ import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
 import { boutique, shoePanel, editPiece } from "./boutique.js";
 import { cuts } from "./garments.js";
 import { wardrobePanel, jewelryPanel } from "./closet.js";
-import { looks, footwear, equip } from "./wardrobe.js";
+import {
+  looks,
+  footwear,
+  equip,
+  noClothing,
+  restoreOutfit,
+} from "./wardrobe.js";
 import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
 import { bodyHair, bake } from "./fur.js";
+import { illustrate } from "./illustration.js";
 import { drape } from "./drape.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
@@ -232,7 +239,8 @@ async function update() {
       }
       await bodyHair(next, settings);
       addVolume(next, weight, settings);
-      drape(next, settings);
+      if (settings.outfit === noClothing) illustrate(next);
+      else drape(next, settings);
       next.key = key;
       paintSurface(next, settings);
       if (hero) {
@@ -416,13 +424,17 @@ function gallery(parent, items, selected, pick) {
   const grid = document.createElement("div");
   grid.className = "gallery";
   for (let { id, name } of items) {
-    const b = document.createElement("button"),
-      img = document.createElement("img");
-    img.src = "/thumbs/" + id + ".webp";
-    img.alt = "";
+    const b = document.createElement("button");
     b.title = name;
     b.setAttribute("aria-pressed", String(selected === id));
-    if (id !== "none" || name === "Bald") b.append(img);
+    if (id === noClothing)
+      b.innerHTML = '<i data-lucide="person-standing"></i>';
+    else if (id !== "none" || name === "Bald") {
+      const img = document.createElement("img");
+      img.src = "/thumbs/" + id + ".webp";
+      img.alt = "";
+      b.append(img);
+    }
     b.append(document.createTextNode(name));
     b.onclick = () => pick(id);
     grid.append(b);
@@ -514,6 +526,7 @@ function itemName(id) {
 
   const special = {
     none: "Bald",
+    [noClothing]: "No clothing",
     buzz: "Buzz cut",
     mohawk: "Mohawk",
     cornrows: "Cornrows",
@@ -715,6 +728,33 @@ function panel() {
     });
   extraPanel(aside, fields);
   const kit = ui(aside, { change, remember, sync });
+  if (["Outfit", "Wardrobe", "Lingerie"].includes(tab)) {
+    const active =
+      data.outfit === noClothing &&
+      data.shoes === "none" &&
+      !data.accessories.length &&
+      data.earrings === "none";
+    const button = kit.button(
+      aside,
+      "No clothing",
+      () => change(() => equip(data, "outfit", noClothing)),
+      active,
+    );
+    button.className = "removeOutfit";
+    button.title = "Remove clothing, shoes and accessories · Undo to restore";
+    button.insertAdjacentHTML(
+      "afterbegin",
+      '<i data-lucide="person-standing"></i>',
+    );
+    if (data.outfit === noClothing) {
+      const previous = history.findLast((entry) => entry.outfit !== noClothing);
+      const note = kit.el(aside, "div", "Illustrated skin", "outfitNote");
+      if (previous)
+        kit.button(note, "Restore outfit", () =>
+          change(() => restoreOutfit(data, previous)),
+        );
+    }
+  }
   if (tab === "Lingerie") boutique(kit, data, panel);
   if (tab === "Shoes") shoePanel(kit, data);
   if (tab === "Face") {
@@ -1273,6 +1313,8 @@ function guided() {
           id: "none",
           name: key === "Outfit" ? "Bikini" : "Barefoot",
         });
+      if (key === "Outfit")
+        list.unshift({ id: noClothing, name: itemName(noClothing) });
       selected = data[prop];
       apply = (id) => equip(data, prop, id);
     }
