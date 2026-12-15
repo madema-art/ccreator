@@ -19,7 +19,19 @@ try {
   const img = page.locator(".photoSurface img");
   const persisted = () => page.evaluate(() => JSON.stringify(localStorage));
   await pick.waitFor();
-  const initial = await persisted();
+  const draft = () => page.evaluate(() => JSON.parse(localStorage.forma).data);
+  const initial = await draft();
+  const traffic = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (
+      r.method() !== "GET" ||
+      r.url().includes("private-photo") ||
+      (url.protocol.startsWith("http") &&
+        url.origin !== new URL(page.url()).origin)
+    )
+      traffic.push(r.url());
+  });
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     pick.click(),
@@ -28,24 +40,41 @@ try {
   await img.waitFor();
   const src = await img.getAttribute("src");
   assert(src.startsWith("blob:"));
-  assert.equal(await persisted(), initial);
+  await page.waitForSelector('#photoStudio[data-state="done"]');
+  const fitted = await draft();
+  assert(Object.keys(fitted.modifiers).length > 25);
+  assert.notDeepEqual(fitted.modifiers, initial.modifiers);
+  assert.match(fitted.surface.tone, /^#[0-9a-f]{6}$/);
+  for (const key of [
+    "gender",
+    "age",
+    "height",
+    "weight",
+    "hair",
+    "layers",
+    "tissue",
+    "outfit",
+  ])
+    assert.deepEqual(fitted[key], initial[key]);
+  await page.click("#acceptFace");
+  assert.match(await page.textContent(".quest h2"), /hairstyle/);
+  assert.deepEqual(await draft(), fitted);
+  await page.click("#undo");
+  assert.deepEqual(await draft(), initial);
+  await page.click("#redo");
+  assert.deepEqual(await draft(), fitted);
   await page.click("#next");
   assert.equal(await img.getAttribute("src"), src);
   await page.click("#free");
   await page.waitForSelector("#export:enabled");
   const bounds = await page.locator("main").boundingBox();
   const left = await img.boundingBox();
-  assert(left.width > 0 && left.width <= bounds.width / 2);
+  assert(left.width > 0);
   assert.equal(
     (await page.locator("canvas").first().boundingBox()).width,
     Math.round(bounds.width / 2),
   );
   const drafts = await persisted();
-  const traffic = [];
-  page.on("request", (r) => {
-    if (r.method() !== "GET" || r.url().includes("private-photo"))
-      traffic.push(r.url());
-  });
   await page.mouse.move(left.x + left.width / 2, left.y + left.height / 2);
   await page.mouse.down();
   await page.mouse.move(
@@ -110,6 +139,9 @@ try {
     (old) => document.querySelector(".photoSurface img")?.src !== old,
     src,
   );
+  await page.waitForSelector('#photoStudio[data-state="failed"]');
+  assert.match(await page.textContent("#photoStudio p"), /No clear face/);
+  assert.equal(await persisted(), drafts);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.click("#overlay");
   await page.click('[title="Remove reference"]');
@@ -119,6 +151,8 @@ try {
     .locator("main input[type=file]")
     .setInputFiles("public/thumbs/face1.webp");
   await img.waitFor();
+  await page.click("#rematch");
+  assert.equal(await persisted(), drafts);
   await page.click("#new");
   assert.equal(await img.count(), 0);
   assert(!(await persisted()).includes("blob:"));

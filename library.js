@@ -38,9 +38,10 @@ export function unpack(file, base) {
       throw Error("Invalid portrait selection");
   }
   if (copy.surface) {
-    const { details, paint, tone } = copy.surface;
+    const { details, paint, tone, lipTone } = copy.surface;
     if (
       (tone != null && !hex(tone)) ||
+      (lipTone != null && !hex(lipTone)) ||
       (details != null && !record(details)) ||
       (paint != null && !record(paint))
     )

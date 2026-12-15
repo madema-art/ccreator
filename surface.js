@@ -461,6 +461,11 @@ export function paintSurface(hero, settings) {
   ctx.lineWidth = 4;
   ctx.stroke();
   ctx.clip();
+  if (tone && settings.surface.lipTone) {
+    ctx.globalAlpha = 0.58;
+    ctx.fillStyle = settings.surface.lipTone;
+    ctx.fillRect(190, 313, 100, 77);
+  }
   ctx.globalAlpha = 0.74 * level("Lipstick");
   ctx.fillStyle = color("Lipstick");
   ctx.fillRect(190, 313, 100, 77);

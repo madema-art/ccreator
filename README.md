@@ -25,7 +25,11 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 
 ## Explore the full editor
 
-**Add face reference** is available in the starting-face step and in **Face**. Choose or drop a JPG, PNG, WebP or AVIF photo for manual comparison. Drag and zoom the photo beside the model, or choose **Overlay** and adjust opacity. In the overlay, **Move model** passes gestures through to the character. Switch back with **Move photo**. The photo stays in memory in this tab and clears when you remove it, reload or switch characters. It stays out of saved characters and exports.
+**Create face from photo** is in the starting-face step and in **Face**. Choose or drop a JPG, PNG, WebP or AVIF portrait. The studio fits the face automatically and estimates skin, lip and iris colors where there is enough information. Skin tone applies to the whole character. In the guide, choose **Use this face and skip to hair** to continue directly to styling. One **Undo** restores your previous settings.
+
+Use a sharp, evenly lit photo of one adult facing the camera, with open eyes, a relaxed mouth and the forehead and chin in frame. Glasses, heavy shadows, expressions and camera angle can change the result. The reconstruction estimates proportions from a single view. It retains the existing age, body, hair and outfit. The shared left and right controls produce a symmetric approximation. Profile depth, fine skin detail and individual asymmetries are less reliable.
+
+The photo is processed locally and clears when you remove it, reload or switch characters. Only editable character settings and derived colors persist. Use **Side by side** or **Overlay** to compare, drag and zoom the photo to inspect details, and choose **Move model** to orbit through the overlay. **Fit again** repeats the calculation using the original photo.
 
 **Face** has 10 female and 10 male starting templates. These can change frame, skin, eyes and facial details. **Facial heritage** offers a separate gallery of fictional individuals. Choose slot A or B, pick a portrait, then blend their facial structures. These choices leave colors and body frame alone. The examples are artistic starting points and do not predict appearance from ancestry.
 
@@ -49,6 +53,12 @@ Keep the editable Forma file to change pieces later. In GLB files, hosiery and f
 
 ## Development
 
-See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs`, `node scripts/check-boutique.mjs` and `node scripts/check-reference.mjs`.
+See [the implementation checklist](docs/overhaul.md) for coverage, limitations and QA procedures. Run `node --test character.test.js face-geometry.test.js` for unit tests. With the built site on localhost port 3000 and Chromium at /usr/bin/chromium, run `node test.mjs`, `node scripts/studio.test.mjs`, `node scripts/check-boutique.mjs` and `node scripts/check-reference.mjs`.
 
 [Ara3D](https://www.npmjs.com/package/ara3d) provides the rigged generator and GLB export. [ara3d-data](https://www.npmjs.com/package/ara3d-data) identifies its MakeHuman data as CC0. Gallery renders were produced from these resources. Icons are from Lucide. Manrope and Newsreader are served locally via Fontsource under the SIL Open Font License. Review the provenance of additional assets before distributing them.
+
+### Face fitting
+
+The first photo loads [MediaPipe Face Landmarker](models/NOTICE.txt) and its WebAssembly runtime from the local app. The solver measures proportions in the coordinate system of the eyes, computes a bounded fit against the studio’s calibrated morphs, then reads landmarks from three renders of a trial mesh to correct the fit. The final face uses native modifiers and the regular GLB exporter.
+
+The response table in `face-calibration.json` comes from synthetic renders. After changing the facial morphs or landmark model, run `node scripts/calibrate-face.mjs` against the default Vite development server to regenerate it. The script renders slider sweeps on the default frame and the neutral baseline for the alternate frame. The interactive refinement pass uses the selected frame.

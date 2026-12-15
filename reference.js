@@ -12,12 +12,23 @@ import {
 } from "lucide";
 
 // A local comparison layer. Nothing here is part of the Three.js scene or draft.
-export function faceReference(main, focusFace) {
+export function faceReference(main, { focusFace, fit, apply, accept, onBusy }) {
+  const panel = document.createElement("div");
+  panel.id = "photoStudio";
   const picker = document.createElement("button");
   picker.id = "referencePicker";
   picker.innerHTML =
-    "<span><b></b><small>Choose or drop a photo · This session only</small></span>";
+    "<span><b></b><small>Choose or drop one front-facing portrait</small></span>";
   picker.prepend(createElement(ImagePlus));
+  const report = document.createElement("p");
+  report.setAttribute("role", "status");
+  const action = document.createElement("button");
+  action.id = "rematch";
+  const skip = document.createElement("button");
+  skip.id = "acceptFace";
+  skip.textContent = "Use this face and skip to hair →";
+  skip.onclick = accept;
+  panel.append(picker, report, action, skip);
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/jpeg,image/png,image/webp,image/avif";
@@ -135,8 +146,8 @@ export function faceReference(main, focusFace) {
     main.classList.toggle("comparing", visible);
     main.classList.toggle("splitView", visible && !overlay);
     picker.querySelector("b").textContent = photo
-      ? "Replace face reference"
-      : "Add face reference";
+      ? "Try another photo"
+      : "Create face from photo";
     find("#split").setAttribute("aria-pressed", String(!overlay));
     find("#overlay").setAttribute("aria-pressed", String(overlay));
     adjust.hidden = !overlay;
@@ -165,7 +176,82 @@ export function faceReference(main, focusFace) {
     render(true);
     if (reframe) focusFace();
   };
+  let job;
+  function message(state, text) {
+    if (panel.dataset.state === "working" || state === "working")
+      onBusy(state === "working");
+    panel.dataset.state = state;
+    report.textContent = text;
+    action.hidden = state === "empty";
+    action.textContent = state === "working" ? "Cancel" : "Fit again";
+  }
+  function edited() {
+    cancel();
+    if (panel.dataset.state === "done")
+      message("idle", "Fit again to restore the face from this photo.");
+  }
+  function cancel() {
+    if (!job) return;
+    job.abort();
+    job = null;
+    message("idle", "Fit cancelled. Your photo is still available.");
+  }
+  function align(frame) {
+    if (view.hidden || !photo.clientWidth) return;
+    const h = surface.clientHeight;
+    const w = surface.clientWidth;
+    const faceWidth = Math.min(h * 0.42, w * 0.66);
+    scale = Math.max(
+      0.25,
+      Math.min(12, faceWidth / (frame.width * photo.clientWidth)),
+    );
+    x = (0.5 - frame.x) * scale;
+    y = (0.5 - frame.y) * scale - (0.255 * faceWidth) / photo.clientHeight;
+    position();
+  }
+  async function match() {
+    cancel();
+    const { signal } = (job = new AbortController());
+    const progress = (text) => message("working", text);
+    progress("Reading facial landmarks on this device…");
+    try {
+      const result = await fit(photo, signal, progress);
+      if (signal.aborted) return;
+      job = null;
+      message("idle", "Applying face…");
+      apply(result);
+      if (!view.hidden) {
+        focusFace();
+        align(result.frame);
+      }
+      message(
+        "done",
+        result.expressive
+          ? "Face fitted. A neutral expression can improve the match."
+          : result.refined
+            ? "Face fitted and refined. Undo to compare."
+            : "Face fitted. The second pass couldn’t verify the result.",
+      );
+    } catch (err) {
+      if (signal.aborted) return;
+      job = null;
+      if (err.name !== "PortraitError")
+        console.warn("Face fitting unavailable", err);
+      message(
+        "failed",
+        err.name === "PortraitError"
+          ? err.message
+          : "Couldn’t finish the fit. Try again or reload the studio.",
+      );
+    }
+  }
+  action.onclick = () => (job ? cancel() : match());
   function clear() {
+    cancel();
+    message(
+      "empty",
+      "Fits facial features and samples coloring locally. The photo stays in this tab.",
+    );
     pending = null;
     clearTimeout(errorTimer);
     error.textContent = "";
@@ -176,6 +262,7 @@ export function faceReference(main, focusFace) {
   }
   async function load(file) {
     if (!file) return;
+    cancel();
     const candidate = new Image();
     pending = candidate;
     clearTimeout(errorTimer);
@@ -197,6 +284,7 @@ export function faceReference(main, focusFace) {
       opacity.value = 50;
       mode(false);
       focusFace();
+      match();
     } catch {
       if (pending === candidate) {
         error.textContent =
@@ -225,9 +313,13 @@ export function faceReference(main, focusFace) {
   };
   clear();
   return {
-    picker,
+    picker: panel,
+    edited,
     clear,
     hide,
+    get working() {
+      return !!job;
+    },
     get visible() {
       return !view.hidden;
     },

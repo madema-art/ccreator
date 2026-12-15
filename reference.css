@@ -188,3 +188,55 @@ main:has(#showReference:not([hidden])) #viewLabel {
     bottom: 6px;
   }
 }
+#photoStudio {
+  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+#photoStudio #referencePicker {
+  grid-column: 1/-1;
+  margin-bottom: 0;
+}
+#photoStudio p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #bbb6b0;
+}
+#photoStudio[data-state="working"] p,
+#photoStudio[data-state="done"] p {
+  color: #ead2ad;
+}
+#photoStudio[data-state="failed"] p {
+  color: #ffbda3;
+}
+#rematch {
+  color: var(--gold);
+  border: 1px solid #5b4b36;
+  padding: 7px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+#photoStudio[data-state="working"] p::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+#acceptFace {
+  display: none;
+}
+.guided #photoStudio[data-state="done"] #acceptFace {
+  display: flex;
+  grid-column: 1/-1;
+  background: var(--gold);
+  font-weight: 750;
+  color: var(--ink);
+}

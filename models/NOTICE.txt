@@ -1,0 +1,10 @@
+MediaPipe Face Landmarker and MediaPipe Tasks Vision
+Copyright Google LLC. Licensed under the Apache License 2.0.
+https://github.com/google-ai-edge/mediapipe
+https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+
+The unmodified float16 Face Landmarker v1 bundle was obtained from
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+SHA-256 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+
+The WebAssembly runtime and its loader are supplied by @mediapipe/tasks-vision.

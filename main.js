@@ -159,7 +159,31 @@ const refresh = viewport({
   identify: pickFeature,
   select: openTab,
 });
-const reference = faceReference($("main"), () => refresh.focus("reference"));
+const reference = faceReference($("main"), {
+  focusFace: () => refresh.focus("reference"),
+  accept: () => move(steps.findIndex(([, key]) => key === "Hair")),
+  onBusy: (working) => {
+    $("#export").disabled = working || busy || !hero || hero.key !== shapeKey();
+    if ($("#next")) $("#next").disabled = working;
+  },
+  fit: async (photo, signal, progress) => {
+    const { reconstruct } = await import("./face-fit.js");
+    signal.throwIfAborted();
+    return reconstruct(photo, data, { renderer, dispose, signal, progress });
+  },
+  apply: ({ modifiers, colors }) =>
+    change(() => {
+      // A portrait owns only the measured facial controls. Preserve the current
+      // frame, ears, age, hair, makeup, anatomy, wardrobe and other sculpting.
+      Object.assign(data.modifiers, modifiers);
+      if (colors.tone) {
+        data.surface.tone = colors.tone;
+        if (colors.lips) data.surface.lipTone = colors.lips;
+        else delete data.surface.lipTone;
+      }
+      if (colors.eyes) data.eyes = colors.eyes;
+    }),
+});
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -193,7 +217,7 @@ async function update() {
         paintSurface(hero, settings);
         refresh(hero.height);
         status.textContent = "";
-        $("#export").disabled = false;
+        $("#export").disabled = reference.working;
         continue;
       }
       const weight = settings.weight;
@@ -221,7 +245,7 @@ async function update() {
       scene.add(hero.scene);
       refresh(oldHeight);
       status.textContent = "";
-      $("#export").disabled = current !== revision;
+      $("#export").disabled = reference.working || current !== revision;
     } catch (e) {
       console.error(e);
       status.textContent = "Could not build character. Undo or reload.";
@@ -278,6 +302,7 @@ function remember() {
   future = [];
 }
 function sync() {
+  reference.edited();
   $("#undo").disabled = !history.length;
   $("#redo").disabled = !future.length;
   try {
@@ -672,6 +697,7 @@ function panel() {
       }
       if (tab === "Skin") {
         delete data.surface.tone;
+        delete data.surface.lipTone;
         delete data.surface.details;
         data.skinTint = base.skinTint;
       }
@@ -1074,6 +1100,7 @@ function guided() {
   const pick = $("#pick");
   if (key === "Face") pick.before(reference.picker);
   $("#back").disabled = !step;
+  $("#next").disabled = reference.working;
   $("#back").onclick = () => move(step - 1);
   $("#next").onclick = () => (last ? finish() : move(step + 1));
   $("#free").onclick = finish;
