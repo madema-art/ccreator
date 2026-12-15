@@ -191,7 +191,7 @@ for (let i = 0; i < positions.count * 3; i++) {
 }
 const original = await p.inputValue("#title");
 await p.click("#new");
-await p.click('button.frameChoice:text("Balanced")');
+await p.click('button.frameChoice:has-text("Balanced")');
 await p.click("#next");
 await p.click("#back");
 assert.equal(

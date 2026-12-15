@@ -528,3 +528,75 @@ aside input[type="color"] {
 aside label {
   margin-top: 15px;
 }
+.palette {
+  margin: 18px 0;
+}
+.square {
+  margin: auto;
+  width: min(100%, 255px);
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 10px;
+  background:
+    linear-gradient(transparent, black),
+    linear-gradient(90deg, white, transparent), hsl(var(--t), 100%, 50%);
+  touch-action: none;
+  cursor: crosshair;
+}
+.square b {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 2px 1px #0009;
+}
+.palette .hue {
+  height: 12px;
+  margin: 16px 0;
+  background: linear-gradient(90deg, red, #ff0, #0f0, cyan, blue, #f0f, red);
+}
+.hex {
+  padding: 7px;
+  width: 86px;
+  background: #242529;
+  border: 1px solid #414249;
+  border-radius: 6px;
+}
+.swatches {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.swatches button:empty {
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffffff3d;
+}
+.makeupGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.makeupGrid button {
+  background: #262729;
+  flex-direction: column-reverse;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.makeupGrid button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.makeupGrid i {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #ffffff33;
+  border-radius: 50%;
+  margin: 0 -2px;
+}

@@ -52,13 +52,6 @@ function fabric(ctx, uv, pos, indices, w, h, height, hip) {
 // triangles for region selection so only exposed skin shows through.
 export async function bodyHair(hero, settings) {
   const base = settings.outfit === "none";
-  if (
-    !base &&
-    !["armHair", "legHair", "chestHair", "backHair"].some(
-      (k) => settings[k] > 0,
-    )
-  )
-    return;
   const bytes = hero.glb,
     header = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const start = 28 + header.getUint32(12, true);
@@ -80,8 +73,11 @@ export async function bodyHair(hero, settings) {
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
+  const samples = [];
+  // Keep clothing and hair on a separate layer so color edits never recolor them.
+  hero.atlas = { bitmap, overlay: canvas, samples, canvas: canvas.cloneNode() };
+  hero.atlas.canvas.width = w;
+  hero.atlas.canvas.height = h;
   ctx.strokeStyle = settings.bodyTint;
   ctx.lineCap = "round";
   function attr(id) {
@@ -141,8 +137,26 @@ export async function bodyHair(hero, settings) {
         if ((y > hip - 0.09 && y < hip + 0.042) || (y > 0.671 && y < 0.752))
           continue;
       }
-      if (y < 0.065 || y > 0.813) continue;
-      const region =
+      const z = center(2);
+      if (y < 0.83 && y > 0.02 && i % 6 === 0) {
+        const zone =
+          y < 0.32 && y > 0.25
+            ? "Knees"
+            : y > 0.644 && y < 0.71 && x > 0.16
+              ? "Elbows"
+              : x > 0.272
+                ? "Knuckles"
+                : y < 0.43
+                  ? "Legs"
+                  : y < 0.55
+                    ? "Hips"
+                    : x < 0.115
+                      ? "Torso"
+                      : "Arms";
+        samples.push([w * uv[2 * a], h * uv[2 * a + 1], zone]);
+      }
+      if (y > 0.824) continue;
+      let region =
         y < 0.424
           ? "legHair"
           : x > 0.116 && y > 0.51 && x < 0.27
@@ -152,6 +166,13 @@ export async function bodyHair(hero, settings) {
                 ? "chestHair"
                 : "backHair"
               : null;
+      if (y < 0.065) region = "footHair";
+      else if (x > 0.266) region = "handHair";
+      else if (y > 0.77 && x > 0.062) region = "shoulderHair";
+      else if (y > 0.704 && y < 0.77 && x > 0.088 && x < 0.133)
+        region = "underarmHair";
+      else if (y > 0.535 && y < 0.667 && x < 0.112 && z > 0.02)
+        region = "bellyHair";
       if (!region || !settings[region]) continue;
       seed = i + 37;
       const fade = (x) => Math.max(0, Math.min(1, x));
@@ -160,7 +181,9 @@ export async function bodyHair(hero, settings) {
           ? fade((y - 0.065) * 21) * fade((0.424 - y) * 27)
           : region === "armHair"
             ? fade((0.27 - x) * 28) * fade((0.813 - y) * 20)
-            : fade((0.81 - y) * 24) * fade((y - 0.545) * 25);
+            : /foot|hand/.test(region)
+              ? 1
+              : fade((0.84 - y) * 21) * fade((y - 0.52) * 20);
       const density = settings[region] * edge;
       const u = w * uv[2 * a],
         v = h * uv[2 * a + 1],
@@ -180,7 +203,9 @@ export async function bodyHair(hero, settings) {
           px = u + (m - n) * du + n * eu,
           py = v + (m - n) * dv + n * ev;
         const theta = angle + (rand() - 0.5) * 1.5,
-          length = 2 + rand() * 4;
+          length = (2 + rand() * 4) * (0.36 + 1.28 * settings.strandLength);
+        ctx.strokeStyle =
+          rand() < settings.grayHair ? "#c4bfb7" : settings.bodyTint;
         const dx = Math.cos(theta) * length,
           dy = Math.sin(theta) * length;
         ctx.globalAlpha = 0.38 + 0.45 * rand();
@@ -188,8 +213,8 @@ export async function bodyHair(hero, settings) {
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.quadraticCurveTo(
-          px + 0.5 * dx - 0.15 * dy,
-          py + 0.5 * dy + 0.15 * dx,
+          px + 0.5 * dx - settings.curlHair * dy,
+          py + 0.5 * dy + settings.curlHair * dx,
           px + dx,
           py + dy,
         );
@@ -197,6 +222,25 @@ export async function bodyHair(hero, settings) {
       }
     }
   }
+  hero.scene.traverse((o) => {
+    if (o.material?.name === "Skin") hero.atlas.material = o.material;
+  });
+}
+
+export async function bake(hero) {
+  const bytes = hero.glb,
+    start =
+      28 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true);
+  const json = JSON.parse(
+    new TextDecoder().decode(bytes.subarray(20, start - 8)),
+  );
+  const skin = json.materials.find(
+    (m) => m.name === "Skin",
+  ).pbrMetallicRoughness;
+  const image = json.images[json.textures[skin.baseColorTexture.index].source];
+  const { canvas, material } = hero.atlas;
+  skin.roughnessFactor = material.roughness;
+  skin.baseColorFactor = [...material.color.toArray(), 1];
   const png = new Uint8Array(
     await (
       await new Promise((resolve) => canvas.toBlob(resolve))
@@ -226,12 +270,5 @@ export async function bodyHair(hero, settings) {
   dv.setUint32(8, result.length, true);
   dv.setUint32(12, offset - 28, true);
   dv.setUint32(offset - 8, size, true);
-  hero.glb = result;
-  hero.scene.traverse((o) => {
-    if (o.material?.name === "Skin") {
-      const map = o.material.map;
-      map.image = canvas;
-      map.needsUpdate = true;
-    }
-  });
+  return result;
 }

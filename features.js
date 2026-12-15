@@ -82,7 +82,8 @@ export const groups = {
     ["Temple fullness", 3, 3],
   ],
   Hair: ["waves"],
-  Skin: ["droplet", ["Makeup", "makeup"]],
+  Skin: ["droplet"],
+  Makeup: ["palette"],
   Body: [
     "person-standing",
     ["Build · feminine to masculine", "gender"],

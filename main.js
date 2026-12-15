@@ -4,7 +4,9 @@ import { library, preset, unpack } from "./library.js";
 import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
 import { looks, footwear } from "./wardrobe.js";
 import { defaults, sections, options, beards } from "./shaping.js";
-import { bodyHair } from "./fur.js";
+import { paintSurface } from "./surface.js";
+import { skinPanel, makeupPanel } from "./palette.js";
+import { bodyHair, bake } from "./fur.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
 import { faces } from "./faces.js";
@@ -17,6 +19,7 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  surface: {},
   tissue: {},
   eyebrows: "eyebrow001",
   breastSize: 0.5,
@@ -36,7 +39,7 @@ const data = {
   eyes: "green",
   outfit: "none",
   shoes: "none",
-  makeup: 0.28,
+  makeup: 0,
   modifiers: { "head/head-oval": 0.45 },
 };
 import * as T from "three";
@@ -150,6 +153,10 @@ function dispose(root) {
     }
   });
 }
+function shapeKey() {
+  const { surface, skinTint, ...shape } = data;
+  return JSON.stringify(shape);
+}
 async function update() {
   revision++;
   if (busy) return;
@@ -162,6 +169,15 @@ async function update() {
     current = revision;
     try {
       const settings = snapshot();
+      const { surface, skinTint, ...shape } = settings;
+      const key = JSON.stringify(shape);
+      if (hero?.key === key) {
+        paintSurface(hero, settings);
+        refresh(hero.height);
+        status.textContent = "";
+        $("#export").disabled = false;
+        continue;
+      }
       const weight = settings.weight;
       let next = await createCharacter(buildParams(data, catalog), {
         colors:
@@ -172,14 +188,17 @@ async function update() {
         animations: "none",
         detail: "high",
       });
-      if (current !== revision) {
+      if (current !== revision && key !== shapeKey()) {
         dispose(next.scene);
         continue;
       }
       await bodyHair(next, settings);
       addVolume(next, weight, settings);
+      next.key = key;
+      paintSurface(next, settings);
       if (hero) {
         scene.remove(hero.scene);
+        hero.atlas.bitmap.close();
         dispose(hero.scene);
       }
       const oldHeight = hero?.height;
@@ -195,9 +214,10 @@ async function update() {
   } while (current !== revision);
   busy = false;
 }
-$("#export").onclick = () => {
+$("#export").onclick = async () => {
   let a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([hero.glb]));
+  const bytes = await bake(hero);
+  a.href = URL.createObjectURL(new Blob([bytes]));
   a.download = ($("#title").value || "Character") + ".glb";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -214,10 +234,6 @@ const menus = {
   },
   Skin: {
     skin: ["Texture", catalog.skins.map((x) => x.id)],
-    skinTint: [
-      "Skin tint",
-      ["#ffffff", "#ffdaba", "#e0ac85", "#b48162", "#805541"],
-    ],
   },
   Eyes: { eyes: ["Iris color", catalog.eyes.map((x) => x.id)] },
   Outfit: {
@@ -249,7 +265,7 @@ function sync() {
   clearTimeout(timer);
   $("#export").disabled = true;
   if (busy) revision++;
-  else timer = setTimeout(update, 140);
+  else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
 }
 try {
   let saved = unpack(JSON.parse(localStorage.forma), base);
@@ -603,6 +619,15 @@ function panel() {
     '"><i data-lucide="rotate-ccw"></i></button></h2>';
   $("aside button").onclick = () =>
     change(() => {
+      if (tab === "Skin") {
+        delete data.surface.tone;
+        delete data.surface.details;
+        data.skinTint = base.skinTint;
+      }
+      if (tab === "Makeup") {
+        delete data.surface.paint;
+        data.makeup = 0;
+      }
       fields.forEach((f) => f.reset());
       for (const region of regions(tab))
         for (const k in anatomy[region]) delete data.tissue[k];
@@ -769,7 +794,10 @@ function panel() {
     range.ondblclick = () => change(f.reset);
   });
   if (fields.length > visibleCount) aside.append(details);
-  anatomyPanel(tab, ui(aside, { change, remember, sync }), data);
+  const kit = ui(aside, { change, remember, sync });
+  anatomyPanel(tab, kit, data);
+  if (tab === "Skin") skinPanel(kit, data);
+  if (tab === "Makeup") makeupPanel(kit, data);
   if (prevTab === tab)
     for (const e of aside.querySelectorAll(".fold"))
       e.open = openFolds.includes(e.firstChild.textContent);
@@ -1018,7 +1046,7 @@ function guided() {
         data.gender = +id / 2;
         data.skin =
           "young_caucasian_" + (data.gender >= 0.5 ? "male" : "female");
-        data.makeup = data.gender === 0 ? 0.28 : 0;
+        data.makeup = 0;
       };
     } else if (recipes[key]) {
       list = choices(key);
