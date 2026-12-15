@@ -1,3 +1,4 @@
+import { skinDetail } from "./skin-detail.js";
 import { paintAreolas } from "./areola.js";
 // Fixed MakeHuman UV atlas. Coordinates below are local to the rotated face island.
 export const details = {
@@ -485,6 +486,8 @@ export function paintSurface(hero, settings) {
   material.color.set(tone ? "#ffffff" : settings.skinTint);
   material.roughness =
     0.86 + 0.14 * amt("Roughness") - 0.1 * level("Highlighter");
+  if (!hero.atlas.chest && material.isMeshStandardMaterial)
+    skinDetail(material, amt("Pores"));
   material.map.image = canvas;
   material.map.needsUpdate = true;
 }

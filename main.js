@@ -130,15 +130,8 @@ import { previewQueue } from "./previews.js";
 const previews = previewQueue(renderer, scene);
 const canvas = renderer.domElement;
 stage.append(canvas);
-scene.add(new T.HemisphereLight(0xfff5ee, 0xe3cfcb, 1.15));
-function lamp(color, power, x, y, z) {
-  let l = new T.DirectionalLight(color, power);
-  l.position.set(x, y, z);
-  scene.add(l);
-}
-lamp(0xffeee1, 2.05, -3, 4, 4);
-lamp(0xffddbc, 3, 3, 3, -3);
-lamp(0xc5deff, 0.65, 4, 1, 2);
+import { studioLights } from "./lighting.js";
+const syncLights = studioLights(scene, renderer);
 // A soft contact shadow stays on the floor as the camera moves.
 const shadowTexture = document.createElement("canvas");
 shadowTexture.width = shadowTexture.height = 128;
@@ -258,6 +251,7 @@ async function update() {
       if (hero?.key === key) {
         styleHair(hero, settings);
         hero.pose(stance);
+        syncLights(hero, stance);
         finishSkin(hero, settings);
         refresh(hero.height);
         status.textContent = "";
@@ -293,6 +287,7 @@ async function update() {
       const oldHeight = hero?.height;
       hero = next;
       scene.add(hero.scene);
+      syncLights(hero, stance);
       refresh(oldHeight);
       status.textContent = "";
       $("#export").disabled = reference.working || current !== revision;

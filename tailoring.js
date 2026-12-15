@@ -109,6 +109,7 @@ export function tailor(hero, settings, item, { mesh, points, faces, span }) {
         (0.31 * center + 0.18 * sides) *
         (settings.tissue?.["Pelvic contour"] ?? 0.5) *
         1.45;
+    v.shade *= 1 - 0.78 * (v.contact ?? 0);
     [v.high, v.low] = cutDistances(
       v.x,
       v.r.y,

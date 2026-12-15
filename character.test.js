@@ -834,3 +834,60 @@ test("the minimal panel stays continuous across its center and widens only with 
     assert(narrow[1] < 0 && wide[1] > 0);
   }
 });
+
+test("apron contact follows the curved return and fades out with the fold", () => {
+  const heavy = thighFolds(defaults, 1.8, 0.5);
+  const sharp = thighFolds(
+    { ...defaults, tissue: { "Fold definition": 1 } },
+    1.8,
+    0.5,
+  );
+  const root = (f) => f.contact(0, -0.031, 0.09);
+  assert(root(heavy) > 0 && root(sharp) > root(heavy));
+  assert(heavy.contact(0.126, 0, 0.09) > heavy.contact(0.126, -0.031, 0.09));
+  assert.equal(heavy.contact(0, -0.031, -0.08), 0);
+  assert.equal(heavy.contact(0.17, 0, 0.09), 0);
+  assert.equal(root(thighFolds({ ...defaults, apronFold: 0 }, 1.8, 0.5)), 0);
+  assert.equal(root(thighFolds(defaults, 0.48, 0.5)), 0);
+  const base = profile(heavy, 0.05, -0.026, 0.095, 0.175);
+  const tall = profile(heavy, 0.05, -0.026, 0.095, 0.175, 0.55, 2.1);
+  assert(base.every((v, i) => Math.abs(tall[i] - v) < 1e-8));
+});
+
+import { shadeContact } from "./contact.js";
+test("self-shadow follows opposing patches across cells and clears as the leg moves", () => {
+  const thigh = { p: new Vector3(-0.003, 0, 0), patch: -1 };
+  const lip = { p: new Vector3(0.003, 0, 0), patch: 1 };
+  const other = { p: new Vector3(0.008, 0, 0), patch: 1 };
+  const points = [thigh, lip, other];
+  shadeContact(points, 0.05, 0.7);
+  assert(thigh.shade > lip.shade && lip.shade > 0);
+  assert(lip.shade > other.shade);
+  thigh.p.y = -0.15;
+  shadeContact(points, 0.05, 0.7);
+  assert(points.every((q) => q.shade === 0));
+});
+
+import { studioLights } from "./lighting.js";
+import { Mesh, Scene } from "three";
+test("light maps update for hair and stance, stay cached on repeat, and skip matte mode", () => {
+  const renderer = { shadowMap: {} };
+  const lights = studioLights(new Scene(), renderer);
+  const hero = { height: 1.7, atlas: {}, scene: new Scene() };
+  const body = new Mesh();
+  hero.scene.add(body);
+  lights(hero, 0);
+  assert(body.castShadow && body.receiveShadow);
+  renderer.shadowMap.needsUpdate = false;
+  lights(hero, 0);
+  assert.equal(renderer.shadowMap.needsUpdate, false);
+  lights(hero, 0.7);
+  assert(renderer.shadowMap.needsUpdate);
+  renderer.shadowMap.needsUpdate = false;
+  hero.salon = new Mesh();
+  hero.scene.add(hero.salon);
+  lights(hero, 0.7);
+  assert(renderer.shadowMap.needsUpdate && hero.salon.castShadow);
+  lights({ ...hero, atlas: { chest: {} } }, 0.7);
+  assert.equal(renderer.shadowMap.enabled, false);
+});

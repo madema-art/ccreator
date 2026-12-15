@@ -34,7 +34,20 @@ export function thighFolds(shape, weight, seatSize) {
   const gain = (x) => (x < 0.5 ? 2 * x : 1 + 0.65 * (x - 0.5));
   const belly = frontLoad * gain(shape.apronFold);
   const seat = backLoad * gain(shape.seatFold);
+  // Shared valley for the return of the lip and its contact shadow.
+  const valley = (u, y) => y + 0.031 - 0.031 * (u / 0.126) ** 2;
+  const contact = (u, y, v) => {
+    const dist = valley(u, y);
+    const load =
+      ease((belly - 0.13) / 0.94) *
+      ease((0.157 - u) / 0.052) *
+      ease((v - 0.022) / 0.048);
+    const core = bell((dist * definition) / 0.01);
+    const penumbra = bell(dist / 0.031);
+    return load * (0.31 * core + 0.23 * penumbra) * definition ** 0.5;
+  };
   return {
+    contact,
     apronFit: ease((belly - 0.2) / 0.78),
     active: belly > 0 || seat > 0,
     apply(u, t, v, hip, h, out) {
@@ -50,10 +63,18 @@ export function thighFolds(shape, weight, seatSize) {
           ease((0.149 - y) / 0.052) *
           ease((y + 0.14) / 0.06);
         const amount = mask * belly;
+        const crease = valley(u, y);
+        const root = bell(crease / 0.017) * definition;
+        const lip = bell((crease - 0.044) / 0.027);
         const tuck = bell(d / (d < 0 ? 0.05 : 0.037));
         const roll = bell((d - 0.065) / 0.042);
         out[2] +=
-          h * amount * (0.005 * roll - 0.035 * tuck * (0.8 + 0.2 * definition));
+          h *
+          amount *
+          (0.003 * lip -
+            0.0035 * root +
+            0.005 * roll -
+            0.035 * tuck * (0.8 + 0.2 * definition));
         // Drop the projecting lip farther than its root. Using the depth
         // after the tuck keeps the underside clear of the upper thigh.
         const depth = ease((out[2] / h - 0.116 - extraDepth) / 0.073);
@@ -61,7 +82,9 @@ export function thighFolds(shape, weight, seatSize) {
           h *
           mask *
           Math.min(belly, 1.13) *
-          (0.012 * bell((d - 0.022) / 0.058) +
+          (0.002 * lip -
+            0.006 * root +
+            0.012 * bell((d - 0.022) / 0.058) +
             0.059 * depth * softness * ease((d + 0.098) / 0.068));
       }
       if (seat > 0 && v < -0.01 && y < 0.05) {

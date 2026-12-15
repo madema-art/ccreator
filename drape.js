@@ -247,7 +247,11 @@ export function exportGeometry(g, json, append, joint) {
     WEIGHTS_0: add(weights, "VEC4", 4),
   };
   if (g.attributes.color)
-    attributes.COLOR_0 = add(g.attributes.color.array, "VEC3", 3);
+    attributes.COLOR_0 = add(
+      (g.attributes.restColor ?? g.attributes.color).array,
+      "VEC3",
+      3,
+    );
   return {
     attributes,
     indices: add(

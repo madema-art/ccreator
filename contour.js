@@ -141,8 +141,8 @@ export function refinePelvis(hero, settings, source) {
   let count = position.count,
     index = order;
   for (const [width, below, above] of [
-    [0.114, -0.121, 0.056],
-    [0.046, -0.097, 0.008],
+    [0.145, -0.138, 0.074],
+    [0.067, -0.103, 0.018],
   ]) {
     const cache = new Map();
     const active = verts.map(
@@ -184,9 +184,9 @@ export function refinePelvis(hero, settings, source) {
   for (const v of points) {
     const { x, y } = v.r;
     v.fade =
-      smooth((0.103 - Math.abs(x)) / 0.041) *
-      smooth((y + 0.118) / 0.034) *
-      smooth((0.042 - y) / 0.043);
+      smooth((0.135 - Math.abs(x)) / 0.042) *
+      smooth((y + 0.133) / 0.036) *
+      smooth((0.064 - y) / 0.045);
   }
   // Fair the low-resolution crease, then sculpt in body space before cutting
   // any fabric. The coverage slider never feeds into this displacement.
@@ -227,11 +227,31 @@ export function refinePelvis(hero, settings, source) {
     );
   }
   const g = geo.attributes;
+  const patches =
+    hero.atlas.fitted && hero.apron ? new Float32Array(count) : null;
+  if (patches) {
+    for (const q of points)
+      q.contact = hero.apron.contact(Math.abs(q.r.x), q.r.y, q.r.z);
+    geo.setAttribute(
+      "color",
+      new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3),
+    );
+    mesh.material.vertexColors = true;
+  }
   const region = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const v = verts[i];
     if (!v) continue;
     const { point: q, tex } = v;
+    if (patches) {
+      const { x, y, z } = q.r;
+      patches[i] =
+        smooth((z - 0.018) / 0.04) *
+        q.fade *
+        (smooth((y + 0.046) / 0.03) * 2 - 1);
+    }
+    if (q.contact)
+      g.color.setXYZ(i, 1 - q.contact * 0.92, 1 - q.contact, 1 - q.contact);
     region[i] = q.fade;
     const n =
       i >= position.count
@@ -253,6 +273,16 @@ export function refinePelvis(hero, settings, source) {
   mesh.geometry = geo;
   original.dispose();
   hero.refinedSkin = geo;
-  if (hero.atlas.fitted) hero.poseSkin = poseNormals(mesh, region);
+  if (hero.atlas.fitted)
+    hero.poseSkin = poseNormals(
+      mesh,
+      region,
+      null,
+      patches && {
+        patches,
+        radius: H * 0.032,
+        strength: 0.72 * hero.apron.apronFit,
+      },
+    );
   return { mesh, points, faces, span };
 }

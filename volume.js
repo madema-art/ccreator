@@ -17,6 +17,7 @@ export function addVolume(hero, weight, settings = {}) {
   const seatExtra = Math.max(0, seatSize - 1) / 2;
   const flatten = Math.max(0, 1 - seatSize * 4);
   const folds = thighFolds(shape, weight, seatSize);
+  if (folds.apronFit) hero.apron = folds;
   if (
     !heel &&
     !folds.active &&
