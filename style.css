@@ -17,8 +17,7 @@ body {
 header,
 strong,
 button,
-footer,
-#views {
+footer {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -114,7 +113,6 @@ footer {
   position: absolute;
   z-index: 1;
 }
-#views,
 #tools,
 footer,
 #status:not(:empty) {
@@ -124,7 +122,6 @@ footer,
   border-radius: 11px;
   gap: 2px;
 }
-#views,
 #status,
 footer {
   left: 50%;
@@ -132,12 +129,9 @@ footer {
   white-space: nowrap;
   top: 22px;
 }
-#views button {
-  padding: 9px 17px;
-  font-size: 13px;
-}
+
 #status:not(:empty) {
-  top: 86px;
+  top: 14px;
   padding: 10px;
   color: var(--gold);
 }
@@ -172,7 +166,8 @@ nav button {
   flex-direction: column;
   width: 100%;
   font-size: 12px;
-  padding: 13px 0;
+  padding: 6px 0;
+  gap: 4px;
   margin-bottom: 4px;
 }
 nav button svg:not(.shape) {
@@ -305,15 +300,7 @@ aside > label:has(select) {
   aside {
     padding: 14px 22px;
   }
-  #views {
-    top: 6px;
-    left: 6px;
-    transform: none;
-    flex-direction: column;
-  }
-  #views button {
-    padding: 6px;
-  }
+
   #tools {
     right: 6px;
     bottom: 6px;
@@ -407,4 +394,83 @@ aside h2 {
 }
 aside textarea:focus {
   outline: 1px solid var(--gold);
+}
+
+.picker summary {
+  padding: 13px 0 16px;
+  font-weight: 600;
+}
+.picker small {
+  font-weight: normal;
+}
+aside details.picker .gallery {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.picker .gallery button {
+  font-size: 12px;
+  padding: 2px 2px 6px;
+  gap: 4px;
+  line-height: 1.12;
+}
+.picker .gallery button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.picker .gallery img {
+  aspect-ratio: 1.43;
+}
+.picker[data-feature="Mouth"] img {
+  object-position: center 93%;
+}
+.picker[data-feature="Eyes"] img,
+.picker[data-feature="Brows"] img {
+  object-position: center 27%;
+}
+.picker[data-feature="Ears"] img,
+.picker[data-feature="Body"] img {
+  aspect-ratio: 1.12;
+}
+.adjust {
+  width: 100%;
+  font-size: 13px;
+  background: #28292e;
+}
+aside h2 {
+  margin-bottom: 12px;
+}
+@media (min-width: 801px) {
+  nav {
+    padding: 8px;
+  }
+  nav button {
+    height: clamp(46px, calc((100dvh - 88px) / 13), 78px);
+    margin: 0;
+  }
+  nav button svg:not(.shape) {
+    height: 20px;
+    width: 20px;
+  }
+  footer {
+    max-width: calc(100% - 125px);
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-width: 800px) {
+  aside details.picker .gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.picker[data-feature="Brows"] img {
+  object-position: center 63%;
+}
+.picker[data-feature="Jaw"] img {
+  object-position: center 64%;
+}
+.picker[data-feature="Forehead"] img {
+  object-position: center 77%;
+}
+.picker[data-feature="Body"] img {
+  object-position: center 30%;
 }

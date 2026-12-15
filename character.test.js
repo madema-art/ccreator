@@ -69,3 +69,35 @@ test("gallery coverage", () => {
   ])
     assert(existsSync("public/thumbs/" + id + ".webp"), id);
 });
+
+import { choices, groups, recipes } from "./features.js";
+test("every starting option maps to valid editable sliders and has a thumbnail", () => {
+  for (const key of Object.keys(recipes)) {
+    const options = choices(key);
+    const fields = groups[key].slice(1);
+    assert.equal(
+      new Set(options.map((o) => JSON.stringify(o.values))).size,
+      options.length,
+    );
+    for (const { id, values } of options) {
+      assert(existsSync("public/thumbs/" + id + ".webp"), id);
+      const controls = values.map(([i]) => fields[i]?.[1]);
+      assert.deepEqual(
+        controls,
+        fields
+          .map((f) => f[1])
+          .filter((x) => !["age", "height", "gender"].includes(x)),
+        id,
+      );
+      for (const [index, value] of values) {
+        const [, group, i, pair] = fields[index];
+        if (group === "weight") assert(value >= -0.5 && value <= 1.8);
+        else assert(value >= 0 && value <= 1, id);
+        if (typeof group === "number") {
+          assert(catalog.sliders[group].sliders[i].bipolar, id);
+          if (pair) assert(catalog.sliders[pair].sliders[i].bipolar, id);
+        }
+      }
+    }
+  }
+});

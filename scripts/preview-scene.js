@@ -1,0 +1,80 @@
+import { recipes, choices, groups } from "../features.js";
+import { buildParams } from "../character.js";
+import { addVolume } from "../volume.js";
+import { createCharacter } from "ara3d";
+import * as T from "three";
+let c = await fetch("/assets/catalog.json").then((r) => r.json());
+let scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(25, 1, 0.01, 30),
+  renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setSize(240, 240);
+renderer.setClearColor(0x424045);
+scene.add(new T.HemisphereLight(0xfff5ee, 0xe3cfcb, 1.15));
+for (let [x, y, z, p] of [
+  [-3, 4, 4, 2],
+  [3, 3, -3, 3],
+  [4, 1, 2, 0.65],
+]) {
+  let l = new T.DirectionalLight(0xfff5ee, p);
+  l.position.set(x, y, z);
+  scene.add(l);
+}
+export const items = Object.keys(recipes).flatMap((key) =>
+  choices(key).map((item) => ({ ...item, key })),
+);
+export const render = async (i) => {
+  const { key, values } = items[i],
+    body = key === "Body";
+  let d = {
+    gender: body ? 0.68 : 0,
+    age: 0.5,
+    weight: 0.48,
+    height: 0.5,
+    muscle: 0.45,
+    skin: "young_caucasian_female",
+    hair: "ponytail01",
+    outfit: "female_casualsuit01",
+    shoes: "shoes01",
+    modifiers: {},
+  };
+  for (let [j, v] of values) {
+    let [, g, k, p] = groups[key][j + 1];
+    if (typeof g === "string") d[g] = v;
+    else
+      for (let a of p ? [g, p] : [g])
+        d.modifiers[c.sliders[a].sliders[k].id] = 2 * v - 1;
+  }
+  let h = await createCharacter(buildParams(d, c), {
+    animations: "none",
+    assetsUrl: "/assets/",
+    detail: "medium",
+  });
+  addVolume(h, d.weight);
+  const [yaw, x, y, z] = {
+    Nose: [-0.73, -0.096, 0.134, 0.32],
+    Eyes: [0, 0.033, 0.108, 0.207],
+    Mouth: [0, 0, 0.155, 0.264],
+    Ears: [-1.45, -0.043, 0.111, 0.285],
+    Brows: [0, 0.033, 0.093, 0.235],
+    Jaw: [-0.33, -0.028, 0.187, 0.395],
+    Cheeks: [-0.48, 0.005, 0.143, 0.415],
+    Forehead: [-0.58, -0.054, 0.065, 0.425],
+    Body: [-0.23, 0, h.height * 0.43, h.height * 1.65],
+  }[key];
+  scene.add(h.scene);
+  h.scene.rotation.y = yaw;
+  cam.position.set(x, h.height - y, z);
+  renderer.render(scene, cam);
+  scene.remove(h.scene);
+  h.scene.traverse((o) => {
+    if (o.isMesh) {
+      o.geometry.dispose();
+      o.skeleton?.dispose();
+      for (let m of [o.material].flat()) {
+        for (let v of Object.values(m)) if (v?.isTexture) v.dispose();
+        m.dispose();
+      }
+    }
+  });
+  return renderer.domElement.toDataURL("image/webp", 0.88).split(",")[1];
+};

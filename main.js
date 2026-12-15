@@ -45,6 +45,8 @@ import {
   RotateCcw,
   Ear,
   Triangle,
+  Spline,
+  Shield,
 } from "lucide";
 const icons = {
   MousePointer2,
@@ -64,6 +66,8 @@ const icons = {
   RotateCcw,
   Ear,
   Triangle,
+  Spline,
+  Shield,
 };
 const $ = (s) => document.querySelector(s),
   stage = $("main"),
@@ -83,46 +87,18 @@ function lamp(color, power, x, y, z) {
 lamp(0xffeee1, 2.05, -3, 4, 4);
 lamp(0xffddbc, 3, 3, 3, -3);
 lamp(0xc5deff, 0.65, 4, 1, 2);
+import { viewport } from "./viewport.js";
 let hero,
-  full = false,
-  yaw = -0.12,
-  zoom = 1,
   busy = false,
   revision = 0;
-function draw() {
-  let w = stage.clientWidth,
-    h = stage.clientHeight;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  let height = hero?.height || 1.7;
-  camera.position.set(
-    0,
-    full ? height / 2 : height - 0.149,
-    ((full ? height * 3.14 : 1.04) * Math.max(1, 0.72 / camera.aspect)) / zoom,
-  );
-  camera.updateProjectionMatrix();
-  if (hero) hero.scene.rotation.y = yaw;
-  renderer.render(scene, camera);
-  $("#full").classList.toggle("active", full);
-  $("#face").classList.toggle("active", !full);
-}
-new ResizeObserver(draw).observe(stage);
-function view(body) {
-  full = body;
-  zoom = 1;
-  yaw = 0;
-  draw();
-}
-$("#face").onclick = () => view(false);
-$("#full").onclick = () => view(true);
-$("#home").onclick = () => view(full);
-function magnify(f) {
-  zoom = T.MathUtils.clamp(zoom * f, 0.55, 2);
-  draw();
-}
-$("#plus").onclick = () => magnify(1.15);
-$("#minus").onclick = () => magnify(1 / 1.15);
-canvas.onwheel = (e) => magnify(Math.exp(-e.deltaY * 0.001));
+const refresh = viewport({
+  camera,
+  renderer,
+  stage,
+  scene,
+  current: () => hero,
+  select: pickFeature,
+});
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -156,9 +132,10 @@ async function update() {
         scene.remove(hero.scene);
         dispose(hero.scene);
       }
+      const oldHeight = hero?.height;
       hero = next;
       scene.add(hero.scene);
-      draw();
+      refresh(oldHeight);
       status.textContent = "";
       $("#export").disabled = current !== revision;
     } catch (e) {
@@ -177,80 +154,7 @@ $("#export").onclick = () => {
 };
 const catalog = await fetch("/assets/catalog.json").then((r) => r.json());
 const base = structuredClone(data);
-const groups = {
-  Face: [
-    "scan-face",
-    ["Face width", 2, 1],
-    ["Face length", 2, 2],
-    ["Cheekbones", 17, 1, 18],
-    ["Chin width", 16, 3],
-    ["Fullness", 1, 1],
-    ["Forehead height", 3, 1],
-    ["Temple fullness", 3, 3],
-    ["Chin height", 16, 4],
-    ["Chin cleft", 16, 1],
-    ["Chin angle", 16, 5],
-  ],
-  Eyes: [
-    "eye",
-    ["Eye size", 6, 11, 7],
-    ["Spacing", 6, 10, 7],
-    ["Outer corner", 6, 12, 7],
-    ["Brow height", 4, 2],
-    ["Brow angle", 4, 1],
-    ["Lid fold", 6, 4, 7],
-    ["Under-eye volume", 6, 0, 7],
-  ],
-  Nose: [
-    "triangle",
-    ["Width", 8, 4],
-    ["Length", 8, 3],
-    ["Depth", 8, 5],
-    ["Tip height", 10, 6],
-    ["Tip width", 9, 1],
-    ["Nostril width", 9, 0],
-    ["Bridge curve", 10, 1],
-    ["Nostril angle", 10, 5],
-  ],
-  Mouth: [
-    "smile",
-    ["Width", 11, 0],
-    ["Height", 11, 1],
-    ["Upper lip", 13, 7],
-    ["Lower lip", 13, 5],
-    ["Corner height", 13, 3],
-    ["Dimples", 13, 0],
-    ["Laugh lines", 13, 1],
-    ["Cupid’s bow", 12, 4],
-  ],
-  Ears: [
-    "ear",
-    ["Size", 14, 1, 15],
-    ["Rotation", 14, 5, 15],
-    ["Width", 14, 6, 15],
-    ["Lobes", 14, 3, 15],
-    ["Point", 14, 4, 15],
-  ],
-  Hair: ["waves"],
-  Skin: ["droplet", ["Makeup", "makeup"]],
-  Body: [
-    "person-standing",
-    ["Build · feminine to masculine", "gender"],
-    ["Height", "height"],
-    ["Muscle", "muscle"],
-    ["Body size", "weight"],
-    ["Age", "age"],
-    ["Torso depth", 19, 0],
-    ["Waist depth", 20, 0],
-    ["Upper arm fullness", 29, 8, 30],
-    ["Thigh fullness", 31, 8, 32],
-    ["Torso width", 19, 1],
-    ["Hip width", 20, 1],
-    ["Neck width", 5, 2],
-    ["Hand size", 23, 3, 24],
-  ],
-  Outfit: ["shirt"],
-};
+import { groups, recipes, choices } from "./features.js";
 const menus = {
   Hair: {
     hair: ["Hair style", catalog.hair.map((x) => x.id).concat("none")],
@@ -335,16 +239,34 @@ function field([name, g, i, pair]) {
     reset: () => keys.forEach((k) => delete data.modifiers[k]),
   };
 }
-const shapes = ["Oval", "Round", "Square", "Diamond"];
+const shapes = [
+  "Oval",
+  "Round",
+  "Square",
+  "Diamond",
+  "Oblong",
+  "Triangle",
+  "Heart",
+  "Natural",
+];
+const shapeKeys = [
+  "oval",
+  "round",
+  "square",
+  "diamond",
+  "rectangular",
+  "triangular",
+  "invertedtriangular",
+];
+
 function shape(index) {
-  shapes.forEach(
-    (s, i) =>
-      (data.modifiers["head/head-" + s.toLowerCase()] = index === i ? 0.45 : 0),
+  shapeKeys.forEach(
+    (s, i) => (data.modifiers["head/head-" + s] = index === i ? 0.45 : 0),
   );
 }
 $("#random").onclick = () =>
   change(() => {
-    shape(Math.floor(Math.random() * 4));
+    shape(Math.floor(Math.random() * shapes.length));
     for (let key of ["Face", "Eyes", "Nose", "Mouth", "Body"])
       for (let item of groups[key].slice(1, 5))
         field(item).set(0.2 + Math.random() * 0.6);
@@ -355,9 +277,10 @@ $("#random").onclick = () =>
   });
 function openTab(k) {
   $("aside").scrollTop = 0;
+  if ($(".picker")) $(".picker").open = true;
   tab = k;
   panel();
-  view(["Body", "Outfit"].includes(k));
+  $("nav .active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 for (let [key, [icon]] of Object.entries(groups)) {
   let b = document.createElement("button");
@@ -446,7 +369,6 @@ function description(parent) {
     collection = (patch.gender ?? data.gender) >= 0.5 ? 1 : 0;
     presets.open = false;
     change(() => Object.assign(data, patch));
-    view(false);
   };
   if (data.heritage) {
     const note = document.createElement("input");
@@ -477,7 +399,45 @@ function itemName(id) {
   );
 }
 
+function featurePicker(aside, fields) {
+  const options = choices(tab);
+  const wrap = document.createElement("details");
+  wrap.open = true;
+  wrap.className = "picker";
+  wrap.innerHTML =
+    "<summary>" +
+    (tab === "Body" ? "Starting build" : "Starting shape") +
+    "<small>" +
+    options.length +
+    " options</small></summary>";
+  wrap.dataset.feature = tab;
+  const selected = options.find((o) =>
+    o.values.every(([j, v]) => Math.abs(fields[j].value - v) < 0.00001),
+  );
+  gallery(wrap, options, selected?.id, (id) => {
+    const option = options.find((x) => x.id === id);
+    change(() => {
+      for (const [j, v] of option.values) fields[j].set(v);
+    });
+  });
+  aside.append(wrap);
+  const adjust = document.createElement("button");
+  adjust.className = "adjust";
+  adjust.textContent = "Adjust sliders ↓";
+  adjust.onclick = () => {
+    wrap.open = false;
+    aside.scrollTop = 0;
+  };
+  wrap.append(adjust);
+  aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
+}
 function panel() {
+  const previous = $(".picker");
+  const collapsed = previous?.dataset.feature === tab && !previous.open;
+  const fineOpen =
+    $("aside > details:last-child")?.open &&
+    $("nav .active")?.textContent === tab;
+
   document
     .querySelectorAll("nav button")
     .forEach((b) => b.classList.toggle("active", b.textContent === tab));
@@ -512,17 +472,30 @@ function panel() {
         "M2 23 C2 -3 38 -3 38 23 S2 49 2 23Z",
         "M3 17 Q3 3 20 3 T37 17 L36 36 Q34 45 20 45 T4 36Z",
         "M3 24 L8 9 Q20 -2 32 9 L37 24 Q33 38 20 46 Q7 38 3 24Z",
+        "M6 11 Q6 2 20 2 T34 11 V35 Q34 46 20 46 T6 35Z",
+        "M9 11 Q11 3 20 3 T31 11 L37 34 Q35 44 20 44 T3 34Z",
+        "M3 16 Q3 3 20 4 T37 16 Q36 32 20 46 Q4 32 3 16Z",
+        "M4 18 Q4 3 20 3 T36 18 L33 33 Q28 45 20 45 T7 33Z",
       ][i];
       b.innerHTML =
         '<svg class="shape" viewBox="0 0 40 49" stroke="currentColor" stroke-width="1.35" fill="none"><path d="' +
         path +
         '"/><path opacity=".55" d="M10 21l6 1m8 0 6-1M20 23l-2 7h4m-7 5q5 2 10 0"/></svg>' +
         s;
-      if (data.modifiers["head/head-" + s.toLowerCase()])
+      if (
+        (shapeKeys.findIndex((k) => data.modifiers["head/head-" + k]) +
+          shapes.length) %
+          shapes.length ===
+        i
+      )
         b.className = "chosen";
       b.onclick = () => change(() => shape(i));
       $("section").append(b);
     });
+  }
+  if (recipes[tab]) {
+    featurePicker(aside, fields);
+    if (collapsed) $(".picker").open = false;
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
@@ -554,6 +527,7 @@ function panel() {
     select.onchange = () => change(() => (data[k] = select.value));
   }
   let details = document.createElement("details");
+  details.open = !!fineOpen;
   details.innerHTML = "<summary>Fine details</summary>";
   fields.forEach((f, i) => {
     let container = i < (tab === "Body" ? 5 : 4) ? aside : details,
@@ -598,6 +572,9 @@ function panel() {
     range.oninput = () => {
       if (!editing) remember();
       editing = true;
+      document
+        .querySelectorAll(".picker [aria-pressed=true]")
+        .forEach((b) => b.setAttribute("aria-pressed", "false"));
       f.set(age ? ageValue(+range.value) : range.value / 100);
       paint();
       sync();
@@ -608,54 +585,23 @@ function panel() {
   if (fields.length > (tab === "Body" ? 5 : 4)) aside.append(details);
   createIcons({ icons });
 }
-let start;
-canvas.onpointerdown = (e) => {
-  start = [e.clientX, e.clientY, yaw];
-  canvas.setPointerCapture(e.pointerId);
-};
-canvas.onpointermove = (e) => {
-  if (start) {
-    yaw = start[2] + (e.clientX - start[0]) * 0.009;
-    draw();
-  }
-};
-canvas.onpointercancel = () => (start = null);
-canvas.onpointerup = (e) => {
-  if (!start) return;
-  let moved = Math.hypot(e.clientX - start[0], e.clientY - start[1]);
-  start = null;
-  if (moved > 5 || !hero) return;
-  let rect = canvas.getBoundingClientRect(),
-    ray = new T.Raycaster();
-  ray.setFromCamera(
-    {
-      x: (2 * (e.clientX - rect.x)) / rect.width - 1,
-      y: 1 - (2 * (e.clientY - rect.y)) / rect.height,
-    },
-    camera,
-  );
-  let hit = ray.intersectObject(hero.scene)[0];
-  if (!hit) return view(true);
-  let point = hero.scene.worldToLocal(hit.point),
-    x = Math.abs(point.x),
+function pickFeature(hit) {
+  const point = hero.scene.worldToLocal(hit.point.clone());
+  const x = Math.abs(point.x),
     d = hero.height - point.y;
-  openTab(
-    /hair/i.test(hit.object.name + hit.object.material.name) || d < 0.056
-      ? "Hair"
-      : d > 0.27
-        ? "Body"
-        : x > 0.066
-          ? "Ears"
-          : d < 0.086
-            ? "Face"
-            : d < 0.134
-              ? "Eyes"
-              : d < 0.17 && x < 0.028
-                ? "Nose"
-                : d < 0.205 && x < 0.039
-                  ? "Mouth"
-                  : "Face",
-  );
-};
+  let key = "Face";
+  if (/hair/i.test(hit.object.name + hit.object.material.name)) key = "Hair";
+  else if (d > 0.27) key = "Body";
+  else if (d < 0.045) key = "Hair";
+  else if (d < 0.085) key = "Forehead";
+  else if (x > 0.066 && d < 0.183) key = "Ears";
+  else if (d < 0.104) key = "Brows";
+  else if (d < 0.134) key = "Eyes";
+  else if (d < 0.17 && x < 0.028) key = "Nose";
+  else if (d < 0.205 && x < 0.039) key = "Mouth";
+  else if (d > 0.195) key = "Jaw";
+  else key = "Cheeks";
+  openTab(key);
+}
 panel();
 sync();

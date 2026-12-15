@@ -6,7 +6,7 @@ Use Node 22.12+ and run `npm ci`, then `npm run dev`. Installation copies the ar
 
 Click a facial region or use the category rail. Drag to orbit, scroll to zoom, double-click a slider to reset it, or expand Fine details. Changes rebuild the mesh asynchronously. Export becomes available when the model is ready. One draft is stored locally in this browser. Download a GLB before replacing a character. GLBs are rigged model exports and cannot be reopened as editable presets yet.
 
-Run the smoke test with the built app served on localhost port 3000 and Chromium installed at /usr/bin/chromium, using `node test.mjs`. The test checks portrait picking, slider history and the exported GLB structure.
+Run the smoke test with the built app served on localhost port 3000 and Chromium installed at /usr/bin/chromium, using `node test.mjs`. The test checks facial picking, camera gestures, starting shapes, build presets, slider history and the exported GLB structure.
 
 ## Scope
 
@@ -23,3 +23,13 @@ The Face description box runs a local English keyword parser. It applies recogni
 Body size extends the old 0–100 range to −50…180. Extra MakeHuman morphs and a smooth volume adjustment affect both the viewport and GLB. The original skeleton stays fixed. Extreme settings may cause clipping, especially in animations or close-fitting clothing. Use the regional sliders in Fine details to adjust the fit.
 
 Run `node --test character.test.js` for parser, morph and gallery tests.
+
+## Shape and build presets
+
+Pick a feature in the sidebar or click it on the model. The shape gallery appears above the sliders. Choose any starting shape, then press **Adjust sliders** to collapse the gallery and edit its values. Reopen the gallery to try another shape. Undo restores the previous combination. Names describe visual starting points, not a classification system. The thumbnails use a fixed reference model so the same settings can look different on your character.
+
+Body → Starting build has 12 options. They change muscle, size and regional proportions while keeping frame, age, height, face settings and clothing. At extreme sizes the existing body-volume system can also change the apparent fullness of the face.
+
+The camera stays in place when you switch categories. Drag to orbit, right-drag or middle-drag to pan, and use the wheel over the model to zoom toward the pointer. Double-click a detail to focus there. Double-click the background or press the framing icon below the zoom buttons to fit the whole character. On touchscreens, drag with one finger to orbit or use two fingers to pan and pinch.
+
+To update the reference images after editing features.js, start the dev server on port 5173, open the editor once to initialize Vite, then run `node scripts/render-previews.mjs Nose` in a second terminal. Omit the feature name to rebuild all shape and build previews. Set CHROMIUM_PATH if needed.

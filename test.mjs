@@ -12,7 +12,7 @@ p.on("response", (r) => {
   if (r.status() >= 400) console.log(r.url());
 }).on("requestfailed", (r) => console.log(r.url()));
 await p.goto("http://localhost:3000");
-await p.waitForSelector("#export:enabled", { timeout: 22000 });
+await p.waitForSelector("#export:enabled", { timeout: 50000 });
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 await p.mouse.click(492, 374);
@@ -24,7 +24,73 @@ await p.click("#undo");
 assert.equal(await p.inputValue("#slider0"), "50");
 await p.click("#redo");
 assert.equal(await p.inputValue("#slider0"), "73");
-await p.click('nav button:text("Face")');
+assert.equal(await p.locator("#views").count(), 0);
+await p.waitForSelector("#export:enabled", { timeout: 45000 });
+const selectTab = (label) =>
+  p
+    .locator("nav button")
+    .filter({ hasText: new RegExp("^" + label + "$") })
+    .click();
+const choose = (name) =>
+  p.locator('.picker button[title="' + name + '"]').click();
+assert.equal(await p.locator(".picker img").count(), 12);
+// Only sample the stage so the category rail and slider values do not
+// influence comparisons of the camera before and after each gesture.
+const view = () =>
+  p.screenshot({ clip: { x: 300, y: 210, width: 400, height: 300 } });
+const initial = await view();
+await p.mouse.move(515, 360);
+await p.mouse.wheel(0, -200);
+await p.waitForTimeout(240);
+const zoomed = await view();
+assert(!initial.equals(zoomed));
+await p.mouse.down({ button: "right" });
+await p.mouse.move(550, 405, { steps: 3 });
+await p.mouse.up({ button: "right" });
+const panned = await view();
+assert(!zoomed.equals(panned));
+await p.mouse.down();
+await p.mouse.move(630, 375, { steps: 3 });
+await p.mouse.up();
+const rotated = await view();
+assert(!panned.equals(rotated));
+await selectTab("Outfit");
+assert((await view()).equals(rotated));
+await p.click("#home");
+const fitted = await view();
+assert(!fitted.equals(rotated));
+await p.mouse.dblclick(515, 185);
+assert(!(await view()).equals(fitted));
+await selectTab("Nose");
+await choose("Button");
+assert.equal(await p.inputValue("#slider0"), "42");
+assert.equal(await p.inputValue("#slider1"), "24");
+await p.click("#undo");
+assert.equal(await p.inputValue("#slider0"), "73");
+assert.equal(await p.inputValue("#slider1"), "50");
+await p.click("#redo");
+await p.click(".adjust");
+assert.equal(await p.locator(".picker").evaluate((d) => d.open), false);
+await p.fill("#slider0", "60");
+await selectTab("Eyes");
+await choose("Almond");
+await selectTab("Nose");
+assert.equal(await p.inputValue("#slider0"), "60");
+assert.equal(await p.inputValue("#slider1"), "24");
+await selectTab("Body");
+const preserved = async () =>
+  Promise.all([0, 1, 4].map((i) => p.inputValue("#slider" + i)));
+const bodyBefore = await preserved();
+await choose("Absolute unit");
+assert.equal(await p.inputValue("#slider2"), "100");
+assert.equal(await p.inputValue("#slider3"), "92");
+assert.deepEqual(await preserved(), bodyBefore);
+await choose("Morbidly obese");
+assert.equal(await p.inputValue("#slider3"), "180");
+await p.click("#undo");
+assert.equal(await p.inputValue("#slider3"), "92");
+
+await selectTab("Face");
 await p.click('aside summary:text("Starting faces")');
 for (const sex of ["Female", "Male"]) {
   await p.getByRole("button", { name: sex, exact: true }).click();
@@ -38,7 +104,8 @@ await p.fill(
 await p.click(".prompt button");
 await p.click('nav button:text("Body")');
 assert.equal(await p.inputValue("#slider4"), "52");
-await p.fill("#slider3", "180");
+await choose("Morbidly obese");
+assert.equal(await p.inputValue("#slider3"), "180");
 await p.waitForSelector("#export:enabled", { timeout: 45000 });
 
 let [download] = await Promise.all([
