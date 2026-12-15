@@ -1,3 +1,4 @@
+import { looks, footwear } from "../wardrobe.js";
 import { options, sections } from "../shaping.js";
 import { recipes, choices, groups } from "../features.js";
 import { buildParams } from "../character.js";
@@ -32,8 +33,14 @@ for (const key of ["Glutes", "Abdomen"]) {
     }),
   );
 }
+for (const id of [...Object.keys(looks), ...footwear])
+  items.push({
+    id,
+    key: footwear.includes(id) ? "Shoes" : "Clothes",
+    values: [],
+  });
 export const render = async (i) => {
-  const { key, values } = items[i],
+  const { key, values, id } = items[i],
     body = ["Glutes", "Abdomen", "Body"].includes(key);
   let d = {
     gender: body ? 0.68 : 0,
@@ -43,8 +50,13 @@ export const render = async (i) => {
     muscle: 0.45,
     skin: "young_caucasian_female",
     hair: "ponytail01",
-    outfit: body ? "none" : "female_casualsuit01",
-    shoes: "shoes01",
+    outfit:
+      key === "Clothes"
+        ? id
+        : body || key === "Shoes"
+          ? "lounge"
+          : "female_casualsuit01",
+    shoes: key === "Shoes" ? id : "none",
     modifiers: {},
   };
   for (let [j, v] of values) {
@@ -62,6 +74,8 @@ export const render = async (i) => {
   });
   addVolume(h, d.weight, d);
   const [yaw, x, y, z] = {
+    Clothes: [-0.22, 0, h.height * 0.49, h.height * 2.32],
+    Shoes: [-0.75, 0, h.height - 0.151, 1.33],
     Nose: [-0.73, -0.096, 0.134, 0.32],
     Eyes: [0, 0.033, 0.108, 0.207],
     Mouth: [0, 0, 0.155, 0.264],

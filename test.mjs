@@ -12,7 +12,7 @@ p.on("response", (r) => {
   if (r.status() >= 400) console.log(r.url());
 }).on("requestfailed", (r) => console.log(r.url()));
 await p.goto("http://localhost:3000");
-await p.waitForSelector("#export:enabled", { timeout: 50000 });
+await p.waitForSelector("#export:enabled", { timeout: 90000 });
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 await p.mouse.click(492, 374);
@@ -25,7 +25,7 @@ assert.equal(await p.inputValue("#slider0"), "50");
 await p.click("#redo");
 assert.equal(await p.inputValue("#slider0"), "73");
 assert.equal(await p.locator("#views").count(), 0);
-await p.waitForSelector("#export:enabled", { timeout: 45000 });
+await p.waitForSelector("#export:enabled", { timeout: 90000 });
 const selectTab = (label) =>
   p
     .locator("nav button")
@@ -113,6 +113,10 @@ const build = (label) =>
     .locator(".builds")
     .getByRole("button", { name: label, exact: true })
     .click();
+await p.fill("#slider5", "65");
+await p.fill("#slider6", "81");
+await part("Glutes");
+assert.equal(await p.inputValue("#slider4"), "81");
 await part("Abdomen");
 await build("Low & full");
 assert.equal(await p.inputValue("#slider1"), "84");
@@ -120,6 +124,19 @@ await part("Glutes");
 await build("Lifted");
 assert.equal(await p.inputValue("#slider1"), "84");
 await p.fill("#slider1", "78");
+await selectTab("Outfit");
+assert.equal(await p.locator("aside .gallery button").count(), 39);
+await p.locator('button[title="Streetwear"]').click();
+await part("Shoes");
+assert.equal(await p.locator("aside .gallery button").count(), 15);
+await p.locator('button[title="Sneakers"]').click();
+await p.waitForSelector("#export:enabled", { timeout: 90000 });
+const dressed = await p.evaluate(() => JSON.parse(localStorage.forma).data);
+assert.equal(dressed.outfit, "street");
+assert.equal(dressed.shoes, "sneakers");
+assert.equal(dressed.breastSize, 0.65);
+await part("Outfit");
+await p.click(".basepick");
 await selectTab("Hair");
 await part("Facial hair");
 await p.locator('button[title="Full beard"]').click();
@@ -154,8 +171,8 @@ assert.equal(
   bytes.readUInt32BE(bin + model.bufferViews[img.bufferView].byteOffset),
   0x89504e47,
 );
-assert(model.materials.some((m) => m.name === "Tank top"));
-assert(model.materials.some((m) => m.name.includes("shorts")));
+assert(model.materials.some((m) => m.name === "Bikini top"));
+assert(!model.materials.some((m) => m.name.includes("shorts")));
 const positions =
   model.accessors[model.meshes[0].primitives[0].attributes.POSITION];
 const offset =

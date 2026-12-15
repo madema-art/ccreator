@@ -23,7 +23,7 @@ export const sections = {
     ["Lift", "lift"],
     ["Width", "seatWidth"],
     ["Roundness", "roundness"],
-    ["Volume", 22, 0],
+    ["Butt size", 22, 0],
   ],
   "Body hair": [
     ["Arms", "armHair"],

@@ -1,3 +1,4 @@
+import { dress } from "./wardrobe.js";
 import { defaults, beards } from "./shaping.js";
 const clamp = (n, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 export const ageValue = (y) =>
@@ -22,11 +23,7 @@ export const tints = {
 export function buildParams(data, catalog) {
   const { heritage, ...p } = structuredClone(data);
   for (const k in defaults) delete p[k];
-  if (p.outfit === "none") {
-    p.top = "tank_top";
-    p.bottom = "resort_shorts";
-    p.underwear = true;
-  }
+  dress(p);
   const extra =
     p.weight < 0 ? p.weight / 0.5 : p.weight > 1 ? (p.weight - 1) / 0.8 : 0;
   p.weight = clamp(p.weight);

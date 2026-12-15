@@ -114,8 +114,8 @@ test("base layers and grooming use generator-supported settings", () => {
     },
     catalog,
   );
-  assert.equal(result.top, "tank_top");
-  assert.equal(result.bottom, "resort_shorts");
+  assert.equal(result.top, "bikini_top");
+  assert.equal(result.bottom, "bikini_bottom");
   assert.equal(result.facialHair, "stubble");
   for (const key of Object.keys(defaults)) assert(!(key in result));
   for (const [key, label] of Object.entries(beards)) {
@@ -132,4 +132,20 @@ test("shape and density presets cover all sliders", () => {
         assert(existsSync("public/thumbs/pick-" + key + i + ".webp"));
     });
   }
+});
+
+import { looks, footwear } from "./wardrobe.js";
+test("wardrobe looks preserve footwear and use individual garment IDs", () => {
+  for (const [outfit, [top, bottom]] of Object.entries(looks)) {
+    const p = buildParams(
+      { ...initial, outfit, shoes: "sneakers", weight: 0.45 },
+      catalog,
+    );
+    assert.equal(p.top, top);
+    assert.equal(p.bottom, bottom);
+    assert.equal(p.shoes, "sneakers");
+    assert.equal(p.outfit, "none");
+  }
+  for (const id of [...Object.keys(looks), ...footwear])
+    assert(existsSync("public/thumbs/" + id + ".webp"), id);
 });

@@ -1,7 +1,59 @@
+// Clip each surface triangle to the fabric edges in body space, then
+// draw in UV space. Bleed the edges slightly to cover texture seams.
+function fabric(ctx, uv, pos, indices, w, h, height, hip) {
+  const vertices = indices.map((i) => [
+    uv[i * 2] * w,
+    uv[i * 2 + 1] * h,
+    pos[3 * i] / height,
+    pos[3 * i + 1] / height,
+  ]);
+  const clip = (points, value) => {
+    const output = [];
+    for (let j = 0; j < points.length; j++) {
+      const a = points[j],
+        b = points[(j + 1) % points.length],
+        u = value(a),
+        v = value(b);
+      if (u >= 0) output.push(a);
+      if (u >= 0 !== v >= 0)
+        output.push(a.map((n, k) => n + ((b[k] - n) * u) / (u - v)));
+    }
+    return output;
+  };
+  const band = (bottom, top, color) => {
+    let poly = clip(vertices, (p) => p[3] - bottom(p));
+    poly = clip(poly, (p) => top - p[3]);
+    if (poly.length < 3) return;
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (const [x, y] of poly) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2.1;
+  ctx.lineJoin = "round";
+  if (vertices.some((p) => p[3] < 0.62)) {
+    band(
+      (p) => hip - 0.084 + Math.min(0.064, Math.abs(p[2]) * 0.72),
+      hip + 0.042,
+      "#31343e",
+    );
+    band(() => hip + 0.031, hip + 0.042, "#252733");
+  } else {
+    band(() => 0.671, 0.752, "#424650");
+    band(() => 0.671, 0.68, "#30343b");
+  }
+  ctx.restore();
+}
 // Paint deterministic short strokes on the skin atlas. Use the exported
 // triangles for region selection so only exposed skin shows through.
 export async function bodyHair(hero, settings) {
+  const base = settings.outfit === "none";
   if (
+    !base &&
     !["armHair", "legHair", "chestHair", "backHair"].some(
       (k) => settings[k] > 0,
     )
@@ -27,7 +79,7 @@ export async function bodyHair(hero, settings) {
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
   ctx.strokeStyle = settings.bodyTint;
@@ -44,9 +96,12 @@ export async function bodyHair(hero, settings) {
     return new Type(
       bytes.buffer,
       bytes.byteOffset + start + (b.byteOffset || 0) + (a.byteOffset || 0),
-      a.count * { VEC3: 3, VEC2: 2, SCALAR: 1 }[a.type],
+      a.count * { VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 }[a.type],
     );
   }
+  const hip =
+    (json.nodes.find((n) => n.name === "Hips")?.translation?.[1] ||
+      hero.height * 0.52) / hero.height;
   let seed = 45317;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -56,6 +111,17 @@ export async function bodyHair(hero, settings) {
     const pos = attr(primitive.attributes.POSITION),
       uv = attr(primitive.attributes.TEXCOORD_0),
       idx = attr(primitive.indices);
+    const joints = attr(primitive.attributes.JOINTS_0),
+      weights = attr(primitive.attributes.WEIGHTS_0);
+    const arm = json.skins[0].joints.map((id) =>
+      /Arm|Hand|Shoulder/.test(json.nodes[id].name),
+    );
+    function armWeight(index) {
+      let total = 0;
+      for (let j = index * 4; j < index * 4 + 4; j++)
+        if (arm[joints[j]]) total += weights[j];
+      return total;
+    }
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i],
         b = idx[i + 1],
@@ -64,6 +130,17 @@ export async function bodyHair(hero, settings) {
         (pos[a * 3 + j] + pos[b * 3 + j] + pos[c * 3 + j]) / (3 * hero.height);
       const y = center(1),
         x = Math.abs(center(0));
+      if (
+        base &&
+        x < 0.149 &&
+        y > 0.37 &&
+        y < 0.79 &&
+        armWeight(a) + armWeight(b) + armWeight(c) < 1.5
+      ) {
+        fabric(ctx, uv, pos, [a, b, c], w, h, hero.height, hip);
+        if ((y > hip - 0.09 && y < hip + 0.042) || (y > 0.671 && y < 0.752))
+          continue;
+      }
       if (y < 0.065 || y > 0.813) continue;
       const region =
         y < 0.424

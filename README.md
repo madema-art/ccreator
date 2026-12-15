@@ -36,9 +36,15 @@ To update the reference images after editing features.js, start the dev server o
 
 ## Body shaping and grooming
 
-New drafts start barefoot in a charcoal tank and shorts. Existing local drafts keep their outfit. Choose Outfit → Base layers & bare feet to switch.
+New drafts start barefoot in charcoal two-piece undergarments. Existing drafts with a chosen outfit keep that selection. Choose Outfit → Undergarments & bare feet to switch. The base includes a fitted layer baked into the skin atlas, so coverage follows the rig even when the clothing generator drops a piece.
 
 - Body → Abdomen changes projection, hang and pelvic fullness above a body size of 68. The controls change the resting shape. They do not run a soft-body simulation.
 - Body → Glutes has six starting shapes plus projection, lift, width, roundness and volume. A click on the rear hip region also selects this panel.
 - Hair → Facial hair offers a clean shave and seven beard or mustache styles. Hair → Body hair has four density presets and independent arm, leg, chest and back sliders. The strokes are baked into the skin texture, visible where clothing exposes that skin. This can increase export size.
 - The extreme sliders deform the mesh and its clothing together. The rig is unchanged. Check animation and clothing fit in the target game.
+
+## Size controls and wardrobe
+
+Body → Build → Adjust sliders exposes Breast size and Butt size. Butt size is also available in Glutes. Both access the same volume morph. The generator blends breast size with the body frame, so the most masculine frames have a reduced response.
+
+Outfit has separate Outfit and Shoes tabs with 39 clothed looks and 15 footwear options. The original tank and shorts are available as Tank & shorts. Select clothes and shoes independently, or choose the base layer button to restore both defaults. Run `node scripts/render-previews.mjs Clothes,Shoes` against the dev server to regenerate the additional wardrobe thumbnails.

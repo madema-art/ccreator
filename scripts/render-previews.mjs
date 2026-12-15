@@ -16,11 +16,20 @@ try {
   await page.goto("http://localhost:5173/gallery-renderer.html");
   const ids = await page.evaluate(async () => {
     window.preview = await import("/scripts/preview-scene.js");
-    return preview.items.map((x) => x.id);
+    return preview.items.map(({ id, key }) => ({ id, key }));
   });
   const filter = process.argv[2] || "";
-  for (const [index, id] of ids.entries()) {
-    if (!filter.split(",").some((key) => id.startsWith("pick-" + key)))
+  for (const [index, { id, key }] of ids.entries()) {
+    if (
+      !filter
+        .split(",")
+        .some(
+          (filterKey) =>
+            !filterKey ||
+            key === filterKey ||
+            id.startsWith("pick-" + filterKey),
+        )
+    )
       continue;
     const image = await page.evaluate((i) => preview.render(i), index);
     await writeFile(

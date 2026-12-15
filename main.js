@@ -1,3 +1,4 @@
+import { looks, footwear } from "./wardrobe.js";
 import { defaults, sections, options, beards } from "./shaping.js";
 import { bodyHair } from "./fur.js";
 import { addVolume } from "./volume.js";
@@ -12,6 +13,7 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  breastSize: 0.5,
   facialHair: "none",
   beardColor: "#502f21",
   heritage: "",
@@ -182,8 +184,13 @@ const menus = {
   },
   Eyes: { eyes: ["Iris color", catalog.eyes.map((x) => x.id)] },
   Outfit: {
-    outfit: ["Clothes", catalog.outfits.map((x) => x.id)],
-    shoes: ["Footwear", catalog.shoes.map((x) => x.id)],
+    outfit: [
+      "Clothes",
+      [...Object.keys(looks), ...catalog.outfits.map((x) => x.id)],
+    ],
+  },
+  Shoes: {
+    shoes: ["Footwear", [...footwear, ...catalog.shoes.map((x) => x.id)]],
   },
 };
 let tab = "Face",
@@ -393,6 +400,12 @@ function description(parent) {
   parent.append(box);
 }
 function itemName(id) {
+  if (Object.hasOwn(looks, id)) return looks[id][2];
+  if (footwear.includes(id))
+    return id === "flipflops"
+      ? "Flip-flops"
+      : id[0].toUpperCase() + id.slice(1).replaceAll("_", " ");
+
   const special = {
     none: "Bald",
     short03: "Side part",
@@ -445,6 +458,7 @@ function featurePicker(aside, fields) {
   aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
 }
 const subgroups = {
+  Outfit: ["Outfit", "Shoes"],
   Body: ["Body", "Abdomen", "Glutes"],
   Hair: ["Hair", "Facial hair", "Body hair"],
 };
@@ -516,8 +530,16 @@ function panel() {
       b.classList.toggle("active", b.textContent === parentTab()),
     );
   let aside = $("aside"),
-    fields = (sections[tab] || groups[tab].slice(1)).map(field),
+    fields = (sections[tab] || groups[tab]?.slice(1) || []).map(field),
     menu = menus[tab] || {};
+  if (tab === "Body")
+    fields.splice(
+      5,
+      0,
+      field(["Breast size", "breastSize"]),
+      field(["Butt size", 22, 0]),
+    );
+  const visibleCount = tab === "Body" ? 7 : tab === "Glutes" ? 5 : 4;
   aside.innerHTML =
     "<h2>" +
     tab +
@@ -570,7 +592,10 @@ function panel() {
     });
   }
   if (recipes[tab]) {
-    featurePicker(aside, fields);
+    featurePicker(
+      aside,
+      tab === "Body" ? [...fields.slice(0, 5), ...fields.slice(7)] : fields,
+    );
     if (collapsed) $(".picker").open = false;
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
@@ -578,9 +603,13 @@ function panel() {
       aside.insertAdjacentHTML("beforeend", "<h3>" + name + "</h3>");
       if (k === "outfit" || k === "shoes") {
         const b = document.createElement("button");
-        b.textContent = k === "outfit" ? "Base layers & bare feet" : "Barefoot";
+        b.textContent =
+          k === "outfit" ? "Undergarments & bare feet" : "Barefoot";
         b.className = "basepick";
-        b.classList.toggle("active", data[k] === "none");
+        b.classList.toggle(
+          "active",
+          data[k] === "none" && (k !== "outfit" || data.shoes === "none"),
+        );
         b.onclick = () =>
           change(() => {
             data[k] = "none";
@@ -618,8 +647,7 @@ function panel() {
   details.open = !!fineOpen;
   details.innerHTML = "<summary>Fine details</summary>";
   fields.forEach((f, i) => {
-    let container =
-        i < (tab === "Body" || tab === "Glutes" ? 5 : 4) ? aside : details,
+    let container = i < visibleCount ? aside : details,
       label = document.createElement("label"),
       range = document.createElement("input"),
       out = document.createElement("output");
@@ -673,8 +701,7 @@ function panel() {
     range.onchange = () => (editing = false);
     range.ondblclick = () => change(f.reset);
   });
-  if (fields.length > (tab === "Body" || tab === "Glutes" ? 5 : 4))
-    aside.append(details);
+  if (fields.length > visibleCount) aside.append(details);
   createIcons({ icons });
 }
 function pickFeature(hit) {
