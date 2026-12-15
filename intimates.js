@@ -100,6 +100,7 @@ group("bra", [
   ],
 ]);
 group("brief", [
+  ["minimal", "Minimal brief", "Satin", "Honey", 1, { minimal: true }],
   ["high", "High waist", "Lace", "Noir", 0.93, { high: true }],
   ["hip", "Hipster", "Satin", "Garnet"],
   ["shorty", "Boyshorts", "Lace", "Ivory", 0.88, { short: true }],

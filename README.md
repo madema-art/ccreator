@@ -39,7 +39,7 @@ The photo is processed locally and clears when you remove it, reload or switch c
 
 For a low belly, choose a larger build and try **Abdomen → Low & full**. Adjust **Apron fold** for the crease above the thighs. **Backside → Gluteal fold** controls the crease under each side of the seat. Both sliders start at 50 and adapt to the character’s proportions. At 0 the added fold disappears. The folds are sculpted into the model and fitted clothes, so they carry into GLB exports. As the apron deepens, the bikini waistband settles underneath it. The fabric follows the finished skin surface without changing the body. These shapes do not simulate contact during movement.
 
-Use **Body → Pelvis → Inspect fit** to spread the feet and frame the upper thighs. Drag to check seams from underneath. **Rest**, **Open**, **Wide** and the stance slider affect the studio pose. The Forma save remembers the pose and GLB export keeps the neutral rig. Adjust **Gusset width** for fitted briefs, or use the separate mons and inner-thigh controls to change the body.
+Use **Body → Pelvis → Inspect fit** to spread the feet and frame the upper thighs. Choose **Underside** for a closer angle with a soft fill light, then drag to orbit. **Minimal brief** fits a thin, opaque layer to the current shape. **Pelvic contour** adjusts the soft surface beneath it. **Rest**, **Open**, **Wide** and the stance slider affect the studio pose. The Forma save remembers the pose and GLB export keeps the neutral rig. Adjust **Gusset width** for fitted briefs, or use the separate mons and inner-thigh controls to change the body.
 
 **Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 16 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders. **Hair → Head hair** has 12 Salon styles. Choose one and open **Shape & highlights** to tune its length, volume and highlights. Classic cuts keep their original shapes. Salon locks export as a mesh bound to the head. Long styles can cross shoulders during motion. Facial hair and regional body hair have their own tabs.
 
@@ -53,11 +53,11 @@ New characters start in a gold bikini and bare feet. Choose **Outfit → Bikini 
 
 ### Try a matching set
 
-Choose from 20 sets and 68 pieces, including 19 styles of briefs. Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
+Choose from 20 sets and 69 pieces, including 20 styles of briefs. Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
 
 In **Outfit → Shoes**, choose a heel profile, then adjust its height, finish and color. The 2–10 cm slider sets a target rise. The ankle angle has a limit for small feet. Changing height also shifts the knees, pelvis and spine. Select **Barefoot** to return to the normal stance.
 
-Keep the editable Forma file to change pieces later. In GLB files, hosiery and fitted details share the skin texture. Babydoll skirts export as separate geometry bound to the hips. Check clipping during movement in your target engine.
+Keep the editable Forma file to change pieces later. In GLB files, the minimal brief, string briefs and high-leg thong are separate skinned geometry. Hosiery and other fitted details share the skin texture. Babydoll skirts export as separate geometry bound to the hips. Check clipping during movement in your target engine.
 
 ## Development
 

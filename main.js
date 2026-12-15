@@ -1027,7 +1027,7 @@ function panel() {
       history.findLast((item) => item.outfit !== noClothing),
       () => refresh.focus("chest"),
     );
-  if (tab === "Pelvis") pelvisPanel(kit, data, () => refresh.focus("pelvis"));
+  if (tab === "Pelvis") pelvisPanel(kit, data, refresh.focus);
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
   if (tab === "Wardrobe")
@@ -1067,6 +1067,7 @@ function pickFeature(hit) {
   let key = "Face";
   const material = hit.object.material.name;
   if (hit.object === hero.drape) return "Lingerie";
+  if (hit.object === hero.brief) return "Pelvis";
   if (/brow/i.test(material)) return "Brows";
   if (/eyelash/i.test(material)) return "Makeup";
   if (/eyes/i.test(material)) return "Eyes";

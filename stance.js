@@ -1,3 +1,4 @@
+import { wear } from "./intimates.js";
 import { Quaternion, Vector3 } from "three";
 
 // Pose the existing rig in the viewport only. Keep the animation bind pose
@@ -52,10 +53,13 @@ export function stanceRig(hero) {
     hero.scene.traverse((o) => {
       if (o.skeleton) o.skeleton.update();
     });
+    hero.poseSkin?.(amount);
+    hero.poseBrief?.(amount);
   };
 }
 
 export const pelvisFields = [
+  "Pelvic contour",
   "Mons fullness",
   "Mons width",
   "Mons projection",
@@ -84,10 +88,19 @@ export function pelvisPanel(
       data.stance === width,
     );
   }
-  button(row, "Inspect fit", () => {
+  function inspect(mode) {
     if ((data.stance ?? 0) < 0.5) change(() => (data.stance = 0.82));
-    focus();
-  });
+    focus(mode);
+  }
+  button(row, "Inspect fit", () => inspect("pelvis"));
+  const views = el(root, "div", null, "chips");
+  button(views, "Underside", () => inspect("underside"));
+  button(
+    views,
+    "Minimal brief",
+    () => change(() => wear(data, ["minimal"])),
+    data.layers?.lingerie?.brief === "minimal",
+  );
   control(root, data, "stance", "Stance width", 0).addEventListener(
     "input",
     () =>

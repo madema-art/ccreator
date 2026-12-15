@@ -1,8 +1,10 @@
+import { refinePelvis } from "./contour.js";
+import { tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
 import { matteAtlas, exportMatte } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
 import { legacyShoe } from "./intimates.js";
-import { exportAccessory } from "./drape.js";
+import { exportAccessory, exportGeometry } from "./drape.js";
 import { knit } from "./fabric.js";
 // Clip each surface triangle to the fabric edges in body space, then
 // draw in UV space. Bleed the edges slightly to cover texture seams.
@@ -140,17 +142,25 @@ export async function bodyHair(hero, settings) {
       (p) => json.materials[p.material].name === "Bikini top",
     );
     const originalPosition = pos.slice();
-    hero.atlas.refit = () =>
+    hero.atlas.refit = () => {
+      const surface =
+        (brief || settings.outfit === noClothing) &&
+        refinePelvis(hero, settings, { idx, pos: originalPosition, hip });
+      const fitted =
+        surface &&
+        (brief?.minimal || brief?.id === "thong") &&
+        tailor(hero, settings, brief, surface);
       knit(settings, hero, {
         idx,
         pos: originalPosition,
         fitted: pos,
-        brief,
+        brief: fitted ? undefined : brief,
         uv,
         armWeight,
         hip,
         cup: top && attr(top.indices),
       });
+    };
     for (let i = 0; i < idx.length; i += 3) {
       const a = idx[i],
         b = idx[i + 1],
@@ -298,6 +308,10 @@ export async function bake(hero) {
   // Snapshot the edited mesh before the asynchronous texture encoding.
   const body = hero.atlas.nipples ? bytes.slice(start) : bytes.subarray(start);
   hero.atlas.nipples?.write(json, body);
+  const snapshot =
+    hero.refinedSkin && hero.atlas.nipples
+      ? hero.refinedSkin.clone()
+      : hero.refinedSkin;
   const png = new Uint8Array(
     await (
       await new Promise((resolve) => canvas.toBlob(resolve))
@@ -325,6 +339,13 @@ export async function bake(hero) {
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
+  if (snapshot) {
+    const skinPart = json.meshes[0].primitives.find(
+      (p) => json.materials[p.material].name === "Skin",
+    );
+    Object.assign(skinPart, exportGeometry(snapshot, json, append));
+  }
+  if (hero.brief) await exportAccessory(hero.brief, json, append);
   if (hero.drape) await exportAccessory(hero.drape, json, append, "Hips");
   if (hero.salon) await exportAccessory(hero.salon, json, append, "Head");
   json.buffers[0].byteLength = size;

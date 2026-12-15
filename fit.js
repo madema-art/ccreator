@@ -1,7 +1,7 @@
 import { selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
 
-// A painted cut follows every skinned triangle, including the underside.
+// Fitted cuts follow the skinned surface, including the underside.
 // Use the original string bikini for the unedited, standard-size base look.
 export function fittedBrief(data, params) {
   if (params.bottom !== "bikini_bottom" || data.outfit === noClothing) return;
@@ -9,7 +9,13 @@ export function fittedBrief(data, params) {
   if (chosen) return chosen;
   const slip = selection(data, "slip"),
     body = selection(data, "body");
-  if (!slip && !body && data.weight <= 1 && (data.gusset ?? 0.5) === 0.5)
+  if (
+    !slip &&
+    !body &&
+    data.weight <= 1 &&
+    (data.gusset ?? 0.5) === 0.5 &&
+    (data.tissue?.["Pelvic contour"] ?? 0.5) === 0.5
+  )
     return;
   const style = data.layers?.styles?.bikini_bottom;
   const color = style?.color ?? slip?.color ?? body?.color ?? "#c99136";

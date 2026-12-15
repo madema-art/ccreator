@@ -19,7 +19,17 @@ export function viewport({
   orbit.rotateSpeed = 0.72;
   orbit.minDistance = 0.22;
   orbit.maxDistance = 10;
-  const render = () => renderer.render(scene, camera);
+  // Bring up a soft reflected light as the camera dips below the body.
+  const fill = new T.DirectionalLight(0xfff2e6, 0);
+  fill.position.set(-2, -2.6, 1.3);
+  scene.add(fill);
+  const look = new T.Vector3();
+  const render = () => {
+    fill.intensity =
+      1.07 *
+      T.MathUtils.smoothstep(camera.getWorldDirection(look).y, 0.12, 0.85);
+    renderer.render(scene, camera);
+  };
   orbit.addEventListener("change", render);
   function resize() {
     const { clientWidth: w, clientHeight: h } = stage;
@@ -160,6 +170,12 @@ export function viewport({
     }
     const h = current().height;
     if (mode === "body") return fit();
+    if (mode === "underside")
+      return frame(
+        new T.Vector3(0, h * 0.442 + current().scene.position.y, h * 0.026),
+        new T.Vector3(0.15, -2.8, 1),
+        h * 0.93 * Math.max(1, 0.96 / camera.aspect),
+      );
     if (mode === "pelvis")
       return frame(
         new T.Vector3(0, h * 0.46 + current().scene.position.y, 0.04 * h),

@@ -761,3 +761,76 @@ test("grading adds ease once and scales repeats with panel width", () => {
   panel();
   assert.deepEqual([...points, ...uv], snapshot);
 });
+
+import { subdivide, blendWeights, lateral, relief } from "./contour.js";
+import { cutDistances } from "./tailoring.js";
+
+test("adaptive refinement preserves winding and area for every combination of split edges", () => {
+  const points = [
+    [0, 0],
+    [2, 0],
+    [0, 2],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  for (let mask = 0; mask < 8; mask++) {
+    const tris = subdivide([0, 1, 2], (a) => (mask & (1 << a) ? a + 3 : -1));
+    let area = 0;
+    for (let k = 0; k < tris.length; k += 3) {
+      const [[x, y], [u, v], [r, s]] = tris
+        .slice(k, k + 3)
+        .map((i) => points[i]);
+      const a = (u - x) * (s - y) - (v - y) * (r - x);
+      assert(a > 0);
+      area += a;
+    }
+    assert.equal(area, 4);
+    for (let i = 0; i < 3; i++)
+      assert.equal(tris.includes(i + 3), Boolean(mask & (1 << i)));
+  }
+});
+test("new skin and binding points share normalized joint weights in either edge direction", () => {
+  const left = [
+      [0, 0.6],
+      [1, 0.3],
+      [2, 0.1],
+    ],
+    right = [
+      [0, 0.6],
+      [3, 0.3],
+      [4, 0.1],
+    ];
+  const mid = blendWeights(left, right, 0.5);
+  assert.equal(mid.length, 4);
+  assert.deepEqual(mid, blendWeights(right, left, 0.5));
+  assert(Math.abs(mid.reduce((s, [, w]) => s + w, 0) - 1) < 1e-6);
+});
+test("the thigh coordinate distinguishes touching legs, without asymmetric displacement", () => {
+  assert.equal(lateral(0, -0.06, 0), 0);
+  assert(lateral(0, -0.06, 0.75) > 0.025);
+  assert.equal(lateral(0, -0.06, -0.75), -lateral(0, -0.06, 0.75));
+  for (const side of [0, 0.007, 0.02, 0.06]) {
+    assert.equal(
+      relief(side, -0.056, 0.03, 0.08, 1),
+      relief(-side, -0.056, 0.03, 0.08, 1),
+    );
+    assert.equal(Math.abs(relief(side, -0.056, 0.03, 0.08, 0)), 0);
+  }
+  assert(
+    relief(0.007, -0.056, 0.03, 0.08, 1) > relief(0, -0.056, 0.03, 0.08, 1),
+  );
+});
+test("the minimal panel stays continuous across its center and widens only with the gusset", () => {
+  for (const cut of [lingerie.minimal, lingerie.thong, lingerie.string]) {
+    for (const width of [0, 0.5, 1]) {
+      for (let z = -0.04; z < 0.08; z += 0.005) {
+        assert(cutDistances(0, -0.06, z, 0.08, width, cut).every((d) => d > 0));
+      }
+    }
+    const narrow = cutDistances(0.015, -0.061, 0.02, 0.08, 0, cut);
+    const wide = cutDistances(0.015, -0.061, 0.02, 0.08, 1, cut);
+    assert.equal(narrow[0], wide[0]);
+    assert(narrow[1] < 0 && wide[1] > 0);
+  }
+});

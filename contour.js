@@ -1,0 +1,258 @@
+import { poseNormals } from "./pose-normals.js";
+import * as T from "three";
+
+const smooth = (x) => T.MathUtils.smoothstep(x, 0, 1);
+const bell = (x) => Math.exp(-x * x);
+
+// At rest a thigh can touch its opposite. Use the difference between the two
+// leg influences as a second lateral coordinate, independent of preview pose.
+export function lateral(x, y, balance) {
+  return x + 0.037 * balance * smooth((-y + 0.018) / 0.062);
+}
+
+export function relief(x, y, z, span, strength) {
+  const u = Math.abs(x),
+    long = z / span;
+  const mask =
+    smooth((y + 0.105) / 0.035) *
+    smooth((0.002 - y) / 0.03) *
+    smooth((0.047 - u) / 0.022);
+  const pad = bell(u / 0.018) * bell((long - 0.6) / 0.39);
+  const valley = bell(u / 0.0039) * bell((long - 0.43) / 0.31);
+  const crease =
+    bell((u - 0.019 - 0.008 * long) / 0.005) * bell((long - 0.52) / 0.48);
+  return strength * mask * (0.0068 * pad - 0.0033 * valley - 0.0027 * crease);
+}
+
+// Keep no more than four normalized influences, as required by the rig.
+export function blendWeights(a, b, t) {
+  const weights = new Map();
+  for (const [map, f] of [
+    [a, 1 - t],
+    [b, t],
+  ])
+    for (const [joint, w] of map)
+      weights.set(joint, (weights.get(joint) || 0) + w * f);
+  const list = [...weights]
+    .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+    .slice(0, 4);
+  const sum = list.reduce((s, p) => s + p[1], 0);
+  return list.map(([j, w]) => [j, w / sum]);
+}
+
+// Split shared edges rather than individual faces. Transition triangles at
+// the perimeter must use every new midpoint too, including across UV seams.
+export function subdivide(index, mid) {
+  const out = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i],
+      b = index[i + 1],
+      c = index[i + 2];
+    const ab = mid(a, b),
+      bc = mid(b, c),
+      ca = mid(c, a);
+    switch ((ab >= 0 ? 1 : 0) | (bc >= 0 ? 2 : 0) | (ca >= 0 ? 4 : 0)) {
+      case 0:
+        out.push(a, b, c);
+        break;
+      case 1:
+        out.push(a, ab, c, ab, b, c);
+        break;
+      case 2:
+        out.push(b, bc, a, bc, c, a);
+        break;
+      case 4:
+        out.push(c, ca, b, ca, a, b);
+        break;
+      case 3:
+        out.push(ab, b, bc, a, ab, bc, a, bc, c);
+        break;
+      case 5:
+        out.push(ca, a, ab, c, ca, ab, c, ab, b);
+        break;
+      case 6:
+        out.push(bc, c, ca, b, bc, ca, b, ca, a);
+        break;
+      case 7:
+        out.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+    }
+  }
+  return out;
+}
+
+export function refinePelvis(hero, settings, source) {
+  const { idx, pos, hip } = source,
+    H = hero.height;
+  let mesh;
+  hero.scene.traverse((o) => {
+    if (o.material?.name === "Skin") mesh = o;
+  });
+  const original = mesh?.geometry,
+    order = original?.index?.array;
+  if (!order || order.length !== idx.length) return;
+  const { position, uv, skinIndex, skinWeight, normal } = original.attributes;
+  if (!skinIndex || !skinWeight || !mesh.skeleton) return;
+  const legs = mesh.skeleton.bones.map((b) =>
+    b.name === "LeftUpLeg" ? 1 : b.name === "RightUpLeg" ? -1 : 0,
+  );
+  const points = [],
+    verts = [],
+    seams = new Map();
+  // A shared point holds geometry, while a render vertex owns its UV.
+  function vertex(p, r, weights, tex) {
+    const bal = weights.reduce((s, [j, w]) => s + legs[j] * w, 0);
+    const key = [...r.toArray(), bal].map((v) => Math.round(v * 1e6)).join("/");
+    let point = seams.get(key);
+    if (!point) {
+      point = {
+        p,
+        r,
+        weights,
+        x: lateral(r.x, r.y, bal),
+        n: new T.Vector3(),
+        neighbors: new Set(),
+      };
+      points.push(point);
+      seams.set(key, point);
+    }
+    return { point, tex };
+  }
+  let span = 0.06;
+  for (let k = 0; k < order.length; k++) {
+    const i = order[k];
+    if (verts[i]) continue;
+    const r = new T.Vector3().fromArray(pos, 3 * idx[k]).divideScalar(H);
+    r.y -= hip;
+    if (Math.abs(r.x) > 0.19 || r.y < -0.159 || r.y > 0.115) continue;
+    const weights = [];
+    for (let j = 0; j < 4; j++) {
+      const w = skinWeight.getComponent(i, j);
+      if (w > 0) weights.push([skinIndex.getComponent(i, j), w]);
+    }
+    verts[i] = vertex(
+      new T.Vector3().fromBufferAttribute(position, i),
+      r,
+      weights,
+      new T.Vector2().fromBufferAttribute(uv, i),
+    );
+    if (Math.abs(r.x) < 0.001 && r.y < -0.012 && r.y > -0.052)
+      span = Math.max(span, r.z);
+  }
+  let count = position.count,
+    index = order;
+  for (const [width, below, above] of [
+    [0.114, -0.121, 0.056],
+    [0.046, -0.097, 0.008],
+  ]) {
+    const cache = new Map();
+    const active = verts.map(
+      (v) =>
+        Math.abs(v.point.r.x) < width &&
+        v.point.r.y > below &&
+        v.point.r.y < above,
+    );
+    index = subdivide(index, (a, b) => {
+      if (!active[a] || !active[b]) return -1;
+      const key = Math.min(a, b) * 1000000 + Math.max(a, b);
+      if (cache.has(key)) return cache.get(key);
+      const A = verts[a],
+        B = verts[b],
+        l = A.point,
+        r = B.point;
+      const id = count++;
+      verts[id] = vertex(
+        l.p.clone().lerp(r.p, 0.5),
+        l.r.clone().lerp(r.r, 0.5),
+        blendWeights(l.weights, r.weights, 0.5),
+        A.tex.clone().lerp(B.tex, 0.5),
+      );
+      cache.set(key, id);
+      return id;
+    });
+  }
+  const faces = [];
+  for (let i = 0; i < index.length; i += 3) {
+    const a = verts[index[i]]?.point,
+      b = verts[index[i + 1]]?.point,
+      c = verts[index[i + 2]]?.point;
+    if (!a || !b || !c) continue;
+    faces.push([a, b, c]);
+    a.neighbors.add(b).add(c);
+    b.neighbors.add(a).add(c);
+    c.neighbors.add(a).add(b);
+  }
+  for (const v of points) {
+    const { x, y } = v.r;
+    v.fade =
+      smooth((0.103 - Math.abs(x)) / 0.041) *
+      smooth((y + 0.118) / 0.034) *
+      smooth((0.042 - y) / 0.043);
+  }
+  // Fair the low-resolution crease, then sculpt in body space before cutting
+  // any fabric. The coverage slider never feeds into this displacement.
+  for (let pass = 0; pass < 3; pass++) {
+    for (const v of points) {
+      if (!v.fade || !v.neighbors.size) continue;
+      const avg = new T.Vector3();
+      for (const n of v.neighbors) avg.add(n.p);
+      v.next = v.p
+        .clone()
+        .lerp(avg.divideScalar(v.neighbors.size), 0.46 * v.fade);
+    }
+    for (const v of points) if (v.next) v.p = v.next;
+  }
+  const strength = (settings.tissue?.["Pelvic contour"] ?? 0.5) * 1.65;
+  for (const v of points) {
+    const { y, z } = v.r;
+    const d = H * relief(v.x, y, z, span, strength);
+    v.p.y -= d;
+    v.p.z += d * 0.28;
+  }
+  const edge = new T.Vector3(),
+    cross = new T.Vector3();
+  for (const [a, b, c] of faces) {
+    cross.subVectors(b.p, a.p).cross(edge.subVectors(c.p, a.p));
+    a.n.add(cross);
+    b.n.add(cross);
+    c.n.add(cross);
+  }
+  for (const v of points) v.n.normalize();
+  const geo = new T.BufferGeometry();
+  for (const [key, attr] of Object.entries(original.attributes)) {
+    const values = new attr.array.constructor(count * attr.itemSize);
+    values.set(attr.array);
+    geo.setAttribute(
+      key,
+      new T.BufferAttribute(values, attr.itemSize, attr.normalized),
+    );
+  }
+  const g = geo.attributes;
+  const region = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const v = verts[i];
+    if (!v) continue;
+    const { point: q, tex } = v;
+    region[i] = q.fade;
+    const n =
+      i >= position.count
+        ? q.n
+        : new T.Vector3()
+            .fromBufferAttribute(normal, i)
+            .lerp(q.n, q.fade)
+            .normalize();
+    g.position.setXYZ(i, q.p.x, q.p.y, q.p.z);
+    g.normal.setXYZ(i, n.x, n.y, n.z);
+    if (i < position.count) continue;
+    g.uv.setXY(i, tex.x, tex.y);
+    for (let j = 0; j < q.weights.length; j++) {
+      g.skinIndex.setComponent(i, j, q.weights[j][0]);
+      g.skinWeight.setComponent(i, j, q.weights[j][1]);
+    }
+  }
+  geo.setIndex(index);
+  mesh.geometry = geo;
+  original.dispose();
+  hero.refinedSkin = geo;
+  if (hero.atlas.fitted) hero.poseSkin = poseNormals(mesh, region);
+  return { mesh, points, faces, span };
+}

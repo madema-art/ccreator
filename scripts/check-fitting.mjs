@@ -51,17 +51,25 @@ try {
   await ready();
   assert.equal((await state()).stance, 0.82);
   await shot("inspection");
+  await button("Underside");
   await button("Wide");
   await ready();
   assert.equal((await state()).stance, 1);
   await p.click("#undo");
   assert.equal((await state()).stance, 0.82);
   await p.click("#redo");
+  await button("Minimal brief");
+  await p.getByLabel("Pelvic contour", { exact: true }).fill("69");
   await p.getByLabel("Gusset width", { exact: true }).fill("77");
   await p.getByLabel("Upper inner thighs", { exact: true }).fill("42");
   await p.getByLabel("Mons projection", { exact: true }).fill("60");
   await ready();
   await shot("wide");
+  await button("Rest");
+  await ready();
+  assert.equal((await state()).stance, 0);
+  await button("Wide");
+  await ready();
   console.log("pelvis controls passed");
   await p.click("#home");
   await tab("Hair");
@@ -73,6 +81,8 @@ try {
   await p.reload();
   await ready();
   const saved = await state();
+  assert.equal(saved.tissue["Pelvic contour"], 0.69);
+  assert.equal(saved.layers.lingerie.brief, "minimal");
   assert.equal(saved.gusset, 0.77);
   assert.equal(saved.stance, 1);
   assert.equal(saved.hairDesign.highlights, 0.89);
@@ -90,6 +100,31 @@ try {
   assert(
     !names.includes("Bikini bottom") && !names.includes("Bikini waist ties"),
   );
+  const brief = json.meshes[0].primitives.filter(
+    (part) => names[part.material] === "Fitted brief",
+  );
+  assert.equal(brief.length, 1);
+  assert.equal(json.materials[brief[0].material].alphaMode, "OPAQUE");
+  const skin = json.meshes[0].primitives.find(
+    (part) => names[part.material] === "Skin",
+  );
+  for (const part of [skin, brief[0]]) {
+    const n = json.accessors[part.attributes.POSITION].count;
+    for (const id of Object.values(part.attributes))
+      assert.equal(json.accessors[id].count, n);
+    const weights = json.accessors[part.attributes.WEIGHTS_0],
+      view = json.bufferViews[weights.bufferView];
+    const data = new Float32Array(
+      bytes.buffer,
+      bytes.byteOffset + 28 + len + view.byteOffset,
+      n * 4,
+    );
+    for (let i = 0; i < data.length; i += 4)
+      assert(
+        Math.abs(data[i] + data[i + 1] + data[i + 2] + data[i + 3] - 1) <
+          0.0001,
+      );
+  }
   const hair = json.meshes[0].primitives.find(
     (part) => names[part.material] === "Hair",
   );

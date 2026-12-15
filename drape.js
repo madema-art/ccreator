@@ -181,9 +181,34 @@ export function drape(hero, settings) {
   hero.scene.add(mesh);
 }
 
-// Bind a rigid accessory to an existing joint in the neutral pose.
+// Keep the source skin influences for clothing. Hair and loose skirts
+// each use a single joint in the neutral pose.
 export async function exportAccessory(mesh, json, append, joint) {
   const { geometry: g, material: m } = mesh;
+  const image = await new Promise((resolve) => m.map.image.toBlob(resolve));
+  const view = append(new Uint8Array(await image.arrayBuffer()));
+  const source =
+    json.images.push({ bufferView: view, mimeType: "image/png" }) - 1;
+  const index = json.textures.push({ source }) - 1;
+  const material =
+    json.materials.push({
+      name: m.name,
+      doubleSided: m.side === T.DoubleSide,
+      alphaMode: m.transparent ? "BLEND" : "OPAQUE",
+      pbrMetallicRoughness: {
+        baseColorTexture: { index },
+        baseColorFactor: [...m.color.toArray(), m.opacity],
+        metallicFactor: m.metalness,
+        roughnessFactor: m.roughness,
+      },
+    }) - 1;
+  json.meshes[0].primitives.push({
+    material,
+    ...exportGeometry(g, json, append, joint),
+  });
+}
+
+export function exportGeometry(g, json, append, joint) {
   const add = (array, type, width, componentType = 5126, extra = {}) =>
     json.accessors.push({
       bufferView: append(
@@ -194,55 +219,42 @@ export async function exportAccessory(mesh, json, append, joint) {
       count: array.length / width,
       ...extra,
     }) - 1;
-  const image = await new Promise((resolve) => m.map.image.toBlob(resolve));
-  const view = append(new Uint8Array(await image.arrayBuffer()));
-  const source =
-    json.images.push({ bufferView: view, mimeType: "image/png" }) - 1;
-  const index = json.textures.push({ source }) - 1;
-  const material =
-    json.materials.push({
-      name: m.name,
-      doubleSided: true,
-      alphaMode: m.transparent ? "BLEND" : "OPAQUE",
-      pbrMetallicRoughness: {
-        baseColorTexture: { index },
-        baseColorFactor: [...m.color.toArray(), m.opacity],
-        metallicFactor: 0,
-        roughnessFactor: m.roughness,
-      },
-    }) - 1;
-  const { position, normal, uv } = g.attributes;
-  const bone = json.skins[0].joints.findIndex(
-    (id) => json.nodes[id].name === joint,
-  );
-  if (bone < 0) throw Error("Missing joint " + joint);
-  const joints = new Uint16Array(4 * position.count),
+  const { normal, uv, skinIndex, skinWeight } = g.attributes;
+  const position = g.attributes.restPosition ?? g.attributes.position;
+  let joints = skinIndex?.array,
+    weights = skinWeight?.array;
+  if (joint) {
+    const bone = json.skins[0].joints.findIndex(
+      (id) => json.nodes[id].name === joint,
+    );
+    if (bone < 0) throw Error("Missing joint " + joint);
+    joints = new Uint16Array(4 * position.count);
     weights = new Float32Array(4 * position.count);
-  for (let i = 0; i < position.count; i++) {
-    joints[i * 4] = bone;
-    weights[i * 4] = 1;
+    for (let i = 0; i < position.count; i++) {
+      joints[i * 4] = bone;
+      weights[i * 4] = 1;
+    }
   }
-  g.computeBoundingBox();
+  const bounds = new T.Box3().setFromBufferAttribute(position);
   const attributes = {
     POSITION: add(position.array, "VEC3", 3, 5126, {
-      min: g.boundingBox.min.toArray(),
-      max: g.boundingBox.max.toArray(),
+      min: bounds.min.toArray(),
+      max: bounds.max.toArray(),
     }),
-    NORMAL: add(normal.array, "VEC3", 3),
+    NORMAL: add((g.attributes.restNormal ?? normal).array, "VEC3", 3),
     TEXCOORD_0: add(uv.array, "VEC2", 2),
     JOINTS_0: add(joints, "VEC4", 4, 5123),
     WEIGHTS_0: add(weights, "VEC4", 4),
   };
   if (g.attributes.color)
     attributes.COLOR_0 = add(g.attributes.color.array, "VEC3", 3);
-  json.meshes[0].primitives.push({
+  return {
     attributes,
-    material,
     indices: add(
       g.index.array,
       "SCALAR",
       1,
       g.index.array instanceof Uint32Array ? 5125 : 5123,
     ),
-  });
+  };
 }

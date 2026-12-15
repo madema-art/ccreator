@@ -8,8 +8,9 @@ function checkSeams(bytes, model, start, path) {
   const pieces = model.meshes[0].primitives;
   const named = (name) =>
     pieces.filter((p) => model.materials[p.material].name === name);
-  const [bottom] = named("Bikini bottom");
-  assert.equal(named("Bikini bottom").length, 1, path);
+  const fitted = named("Fitted brief").length === 1;
+  const [bottom] = named(fitted ? "Fitted brief" : "Bikini bottom");
+  assert.equal(named("Bikini bottom").length, fitted ? 0 : 1, path);
   function stream(id, width) {
     const a = model.accessors[id],
       v = model.bufferViews[a.bufferView];
@@ -39,14 +40,65 @@ function checkSeams(bytes, model, start, path) {
       path + " has a stretched bikini triangle",
     );
   }
-  // Ara 0.29 gives each of the three UV panels its own vertices. Each of
-  // the two seams must coincide along all 15 points of its shared edge.
-  assert.equal(
-    new Set(indices).size - points.size,
-    30,
-    path + " has an open bikini seam",
-  );
-  assert.equal(named("Bikini waist ties").length, 1, path);
+  if (fitted) {
+    assert.equal(model.materials[bottom.material].alphaMode, "OPAQUE");
+    assert.equal(named("Bikini waist ties").length, 0);
+    // Weld only for this check. One waist opening and two leg openings
+    // should be the only boundary loops in the fitted surface.
+    const ids = new Map(),
+      edges = new Map();
+    function id(i) {
+      const key = [0, 1, 2]
+        .map((k) => Math.round(pos[i * 3 + k] * 1e5))
+        .join(",");
+      if (!ids.has(key)) ids.set(key, ids.size);
+      return ids.get(key);
+    }
+    for (let i = 0; i < indices.length; i++) {
+      const a = id(indices[i]),
+        b = id(indices[i % 3 === 2 ? i - 2 : i + 1]);
+      if (a === b) continue;
+      const key = Math.min(a, b) + "," + Math.max(a, b);
+      edges.set(key, (edges.get(key) || 0) + 1);
+    }
+    function components(pairs) {
+      const graph = new Map();
+      for (const key of pairs) {
+        const [a, b] = key.split(",");
+        if (!graph.has(a)) graph.set(a, []);
+        if (!graph.has(b)) graph.set(b, []);
+        graph.get(a).push(b);
+        graph.get(b).push(a);
+      }
+      let count = 0;
+      for (const v of graph.keys()) {
+        count++;
+        const todo = [v];
+        while (todo.length) {
+          const v = todo.pop();
+          if (!graph.has(v)) continue;
+          todo.push(...graph.get(v));
+          graph.delete(v);
+        }
+      }
+      return count;
+    }
+    assert.equal(components(edges.keys()), 1, path + " has detached fabric");
+    assert.equal(
+      components([...edges.keys()].filter((e) => edges.get(e) === 1)),
+      3,
+      path + " has extra seams",
+    );
+  } else {
+    // Ara 0.29 gives each of the three UV panels its own vertices. Each of
+    // the two seams must coincide along all 15 points of its shared edge.
+    assert.equal(
+      new Set(indices).size - points.size,
+      30,
+      path + " has an open bikini seam",
+    );
+    assert.equal(named("Bikini waist ties").length, 1, path);
+  }
   const trim = named("Bikini strings");
   assert.equal(trim.length, 2, path + " should have two top trims");
   // A strip pulled down onto the apron can still have the right vertex count.
@@ -77,7 +129,10 @@ try {
     const length = bytes.readUInt32LE(12);
     const model = JSON.parse(bytes.toString("utf8", 20, 20 + length));
     const names = model.materials.map((m) => m.name);
-    for (const part of ["Bikini top", "Bikini bottom"])
+    for (const part of [
+      "Bikini top",
+      names.includes("Fitted brief") ? "Fitted brief" : "Bikini bottom",
+    ])
       assert.equal(
         names.filter((m) => m === part).length,
         1,
