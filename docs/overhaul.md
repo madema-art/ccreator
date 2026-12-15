@@ -44,6 +44,7 @@ Checked items are implemented within the stated scope. Open items describe furth
 10. **Fat distribution and folds**
     - [x] Head, cheeks, jaw, neck, dorsocervical and supraclavicular pads, shoulders, armpits, hanging triceps, elbow pads, upper and lower back rolls, bra line, flanks, abdominal regions, apron, overhang, pelvic and simplified external contours, lumbar curve, sacrum, tailbone, dimples, hip landmarks, lumbar pads, gluteal and hip creases, saddlebags, inner thighs, knees, calves, ankles, wrists, hands and fingers. Shared gravity, firmness and fold strength interact with local edits.
     - [x] `folds.js` uses the hip joint to place a curved apron tuck and paired gluteal folds. Projected abdominal depth drives the drape. Body size, local volume, hang, gravity, firmness and fold definition influence the result. Abdomen and Backside each expose an independent control.
+    - [x] `bikini.js` anchors the front waistband and ties to skin triangles below the apron before deformation. It places the fabric just above the finished surface, then copies the fitted geometry to the editor’s separate garment buffers. Only the garment vertices move during this fitting pass.
     - [ ] Improve compression, surface microdetail, independent looseness, overlapping fold contact and landmark tracking. Hand and finger fields affect grouped regions. Extreme values can intersect.
 11. **Shoulders**
     - [x] Width, height, slope, upper frame, deltoids and clavicle relief, including rest joint corrections and inverse-bind verification.
@@ -113,7 +114,7 @@ node scripts/check-bind.mjs work/review/*.glb
 python3 scripts/check-pelvis.py work/review/{average,slim,wide,large}.glb
 ```
 
-The fixtures include average, athletic, muscular, overweight, obese, elderly, unusual, very large, slim, broad-shouldered, fantasy and layered characters. The short set checks a young adult, middle age and older age alongside atypical proportions. Inspect the six screenshots per model, including both poles. A passing numerical test alone cannot establish a natural contour or proper fit.
+The fixtures include average, athletic, muscular, overweight, obese, elderly, unusual, very large, slim, broad-shouldered, fantasy and layered characters. The short set checks a young adult, middle age and older age alongside atypical proportions. Inspect the seven screenshots per model, including the low three-quarter view of the waistband and both poles. A passing numerical test alone cannot establish a natural contour or proper fit.
 
 The mask audit welded skin edges by positions rounded to five decimals in stature units. In the original default GLB the first opaque single-sided primitive contained 103,946 triangles and 132 open edges in the pelvic band. The same base character after the correction had 105,354 triangles and zero open edges there. The check does not assert that the entire character is watertight. The shoulder check multiplies the accumulated rest transform by each exported inverse bind and compares with identity at a tolerance of 0.00001.
 

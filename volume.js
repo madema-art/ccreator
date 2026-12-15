@@ -1,6 +1,7 @@
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
 import { deformation, refitRig } from "./tissue.js";
+import { bindBottom, copyFittedBottom } from "./bikini.js";
 import { thighFolds } from "./folds.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
@@ -55,6 +56,28 @@ export function addVolume(hero, weight, settings = {}) {
   const hipHeight =
     (json.nodes.find((n) => n.name === "Hips")?.translation?.[1] ?? h * 0.52) /
     h;
+  function indices(part) {
+    const accessor = json.accessors[part.indices];
+    const buffer = json.bufferViews[accessor.bufferView];
+    const ArrayType =
+      accessor.componentType === 5125 ? Uint32Array : Uint16Array;
+    return new ArrayType(
+      bytes.buffer,
+      bytes.byteOffset +
+        bin +
+        (buffer.byteOffset || 0) +
+        (accessor.byteOffset || 0),
+      accessor.count,
+    );
+  }
+  const fitBottom = bindBottom(
+    json,
+    indices,
+    pos,
+    h,
+    hipHeight,
+    folds.apronFit,
+  );
   // Work in fractions of standing height. Bias the lower abdomen forward
   // without multiplying its projection by the existing stomach depth.
   const bell = (x) => Math.exp(-x * x);
@@ -107,7 +130,7 @@ export function addVolume(hero, weight, settings = {}) {
           projection * seat -
           glute);
     // These additions extend the native morphs beyond their supported range.
-    // Apply the same continuous transform to clothing and the skin beneath it.
+    // Garments start with the same transform, then the bikini follows its skin anchors.
     const chest =
       chestExtra *
       gate((v - 0.018) * 48) *
@@ -131,8 +154,7 @@ export function addVolume(hero, weight, settings = {}) {
       dy = [],
       dz = [],
       eps = 0.0001;
-    bounds.min = [Infinity, Infinity, Infinity];
-    bounds.max = [-Infinity, -Infinity, -Infinity];
+
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i],
         y = pos[i + 1],
@@ -143,8 +165,6 @@ export function addVolume(hero, weight, settings = {}) {
       offset(x, y, z + eps, dz);
       for (let j = 0; j < 3; j++) {
         pos[i + j] = q[j];
-        bounds.min[j] = Math.min(bounds.min[j], pos[i + j]);
-        bounds.max[j] = Math.max(bounds.max[j], pos[i + j]);
         dx[j] -= q[j];
         dy[j] -= q[j];
         dz[j] -= q[j];
@@ -164,6 +184,16 @@ export function addVolume(hero, weight, settings = {}) {
       const length = Math.hypot(norm[i], norm[i + 1], norm[i + 2]) || 1;
       for (let j = 0; j < 3; j++) norm[i + j] /= length;
     }
+    if (!bounds) return;
+    fitBottom?.(pos, norm);
+    bounds.min = [Infinity, Infinity, Infinity];
+    bounds.max = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < pos.length; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        bounds.min[j] = Math.min(bounds.min[j], pos[i + j]);
+        bounds.max[j] = Math.max(bounds.max[j], pos[i + j]);
+      }
+    }
   }
   warp(pos, norm, bounds);
   const seen = new Set();
@@ -172,8 +202,14 @@ export function addVolume(hero, weight, settings = {}) {
     const { position, normal } = o.geometry.attributes;
     if (seen.has(position)) return;
     seen.add(position);
-    if (position.array.buffer !== pos.buffer)
-      warp(position.array, normal.array, {});
+    if (position.array.buffer !== pos.buffer) {
+      if (position.array.length === pos.length) {
+        position.array.set(pos);
+        normal.array.set(norm);
+      } else if (!fitBottom || !copyFittedBottom(o, json, indices, pos, norm)) {
+        warp(position.array, normal.array);
+      }
+    }
     position.needsUpdate = normal.needsUpdate = true;
     o.geometry.computeBoundingSphere();
     o.frustumCulled = false;

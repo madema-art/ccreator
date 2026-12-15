@@ -31,7 +31,7 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 
 **Body** has 12 starting builds. Body size extends from −50 to 180. Try **Distribution** for local soft tissue, **Shoulders** for frame changes and **Abdomen** for the large-build controls. Breasts and Backside support size values up to 300. Above 100, check clothing and poses carefully.
 
-For a low belly, choose a larger build and try **Abdomen → Low & full**. Adjust **Apron fold** for the crease above the thighs. **Backside → Gluteal fold** controls the crease under each side of the seat. Both sliders start at 50 and adapt to the character’s proportions. At 0 the added fold disappears. The folds are sculpted into the model and fitted clothes, so they carry into GLB exports. They do not simulate contact during movement.
+For a low belly, choose a larger build and try **Abdomen → Low & full**. Adjust **Apron fold** for the crease above the thighs. **Backside → Gluteal fold** controls the crease under each side of the seat. Both sliders start at 50 and adapt to the character’s proportions. At 0 the added fold disappears. The folds are sculpted into the model and fitted clothes, so they carry into GLB exports. As the apron deepens, the bikini waistband settles underneath it. The fabric follows the finished skin surface without changing the body. These shapes do not simulate contact during movement.
 
 **Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 16 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders. **Hair** includes head hair, facial hair and regional body hair.
 

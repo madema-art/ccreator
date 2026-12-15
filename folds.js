@@ -9,6 +9,10 @@ const bell = (x) => Math.exp(-x * x);
 export function thighFolds(shape, weight, seatSize) {
   const tissue = (k) => ((shape.tissue?.[k] ?? 0.5) - 0.5) * 2;
   const mass = clamp((weight - 0.68) / 1.12);
+  // Pelvic fullness and projection also move the upper thighs forward.
+  // Account for that shift before computing how far the apron can drop.
+  const extraDepth =
+    mass * (0.033 * (shape.pelvis - 0.57) + 0.032 * (shape.bellyDepth - 0.5));
   const apron = tissue("Abdominal apron");
   const overhang = tissue("Belly overhang");
   const definition = 1 + 0.38 * tissue("Fold definition");
@@ -31,6 +35,7 @@ export function thighFolds(shape, weight, seatSize) {
   const belly = frontLoad * gain(shape.apronFold);
   const seat = backLoad * gain(shape.seatFold);
   return {
+    apronFit: ease((belly - 0.2) / 0.78),
     active: belly > 0 || seat > 0,
     apply(u, t, v, hip, h, out) {
       const y = t - hip;
@@ -45,18 +50,19 @@ export function thighFolds(shape, weight, seatSize) {
           ease((0.149 - y) / 0.052) *
           ease((y + 0.14) / 0.06);
         const amount = mask * belly;
-        const tuck = bell(d / (d < 0 ? 0.037 : 0.034));
+        const tuck = bell(d / (d < 0 ? 0.05 : 0.037));
         const roll = bell((d - 0.065) / 0.042);
         out[2] +=
-          h * amount * (0.005 * roll - 0.036 * tuck * (0.8 + 0.2 * definition));
+          h * amount * (0.005 * roll - 0.035 * tuck * (0.8 + 0.2 * definition));
         // Drop the projecting lip farther than its root. Using the depth
         // after the tuck keeps the underside clear of the upper thigh.
-        const depth = ease((out[2] / h - 0.111) / 0.073);
+        const depth = ease((out[2] / h - 0.116 - extraDepth) / 0.073);
         out[1] -=
           h *
           mask *
           Math.min(belly, 1.13) *
-          (0.007 * bell(d / 0.067) + 0.061 * depth * softness);
+          (0.012 * bell((d - 0.022) / 0.058) +
+            0.059 * depth * softness * ease((d + 0.098) / 0.068));
       }
       if (seat > 0 && v < -0.01 && y < 0.05) {
         // Two curved infragluteal folds with a soft roll just above each.

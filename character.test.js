@@ -306,3 +306,87 @@ test("each gluteal crease follows the hips and stays separate from the apron", (
   assert.equal(profile(off, 0.065, -0.076, -0.06, -0.08)[1], -0.08);
   assert(profile(off, 0.05, 0, 0.1, 0.16)[1] < 0.16);
 });
+
+import { bindBottom, copyFittedBottom } from "./bikini.js";
+test("the waistband stretches with its skin anchors without changing the body", () => {
+  const parts = [
+    { material: 0, indices: [0, 1, 2, 1, 3, 2] },
+    { material: 1, indices: [4, 5, 6] },
+    { material: 2, indices: [7, 8, 9] },
+  ];
+  const model = {
+    meshes: [{ primitives: parts }],
+    materials: ["Skin", "Bikini bottom", "Bikini strings"].map((name) => ({
+      name,
+    })),
+  };
+  const points = [
+    [-0.1, 0.46, 0.1],
+    [0.1, 0.46, 0.1],
+    [-0.1, 0.58, 0.1],
+    [0.1, 0.58, 0.1],
+    [-0.02, 0.56, 0.102],
+    [0.02, 0.56, 0.102],
+    [0, 0.45, 0.102],
+    [0.02, 0.56, 0.103],
+    [0.02, 0.56, -0.05],
+    [0.02, 0.72, 0.11],
+  ];
+  const pos = new Float32Array(points.flat());
+  const normals = new Float32Array(points.flatMap(() => [0, 0, 1]));
+  const bind = (strength) =>
+    bindBottom(model, (p) => p.indices, pos, 1, 0.52, strength);
+  assert.equal(bind(0), undefined);
+  const fit = bind(1);
+  // Stretch the skin sideways and forward after choosing the anchors.
+  for (let i = 0; i < 12; i += 3) {
+    pos[i] *= 1.5;
+    pos[i + 2] += 0.065;
+  }
+  const before = pos.slice();
+  fit(pos, normals);
+  assert.deepEqual(pos.slice(0, 12), before.slice(0, 12));
+  assert.deepEqual(pos.slice(18, 21), before.slice(18, 21));
+  assert.deepEqual(pos.slice(24), before.slice(24));
+  assert(Math.abs(pos[15] - 0.03) < 1e-6);
+  assert(pos[16] < 0.52 && pos[16] > 0.46);
+  assert(Math.abs(pos[17] - 0.167) < 1e-6);
+  assert.equal(pos[22], pos[16]);
+  assert(pos[23] > pos[17]);
+});
+
+test("high projection leaves the upper thigh below the apron crease", () => {
+  const folds = thighFolds(
+    { ...defaults, pelvis: 1, bellyDepth: 1, apronFold: 1, hang: 1 },
+    1.8,
+    0.5,
+  );
+  const thigh = profile(folds, 0.052, -0.093, 0.108, 0.145);
+  const lip = profile(folds, 0.052, 0.035, 0.106, 0.207);
+  assert(Math.abs(thigh[0] + 0.093) < 0.002);
+  assert(lip[0] < 0);
+  assert.equal(folds.apronFit, 1);
+  assert.equal(thighFolds(defaults, 0.45, 0.5).apronFit, 0);
+});
+
+test("the studio uses the fitted GLB panel with local triangle indices", () => {
+  const model = {
+    materials: [{ name: "Bikini bottom" }],
+    meshes: [{ primitives: [{ material: 0, indices: 0 }] }],
+    accessors: [{ count: 3 }],
+  };
+  const position = { array: new Float32Array(9) };
+  const normal = { array: new Float32Array(9) };
+  const mesh = {
+    material: model.materials[0],
+    geometry: {
+      index: { count: 3, array: [1, 2, 0] },
+      attributes: { position, normal },
+    },
+  };
+  const pos = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const norm = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
+  assert(copyFittedBottom(mesh, model, () => [1, 2, 3], pos, norm));
+  assert.deepEqual([...position.array], [7, 8, 9, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...normal.array], [0, 0, 1, 1, 0, 0, 0, 1, 0]);
+});

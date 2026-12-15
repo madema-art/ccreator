@@ -150,7 +150,8 @@ try {
     await p.click("#home");
     await shot("front");
     for (let [x, y, label] of [
-      [280, 0, "side"],
+      [180, -80, "low"],
+      [100, 80, "side"],
       [280, 0, "back"],
       [0, -250, "under"],
       [0, 490, "above"],
