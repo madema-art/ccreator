@@ -1736,3 +1736,109 @@ test("motion shares the skin and depth deformation, then restores the original m
   assert.equal(body.material.onBeforeCompile, initial);
   assert.equal(body.material.customProgramCacheKey(), key);
 });
+
+import { PerspectiveCamera } from "three";
+import {
+  lightSettings,
+  lightDirection,
+  followCamera,
+  studio as defaultLights,
+} from "./lighting.js";
+
+test("studio preferences reject invalid values and keep the original lighting intact", () => {
+  const custom = lightSettings({
+    main: {
+      angle: 220,
+      elevation: -92,
+      color: "coral",
+      intensity: -1,
+      shadow: 130,
+      follow: "yes",
+    },
+    room: { color: "#aabbcc", intensity: Infinity },
+    fill: { shadow: 30 },
+  });
+  assert.deepEqual(custom.main, {
+    angle: 180,
+    elevation: -90,
+    color: defaultLights.main.color,
+    intensity: 0,
+    shadow: 100,
+    follow: false,
+  });
+  assert.deepEqual(custom.room, { color: "#aabbcc", intensity: 100 });
+  assert.equal(custom.fill.shadow, undefined);
+  assert.equal(defaultLights.main.intensity, 100);
+  assert.deepEqual(lightSettings(null), defaultLights);
+  const roundtrip = lightSettings(JSON.parse(JSON.stringify(custom)));
+  assert.deepEqual(roundtrip, custom);
+});
+
+test("switching a lamp between world and camera coordinates preserves the direction", () => {
+  const camera = new PerspectiveCamera();
+  camera.position.set(1, 2, -3);
+  camera.lookAt(0, 0, 0);
+  const light = lightSettings().main;
+  const before = lightDirection(light, camera.quaternion);
+  assert(before.distanceTo(new Vector3(-3, 4, 4).normalize()) < 1e-9);
+  followCamera(light, camera.quaternion, true);
+  assert(before.distanceTo(lightDirection(light, camera.quaternion)) < 1e-9);
+  camera.position.set(0, -2, 1);
+  camera.lookAt(0, 0, 0);
+  const rotated = lightDirection(light, camera.quaternion);
+  assert(before.distanceTo(rotated) > 0.1);
+  followCamera(light, camera.quaternion, false);
+  assert(rotated.distanceTo(lightDirection(light, camera.quaternion)) < 1e-9);
+  Object.assign(light, { angle: 0, elevation: 0, follow: true });
+  assert(
+    lightDirection(light, camera.quaternion).distanceTo(
+      camera.position.clone().normalize(),
+    ) < 1e-9,
+  );
+});
+
+test("moving a shadow light updates the depth map while color changes and fixed lights reuse it", () => {
+  const scene = new Scene(),
+    renderer = { shadowMap: {} },
+    camera = new PerspectiveCamera();
+  const rig = studioLights(scene, renderer),
+    settings = lightSettings();
+  const hero = { height: 1.62, atlas: {}, scene: new Scene() };
+  rig(hero, 0);
+  const main = scene.children.find((o) => o.isDirectionalLight && o.castShadow);
+  renderer.shadowMap.needsUpdate = false;
+  Object.assign(settings.main, {
+    color: "#2244aa",
+    intensity: 175,
+    shadow: 36,
+  });
+  rig.configure(settings);
+  assert.equal(main.color.getHexString(), "2244aa");
+  assert(Math.abs(main.intensity - 2.05 * 1.75) < 1e-8);
+  assert.equal(main.shadow.intensity, 0.36);
+  assert(!renderer.shadowMap.needsUpdate);
+  camera.rotation.y = 1.3;
+  rig.view(camera);
+  assert(!renderer.shadowMap.needsUpdate);
+  Object.assign(settings.main, { angle: 30, elevation: -15, follow: true });
+  rig.configure(settings);
+  assert(renderer.shadowMap.needsUpdate);
+  renderer.shadowMap.needsUpdate = false;
+  camera.rotation.y = 0.4;
+  rig.view(camera);
+  assert(renderer.shadowMap.needsUpdate);
+  const ray = main.position.clone().sub(main.target.position).normalize();
+  assert(
+    ray.distanceTo(lightDirection(settings.main, camera.quaternion)) < 1e-9,
+  );
+  settings.room.intensity = 0;
+  rig.configure(settings);
+  camera.position.set(0, -2, 0.2);
+  camera.lookAt(0, 0, 0);
+  rig.view(camera);
+  assert.equal(scene.children.find((o) => o.isHemisphereLight).intensity, 0);
+  assert.equal(
+    scene.children.find((o) => o.isDirectionalLight && !o.castShadow).intensity,
+    0,
+  );
+});

@@ -79,7 +79,7 @@ export function motionPanel({ current, data, refresh, renderer }) {
     toggle.focus();
   };
   document.addEventListener("keydown", (e) => {
-    if (panel.hidden || $("dialog[open]")) return;
+    if (e.defaultPrevented || panel.hidden || $("dialog[open]")) return;
     if (e.key === "Escape") $("#motionClose").click();
   });
   document.addEventListener("visibilitychange", () => {

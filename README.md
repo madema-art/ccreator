@@ -23,6 +23,14 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 - Open **Gallery** to see saved characters. Save named copies in this browser, download an editable `.forma.json` file or import one to continue working. The current draft autosaves locally. **Restore** returns to the single previous character saved by New or opening another draft. Save a file before clearing browser storage or moving to another device or site.
 - **Export GLB** downloads the current rigged model and its visible materials once generation finishes. Keep the Forma file for editing. GLB import and animation clips are outside the current editor.
 
+## Light the studio
+
+Open **Lighting** (the sun beside the backdrop colors). Start with **Studio**, **Soft**, **Golden hour**, **Dramatic** or **Neon**. Set color and intensity separately for **Main**, **Fill**, **Rim** and **Room**. Room illuminates the whole scene. Main and Rim also offer shadow strength when the material supports shadows.
+
+Drag the dot to move a directional light around the character. The center is the front, either edge is behind, and the top is overhead. Use **Horizontal angle** and **Elevation** for precision, or orbit to a good angle and choose **From view**. Enable **Follow camera** to keep the light at the same angle relative to your view while you orbit.
+
+Click a slider value to type it, double-click the slider to restore its default, or select **Reset all** for the original studio setup. Changes stay in this browser across reloads and apply to the whole studio, including **Motion**. Character files and GLB exports do not include these lights.
+
 ## Preview movement
 
 Choose **Motion** at the lower left of the studio to start a looping bounce. Try **Sway** to see lateral movement or **Hop** to watch the landing. Orbit or zoom while it plays. Pause to inspect a pose and set **Strength** to zero to compare it with the underlying movement. **Rewind** returns to the start and pauses.

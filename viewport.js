@@ -6,6 +6,7 @@ export function viewport({
   renderer,
   stage,
   scene,
+  lights,
   current,
   identify,
   select,
@@ -19,15 +20,8 @@ export function viewport({
   orbit.rotateSpeed = 0.72;
   orbit.minDistance = 0.22;
   orbit.maxDistance = 10;
-  // Bring up a soft reflected light as the camera dips below the body.
-  const fill = new T.DirectionalLight(0xfff2e6, 0);
-  fill.position.set(-2, -2.6, 1.3);
-  scene.add(fill);
-  const look = new T.Vector3();
   const render = () => {
-    fill.intensity =
-      1.07 *
-      T.MathUtils.smoothstep(camera.getWorldDirection(look).y, 0.12, 0.85);
+    lights.view(camera);
     renderer.render(scene, camera);
   };
   orbit.addEventListener("change", render);

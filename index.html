@@ -77,7 +77,16 @@
           <i data-lucide="history"></i>Restore
         </button>
       </div>
-      <div id="backdrop" class="glass" aria-label="Studio backdrop">
+      <div id="backdrop" class="glass" aria-label="Studio environment">
+        <button
+          id="lighting"
+          aria-controls="lightPanel"
+          aria-expanded="false"
+          aria-label="Lighting"
+          title="Studio lighting"
+        >
+          <i data-lucide="sun"></i><span>Lighting</span>
+        </button>
         <button
           data-tone="slate"
           title="Slate backdrop"
@@ -181,6 +190,72 @@
         Preview only. Your character and GLB export keep their original pose.
       </p>
     </div>
+    <div role="region" id="lightPanel" aria-label="Studio lighting" hidden>
+      <div class="heading">
+        <h1>Lighting</h1>
+        <button id="lightsDone"><i data-lucide="x"></i>Done</button>
+      </div>
+      <div class="lightLooks">
+        <select aria-label="Lighting preset" id="lightPreset">
+          <option disabled value="">Custom</option>
+        </select>
+        <button id="resetLights" title="Restore studio lighting">
+          Reset all
+        </button>
+      </div>
+      <div class="lightSources" role="group" aria-label="Light source">
+        <button data-source="main" aria-pressed="true">Main</button>
+        <button data-source="fill" aria-pressed="false">Fill</button>
+        <button data-source="rim" aria-pressed="false">Rim</button>
+        <button data-source="room" aria-pressed="false">Room</button>
+      </div>
+      <div class="tintRow">
+        <label for="lightColor">Color</label>
+        <button data-tint="#ffba80" aria-label="Amber" title="Amber"></button>
+        <button
+          data-tint="#fff1df"
+          aria-label="Warm white"
+          title="Warm white"
+        ></button>
+        <button data-tint="#ffffff" aria-label="White" title="White"></button>
+        <button
+          data-tint="#bbdcff"
+          aria-label="Cool blue"
+          title="Cool blue"
+        ></button>
+        <label class="customTint" title="Choose any light color">
+          <input
+            type="color"
+            id="lightColor"
+            aria-label="Light color"
+          /><span></span>
+        </label>
+      </div>
+      <div id="lightIntensity"></div>
+      <p id="roomHint" hidden>
+        Room light softens shadows from every direction. Select Main, Fill or
+        Rim to move an individual light.
+      </p>
+      <div id="lightPosition">
+        <div class="positionTitle">
+          Direction<button id="aimLight" title="Aim this light from the camera">
+            <i data-lucide="crosshair"></i>From view
+          </button>
+        </div>
+        <div
+          id="lightMap"
+          aria-hidden="true"
+          title="Drag to move the light around the character"
+        >
+          <span>Left</span><span>Front</span><span>Right</span><i></i>
+        </div>
+        <div id="lightAngles"></div>
+        <label class="lightFollow"
+          ><input type="checkbox" id="lightFollow" />Follow camera</label
+        >
+      </div>
+      <div id="lightShadow"></div>
+    </div>
     <dialog id="finder" aria-label="Find a control">
       <label
         ><i data-lucide="search"></i
@@ -200,6 +275,8 @@
         </button>
       </h2>
       <dl>
+        <dt>Place a light</dt>
+        <dd>Lighting → From view</dd>
         <dt>Preview jiggle physics</dt>
         <dd>Motion · Esc to exit</dd>
         <dt>Select a feature</dt>

@@ -183,6 +183,13 @@ export function setupTools(openTab, focus) {
     results = $("#finder .results");
   const all = toolIndex();
   all.push({
+    title: "Lighting",
+    path: "Studio · Lights and shadows",
+    words:
+      "lighting lights studio room main key fill rim shadow intensity color angle direction camera brightness",
+    action: "lighting",
+  });
+  all.push({
     title: "Motion",
     path: "Preview · Jiggle physics",
     words:
@@ -257,7 +264,12 @@ export function setupTools(openTab, focus) {
   }
   function go({ tab, title, action }) {
     picker.close();
+    if (action === "lighting") {
+      if ($("#lightPanel").hidden) $("#lighting").click();
+      return;
+    }
     if (action === "motion") {
+      if (!$("#lightPanel").hidden) $("#lighting").click();
       if ($("#motionPanel").hidden) $("#motion").click();
       return;
     }

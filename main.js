@@ -88,6 +88,8 @@ import {
   createIcons,
   MousePointer2,
   Activity,
+  Sun,
+  Crosshair,
   Play,
   Pause,
   SkipBack,
@@ -121,6 +123,8 @@ const icons = {
   Gem,
   MousePointer2,
   Activity,
+  Sun,
+  Crosshair,
   Play,
   Pause,
   SkipBack,
@@ -178,6 +182,7 @@ shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
 import { tools, setupTools, preciseValues } from "./studio-tools.js";
 import { restoreSession } from "./session.js";
+import { lightingPanel } from "./lighting-panel.js";
 import { motionPanel } from "./motion-panel.js";
 import { viewport } from "./viewport.js";
 let hero,
@@ -189,9 +194,11 @@ const refresh = viewport({
   stage,
   scene,
   current: () => hero,
+  lights: syncLights,
   identify: pickFeature,
   select: (key) => openTab(key, "focus"),
 });
+const lighting = lightingPanel(syncLights, camera, refresh.render);
 const motion = motionPanel({ current: () => hero, data, refresh, renderer });
 function dispose(root) {
   root.traverse((o) => {
@@ -295,6 +302,7 @@ async function update() {
       hero.portraitKey = portraitKey;
       scene.add(hero.scene);
       syncLights(hero, stance);
+      lighting.refresh();
       refresh(oldHeight);
       status.textContent = "";
       $("#export").disabled = current !== revision;
@@ -707,6 +715,7 @@ function extraPanel(aside, fields) {
 import { anatomy } from "./tissue.js";
 import { ui, regions, anatomyPanel } from "./controls.js";
 function panel() {
+  lighting.close();
   motion.close();
   document.body.classList.toggle("guided", step >= 0);
   $("#recover").hidden = !previous;

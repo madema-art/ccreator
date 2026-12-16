@@ -1040,10 +1040,12 @@ body.guided #top .tracker {
     margin: 0 2px;
   }
 }
-#inspector aside output[role="button"] {
+#inspector aside output[role="button"],
+#lightPanel output[role="button"] {
   cursor: text;
 }
-#inspector aside output[role="button"]:is(:hover, :focus-visible) {
+#inspector aside output[role="button"]:is(:hover, :focus-visible),
+#lightPanel output[role="button"]:is(:hover, :focus-visible) {
   outline: 1px solid var(--gold);
 }
 .precise {
@@ -1286,5 +1288,288 @@ body.guided #top .tracker {
   }
   #motionPanel .motionTitle {
     margin: 6px 0;
+  }
+}
+
+/* Lighting sits above either inspector while the stage stays interactive. */
+body.lighting :is(#inspector, #motionPanel) {
+  display: none;
+}
+#backdrop #lighting {
+  width: auto;
+  height: 28px;
+  border-radius: 0;
+  background: transparent;
+  padding-right: 12px;
+  border-right: 1px solid #ffffff35;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
+  outline: none;
+}
+#backdrop #lighting:is(:hover, [aria-expanded="true"]),
+#lighting svg {
+  color: var(--gold);
+}
+#backdrop #lighting:focus-visible {
+  outline: 2px solid var(--gold);
+}
+#lightPanel {
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--ink);
+  border-left: 1px solid var(--line);
+  padding: 24px var(--pad);
+}
+#lightPanel .heading {
+  margin-bottom: 17px;
+}
+#lightPanel button,
+#lightPanel select {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--soft);
+}
+#lightPanel button:hover {
+  color: var(--paper);
+  background: #29373d;
+}
+#lightPanel #lightsDone {
+  border-color: #36444b;
+  color: var(--paper);
+  padding: 7px 11px;
+}
+.lightLooks,
+.lightSources,
+.tintRow,
+.positionTitle,
+#lightPanel .customTint {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#lightPanel #lightPreset {
+  flex: 1;
+  padding: 8px 12px;
+  background: #1d272e;
+  color: var(--paper);
+  border-color: #334047;
+}
+#lightPanel :is(#resetLights, #aimLight) {
+  color: var(--gold);
+  font-size: 12px;
+}
+.lightSources {
+  background: #0f1418;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 2px;
+  margin: 16px 0 20px;
+}
+#lightPanel .lightSources button {
+  flex: 1;
+  gap: 6px;
+  padding: 10px 3px;
+  font-size: 12px;
+}
+.lightSources button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--tint);
+  border: 1px solid #fff3;
+  border-radius: 50%;
+}
+#lightPanel .lightSources button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #243c3b;
+  box-shadow: inset 0 0 0 1px #385855;
+}
+#lightPanel label,
+.positionTitle {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tintRow {
+  margin-bottom: 18px;
+}
+.tintRow label:first-child {
+  margin-right: auto;
+}
+#lightPanel .tintRow button {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #fff3;
+  padding: 0;
+}
+#lightPanel .tintRow button:hover {
+  outline: 1px solid white;
+  outline-offset: 2px;
+}
+#lightPanel .customTint {
+  cursor: pointer;
+  position: relative;
+  border: 1px solid #36444b;
+  border-radius: 8px;
+  padding: 6px 9px;
+  gap: 7px;
+  font: 12px monospace;
+}
+#lightColor {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+}
+#lightColor::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#lightColor::-webkit-color-swatch {
+  border: 1px solid #fff4;
+  border-radius: 5px;
+}
+#lightPanel .lightControl {
+  display: block;
+}
+.lightControl .precise {
+  float: right;
+  margin-top: -5px;
+}
+.lightControl output {
+  float: right;
+  color: var(--gold);
+  font-size: 12px;
+  background: var(--well);
+  border-color: var(--line);
+  font-variant-numeric: tabular-nums;
+  margin-top: -5px;
+  padding: 4px 8px;
+}
+#lightPanel input[type="range"] {
+  margin: 15px 0 19px;
+}
+#lightPosition {
+  border-top: 1px solid var(--line);
+}
+.positionTitle {
+  justify-content: space-between;
+  margin: 7px 0;
+}
+#lightPanel #aimLight {
+  gap: 6px;
+}
+#lightMap {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: space-evenly;
+  height: clamp(78px, 13vh, 145px);
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  margin-bottom: 19px;
+  border-radius: 12px;
+  border: 1px solid #34434a;
+  background:
+    radial-gradient(
+      ellipse 38% 80% at var(--left) var(--top),
+      color-mix(in srgb, var(--tint) 24%, transparent),
+      transparent
+    ),
+    linear-gradient(#ffffff0d 1px, transparent 1px) center/100% 25%,
+    linear-gradient(90deg, #ffffff10 1px, transparent 1px) center/12.5% 100%,
+    linear-gradient(#27353e, #192329 50%, #10161b);
+}
+#lightMap span {
+  width: 0;
+  display: flex;
+  justify-content: center;
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #b4c2c9;
+  pointer-events: none;
+}
+#lightMap i {
+  position: absolute;
+  left: var(--left);
+  top: var(--top);
+  transform: translate(-50%, -50%);
+  background: var(--tint);
+  border: 2px solid white;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px #0e141a88,
+    0 0 22px var(--tint);
+}
+#lightPanel .lightFollow {
+  justify-content: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  margin-bottom: 19px;
+}
+#lightFollow {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gold);
+  margin: 0;
+}
+#roomHint {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 800px) {
+  #lightPanel {
+    padding: 14px var(--pad);
+  }
+  #lightPanel h1 {
+    font-size: 28px;
+  }
+  #lightPanel .heading {
+    margin-bottom: 10px;
+  }
+  .lightSources {
+    margin: 10px 0;
+  }
+  #lightMap {
+    height: 92px;
+  }
+  #backdrop #lighting {
+    font-size: 12px;
+    gap: 5px;
+  }
+}
+@media (min-width: 801px) and (max-height: 790px) {
+  #lightPanel {
+    padding-block: 16px;
+  }
+  #lightPanel input[type="range"] {
+    margin-block: 14px 16px;
+  }
+}
+@media (min-width: 801px) and (max-width: 960px) {
+  #historyTools #recover {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 375px), (min-width: 801px) and (max-width: 915px) {
+  #lighting span {
+    display: none;
+  }
+  #backdrop {
+    gap: 8px;
   }
 }
