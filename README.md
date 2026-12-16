@@ -47,6 +47,12 @@ Choose **Done** or press **Esc** to restore the camera and stance. Motion settin
 
 Select **Face**, **Body**, **Hair**, **Skin** or **Outfit**. The feature list stays above your settings. Try **Presets** for a starting point and **Adjust** for individual sliders. Click a numeric readout to enter a precise value. Press Enter to apply or Escape to cancel. Use **Skin → Makeup** and **Outfit → Jewelry** for finishing touches.
 
+In **Face → Presets**, each of these options is the second card in its own feature list. Pick one or combine them. They preserve colors, makeup and expression. Fine-tune each under **Adjust → Soft contours**.
+
+- **Eyes → Open hood** pairs an arched upper lid with a flatter lower rim and a slight difference in opening between the eyes. Adjust **Upper lid roll** and **Lower lid straightness** independently.
+- **Nose → Round wings** combines a rounded tip with full wings. Use **Nostril coverage** to adjust the front edge.
+- **Mouth → Soft smile** has a shallow bow and fuller lower lip with gently lifted corners. **Lip taper** controls how the lips narrow toward the corners.
+
 **Find a control** (Ctrl K or /) searches across categories. Try “nose width”, “left outer corner” or “apron fold”. Choose a result to open the right panel, expand the section and focus the control. The question mark on the canvas lists camera controls and shortcuts.
 
 On refresh, FORMA restores the local working draft. If it is unavailable, FORMA looks for the newest readable gallery entry. To open a particular character, append `#open=Marin` to the local app URL, replacing Marin with the character’s name. The name is matched in the local browser profile. Switching saves the previous draft first.

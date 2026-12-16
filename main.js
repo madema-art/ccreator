@@ -358,7 +358,14 @@ $("#export").onclick = async () => {
 };
 const catalog = await fetch("/assets/catalog.json").then((r) => r.json());
 const base = structuredClone(data);
-import { groups, recipes, choices } from "./features.js";
+import {
+  groups,
+  recipes,
+  choices,
+  featureField,
+  applyFeature,
+  selectedFeature,
+} from "./features.js";
 const menus = {
   "Facial hair": { beardColor: ["Beard color", Object.values(tints).slice(1)] },
   "Body hair": { bodyTint: ["Hair color", Object.values(tints).slice(1)] },
@@ -460,28 +467,7 @@ function restore(from, to) {
 }
 $("#undo").onclick = () => restore(history, future);
 $("#redo").onclick = () => restore(future, history);
-function field([name, g, i, pair]) {
-  if (typeof g === "string" && !g.startsWith("forma/"))
-    return {
-      name,
-      value: data[g],
-      set: (v) => (data[g] = v),
-      reset: () => (data[g] = base[g]),
-    };
-  let { id, bipolar } =
-      typeof g === "string"
-        ? { id: g, bipolar: true }
-        : catalog.sliders[g].sliders[i],
-    keys = [id];
-  if (pair) keys.push(catalog.sliders[pair].sliders[i].id);
-  return {
-    name,
-    value: ((data.modifiers[id] || 0) + (bipolar ? 1 : 0)) / (bipolar ? 2 : 1),
-    set: (v) =>
-      keys.forEach((k) => (data.modifiers[k] = bipolar ? 2 * v - 1 : v)),
-    reset: () => keys.forEach((k) => delete data.modifiers[k]),
-  };
-}
+const field = (desc) => featureField(desc, data, catalog, base);
 const shapes = [
   "Oval",
   "Round",
@@ -687,7 +673,7 @@ function itemName(id) {
   );
 }
 
-function featurePicker(aside, fields, extra) {
+function featurePicker(aside, fields) {
   const options = choices(tab);
   const wrap = document.createElement("details");
   wrap.open = true;
@@ -699,21 +685,9 @@ function featurePicker(aside, fields, extra) {
     options.length +
     " options</small></summary>";
   wrap.dataset.feature = tab;
-  const selected = options.find(
-    (o) =>
-      (!o.eyebrows || o.eyebrows === data.eyebrows) &&
-      o.values.every(([j, v]) => Math.abs(fields[j].value - v) < 0.00001),
-  );
-  gallery(wrap, options, selected?.id, (id) => {
-    const option = options.find((x) => x.id === id);
-    change(() => {
-      for (const f of extra) f.reset();
-      if (option.eyebrows) {
-        delete data.portrait.brows;
-        data.eyebrows = option.eyebrows;
-      }
-      for (const [j, v] of option.values) fields[j].set(v);
-    });
+  gallery(wrap, options, selectedFeature(options, fields, data), (id) => {
+    const option = options.find((o) => o.id === id);
+    change(() => applyFeature(tab, option, data, catalog));
   });
   aside.append(wrap);
 }
@@ -979,7 +953,7 @@ function panel() {
       "<p>Above 100, exaggerated proportions can distort clothing and poses.</p>",
     );
   if (recipes[tab]) {
-    featurePicker(aside, fields, extra);
+    featurePicker(aside, fields);
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
@@ -1591,23 +1565,14 @@ function guided() {
     } else if (recipes[key]) {
       list = choices(key);
       const fields = groups[key].slice(1).map(field);
-      selected = list.find(
-        (o) =>
-          (!o.eyebrows || o.eyebrows === data.eyebrows) &&
-          o.values.every(([i, v]) => Math.abs(fields[i].value - v) < 0.00001),
-      )?.id;
-      apply = (id) => {
-        const option = list.find((o) => o.id === id);
-        for (const desc of Object.values(
-          detailGroups(key, groups[key].slice(1)),
-        ).flat())
-          field(desc).reset();
-        if (option.eyebrows) {
-          delete data.portrait.brows;
-          data.eyebrows = option.eyebrows;
-        }
-        option.values.forEach(([i, v]) => fields[i].set(v));
-      };
+      selected = selectedFeature(list, fields, data);
+      apply = (id) =>
+        applyFeature(
+          key,
+          list.find((o) => o.id === id),
+          data,
+          catalog,
+        );
     } else if (key === "Face") {
       list = starts;
       selected = list.find(

@@ -11,7 +11,7 @@ import {
   X,
   SlidersHorizontal,
 } from "lucide";
-import { groups } from "./features.js";
+import { groups, sculptedShapes } from "./features.js";
 import { sections } from "./shaping.js";
 import { detailGroups } from "./face-controls.js";
 import { fineFields } from "./mesh-hair.js";
@@ -190,6 +190,8 @@ export function toolIndex() {
         }[tab] || []),
       ];
       for (const n of new Set(names)) add(n, "focus");
+      if (sculptedShapes[tab])
+        add(sculptedShapes[tab].name, "presets", "shape contour");
       if (tab === "Face") {
         add("Soft round · Mature", "presets", "mature portrait");
         add("Starting faces", "presets", "templates presets");

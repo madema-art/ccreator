@@ -1,3 +1,4 @@
+import { detailGroups } from "./face-controls.js";
 export const groups = {
   Face: [
     "scan-face",
@@ -260,8 +261,53 @@ export const recipes = {
     "Morbidly obese": [16, 180, 66, 66, 72, 74, 66, 66, 70, 56],
   },
 };
+// Extra morphs for these cards are stored as ordinary slider values. Leave
+// expression, skin, makeup, iris color and the rest of the portrait alone.
+export const sculptedShapes = {
+  Eyes: {
+    name: "Open hood",
+    row: [7, 14, 15, -31, 57, 32, 15],
+    detail: {
+      "eyes/eye-height1": 0.35,
+      "eyes/eye-height3": 0.28,
+      "eyes/eye-eyefold-angle": 0.21,
+      "eyes/eye-bag-height": 0.09,
+      "forma/6-6-Right": -0.16,
+    },
+    contours: { hood: 0.38, lowerLid: 0.5, lidRoll: 0.76, lidShelf: 0.63 },
+  },
+  Nose: {
+    name: "Round wings",
+    row: [13, -6, -40, -30, 45, 9, -19, -24],
+    detail: {
+      "nose/nose-volume": 0.23,
+      "nose/nose-width1": -0.12,
+      "nose/nose-width2": 0.04,
+      "nose/nose-base": -0.26,
+      "nose/nose-septumangle": -0.15,
+      "nose/nose-flaring": -0.35,
+    },
+    contours: { bulb: 0.79, ala: 0.68, bridge: 0.36, rimCover: 0.67 },
+  },
+  Mouth: {
+    name: "Soft smile",
+    row: [90, -4, -42, 38, 35, 19, 16, 8],
+    detail: {
+      "mouth/mouth-upperlip-height": -0.54,
+      "mouth/mouth-lowerlip-height": 0.19,
+      "mouth/mouth-lowerlip-width": -0.07,
+      "mouth/mouth-upperlip-width": -0.15,
+      "mouth/mouth-cupidsbow": -0.14,
+    },
+    contours: { lipPad: 0.33, corners: 0.51, lipTaper: 0.72 },
+  },
+};
+
 export function choices(key) {
-  return Object.entries(recipes[key]).map(([name, row], i) => ({
+  const rows = Object.entries(recipes[key]);
+  const shape = sculptedShapes[key];
+  // Keep the original numbered thumbnail IDs and the first (neutral) card.
+  const options = rows.map(([name, row], i) => ({
     name,
     ...(key === "Brows"
       ? { eyebrows: "eyebrow" + String((i % 12) + 1).padStart(3, "0") }
@@ -272,4 +318,81 @@ export function choices(key) {
       key === "Body" ? v / 100 : (v + 100) / 200,
     ]),
   }));
+  if (shape)
+    options.splice(1, 0, {
+      name: shape.name,
+      id: "pick-" + key + "-contour",
+      values: shape.row.map((v, j) => [j, (v + 100) / 200]),
+      detail: shape.detail,
+      contours: shape.contours,
+    });
+  return options;
+}
+
+export function featureField([name, g, i, pair], data, catalog, base) {
+  if (typeof g === "string" && !g.startsWith("forma/"))
+    return {
+      name,
+      value: data[g],
+      set: (v) => (data[g] = v),
+      reset: () => (data[g] = base[g]),
+    };
+  let { id, bipolar } =
+      typeof g === "string"
+        ? { id: g, bipolar: true }
+        : catalog.sliders[g].sliders[i],
+    keys = [id];
+  if (pair) keys.push(catalog.sliders[pair].sliders[i].id);
+  return {
+    name,
+    value: ((data.modifiers[id] || 0) + (bipolar ? 1 : 0)) / (bipolar ? 2 : 1),
+    set: (v) =>
+      keys.forEach((k) => (data.modifiers[k] = bipolar ? 2 * v - 1 : v)),
+    reset: () => keys.forEach((k) => delete data.modifiers[k]),
+  };
+}
+
+// Share the editor's left/right bindings with the guide and thumbnail renderer.
+export function applyFeature(key, option, data, catalog) {
+  const fields = groups[key].slice(1);
+  for (const desc of Object.values(detailGroups(key, fields)).flat()) {
+    featureField(desc, data, catalog).reset();
+  }
+  if (option.eyebrows) {
+    if (data.portrait) delete data.portrait.brows;
+    data.eyebrows = option.eyebrows;
+  }
+  for (const [i, v] of option.values)
+    featureField(fields[i], data, catalog).set(v);
+  if (option.contours) {
+    Object.assign((data.portrait ??= {}), option.contours);
+    Object.assign(data.modifiers, option.detail);
+  } else if (
+    sculptedShapes[key] &&
+    Object.keys(sculptedShapes[key].contours).some(
+      (k) =>
+        ["lidRoll", "lidShelf", "rimCover", "lipTaper"].includes(k) &&
+        k in (data.portrait ?? {}),
+    )
+  ) {
+    // Switching away clears this card's defaults. Preserve custom values
+    // from older saves and hand edits that differ from the preset.
+    for (const [k, v] of Object.entries(sculptedShapes[key].contours)) {
+      if (data.portrait?.[k] === v) delete data.portrait[k];
+    }
+  }
+}
+
+export function selectedFeature(options, fields, data) {
+  return options.find(
+    (o) =>
+      (!o.eyebrows || o.eyebrows === data.eyebrows) &&
+      o.values.every(([i, v]) => Math.abs(fields[i].value - v) < 0.00001) &&
+      Object.entries(o.contours ?? {}).every(
+        ([k, v]) => data.portrait?.[k] === v,
+      ) &&
+      Object.entries(o.detail ?? {}).every(
+        ([k, v]) => Math.abs((data.modifiers[k] ?? 0) - v) < 0.00001,
+      ),
+  )?.id;
 }

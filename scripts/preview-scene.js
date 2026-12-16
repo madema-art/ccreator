@@ -1,6 +1,6 @@
 import { looks, footwear } from "../wardrobe.js";
 import { options, sections } from "../shaping.js";
-import { recipes, choices, groups } from "../features.js";
+import { recipes, choices, groups, applyFeature } from "../features.js";
 import { buildParams } from "../character.js";
 import { addVolume } from "../volume.js";
 import { createCharacter } from "ara3d";
@@ -72,13 +72,15 @@ export const render = async (i) => {
     shoes: key === "Shoes" ? id : "none",
     modifiers: items[i].modifiers || {},
   };
-  for (let [j, v] of values) {
-    let [, g, k, p] = sections[key]?.[j] || groups[key][j + 1];
-    if (typeof g === "string") d[g] = v;
-    else
-      for (let a of p ? [g, p] : [g])
-        d.modifiers[c.sliders[a].sliders[k].id] = 2 * v - 1;
-  }
+  if (items[i].contours) applyFeature(key, items[i], d, c);
+  else
+    for (let [j, v] of values) {
+      let [, g, k, p] = sections[key]?.[j] || groups[key][j + 1];
+      if (typeof g === "string") d[g] = v;
+      else
+        for (let a of p ? [g, p] : [g])
+          d.modifiers[c.sliders[a].sliders[k].id] = 2 * v - 1;
+    }
   const params = buildParams(d, c);
   if (key === "Cuts") params.hair = id;
   if (key === "Parts") {

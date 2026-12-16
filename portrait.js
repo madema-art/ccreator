@@ -82,6 +82,10 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
     neckLines = 0,
     hood = 0,
     lowerLid = 0,
+    lidRoll = 0,
+    lidShelf = 0,
+    rimCover = 0,
+    lipTaper = 0,
     bridge = 0,
     bulb = 0,
     ala = 0,
@@ -91,7 +95,7 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
   } = d;
   const s = Math.max(0.72, Math.min(1.32, (eye[1] - chin[1]) / 0.082));
   const bell = (t) => Math.exp(-t * t);
-  return (x, y, z, out) => {
+  return (x, y, z, out, globe = false) => {
     if (
       y > eye[1] + 0.052 * s ||
       y < chin[1] - 0.103 * s ||
@@ -126,6 +130,57 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
       lower = lids * bell((v + 0.01) / 0.0065);
     const face = bell(((z - chin[2]) / (s * 0.071)) ** 2);
     const front = bell(((z - tip[2]) / (s * 0.053)) ** 2);
+    // The eye landmark is on the lower rim, not at the pupil. Let the
+    // upper fold drape over the outside third without narrowing the tear duct.
+    if (
+      !globe &&
+      (lidRoll || lidShelf) &&
+      Math.abs(dx) < 0.036 &&
+      Math.abs(v) < 0.036
+    ) {
+      const socket = bell(((z - eye[2]) / (0.021 * s)) ** 2);
+      const arc = 0.011 - 0.0025 * (dx / 0.012) ** 2;
+      const fold = lidRoll * bell((dx - 0.002) / 0.014) * socket;
+      const over = fold * bell((v - arc - 0.003) / 0.0036);
+      const crease = fold * bell((v - arc - 0.0075) / 0.0025);
+      const rim = lidShelf * socket * bell((v - 0.0004) / 0.0056);
+      const ledge =
+        rim * (bell((dx + 0.002) / 0.009) - 0.55 * bell((dx - 0.01) / 0.004));
+      out[1] += s * (0.0023 * ledge - 0.0013 * over);
+      out[2] += s * (0.0025 * over - 0.00095 * crease + 0.0013 * ledge);
+    }
+    if (rimCover && u < 0.039 && Math.abs(n) < 0.036) {
+      // Lower the leading edge of each wing, fading out towards the septum
+      // and behind the nostril to leave the base of the nose attached.
+      const rim =
+        bell((u - (wing[0] * 0.58) / s) / 0.007) *
+        bell(n / 0.008) *
+        bell((z - tip[2] + 0.01 * s) / (0.009 * s));
+      out[1] -= s * 0.0048 * rimCover * rim;
+      const wingLobe =
+        bell((u - (0.86 * wing[0]) / s) / 0.0046) * bell((n + 0.001) / 0.0054);
+      const groove =
+        bell((u - (0.58 * wing[0]) / s) / 0.0026) * bell((n - 0.001) / 0.006);
+      const tipLobe = bell(u / 0.0076) * bell((n + 0.0005) / 0.007);
+      out[2] +=
+        s *
+        rimCover *
+        (0.0017 * rim +
+          front * (0.0041 * wingLobe + 0.005 * tipLobe - 0.0019 * groove));
+      out[1] +=
+        s *
+        rimCover *
+        front *
+        (0.0006 * bell(u / 0.005) * bell((n + 0.009) / 0.004) -
+          0.0042 * tipLobe);
+      out[0] += s * side * rimCover * front * 0.0018 * wingLobe;
+    }
+    if (lipTaper) {
+      const taper =
+        lipTaper * front * bell((u - 0.02) / 0.009) * bell(m / 0.009);
+      out[1] -= s * 0.43 * m * taper;
+      out[2] -= s * 0.0013 * taper;
+    }
     const roll = bell(u / 0.052) * bell((c + 0.052) / 0.031);
     const lateral =
       breadth * bell((u - 0.061) / 0.029) * bell((v + 0.03) / 0.057);

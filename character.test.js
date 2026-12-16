@@ -70,7 +70,14 @@ test("gallery coverage", () => {
     assert(existsSync("public/thumbs/" + id + ".webp"), id);
 });
 
-import { choices, groups, recipes } from "./features.js";
+import {
+  choices,
+  groups,
+  recipes,
+  featureField,
+  applyFeature,
+  selectedFeature,
+} from "./features.js";
 test("every starting option maps to valid editable sliders and has a thumbnail", () => {
   for (const key of Object.keys(recipes)) {
     const options = choices(key);
@@ -2451,5 +2458,100 @@ test("collar cuts share normalized joints on both sides without losing triangle 
       area += normal.z / 2;
     }
     assert(Math.abs(area - 0.01) < 1e-6);
+  }
+});
+
+test("Facial contour cards are opt-in, searchable, composable and save as ordinary sliders", () => {
+  const base = {
+    ...initial,
+    modifiers: { "jaw/jaw-width": 0.21 },
+    eyes: "blue",
+    hair: "none",
+    portrait: {
+      smile: 0.24,
+      partLips: 0.15,
+      cheekPad: 0.4,
+      browColor: "#563623",
+    },
+    surface: {},
+    outfit: "lounge",
+    weight: 1.3,
+  };
+  const sections = ["Eyes", "Nose", "Mouth"];
+  const select = (data, key, index = 1) =>
+    applyFeature(key, choices(key)[index], data, catalog);
+  const id = (data, key) =>
+    selectedFeature(
+      choices(key),
+      groups[key].slice(1).map((d) => featureField(d, data, catalog, base)),
+      data,
+    );
+  const data = structuredClone(base);
+  for (const key of sections) {
+    const [neutral, shape, next] = choices(key);
+    assert.equal(neutral.id, "pick-" + key + "0");
+    assert.equal(next.id, "pick-" + key + "1");
+    assert.equal(id(data, key), neutral.id);
+    assert(
+      toolIndex().some(
+        (t) =>
+          t.title === shape.name && t.tab === key && t.action === "presets",
+      ),
+    );
+    select(data, key);
+    assert.equal(id(data, key), shape.id);
+    for (const [k, v] of Object.entries(shape.contours))
+      assert.equal(data.portrait[k], v);
+    for (const [k, v] of Object.entries(shape.detail))
+      assert.equal(data.modifiers[k], v);
+    assert.deepEqual(unpack(preset(data, "Contour"), base).data, data);
+  }
+  const other = structuredClone(base);
+  for (const key of sections.slice().reverse()) select(other, key);
+  assert.deepEqual(data, other);
+  for (const [k, v] of Object.entries(base)) {
+    if (k === "portrait" || k === "modifiers") {
+      for (const [field, value] of Object.entries(v))
+        assert.equal(data[k][field], value);
+    } else assert.deepEqual(data[k], v);
+  }
+  data.portrait.lidRoll = 0.1;
+  assert.equal(id(data, "Eyes"), undefined);
+  select(data, "Eyes", 0);
+  assert.equal(data.portrait.lidRoll, 0.1);
+  assert.equal(data.portrait.lidShelf, undefined);
+  assert.equal(data.modifiers["forma/6-6-Right"], undefined);
+  assert.equal(id(data, "Nose"), choices("Nose")[1].id);
+  assert.equal(id(data, "Mouth"), choices("Mouth")[1].id);
+  const legacy = structuredClone(base);
+  legacy.portrait.lowerLid = 0.5;
+  select(legacy, "Eyes", 2);
+  assert.equal(legacy.portrait.lowerLid, 0.5);
+});
+
+test("New contour controls displace the intended landmarks and leave the eyeball round", () => {
+  const landmarks = {
+    eye: [0.032, 1.52, 0.15],
+    tip: [0, 1.495, 0.186],
+    lip: [0, 1.46, 0.164],
+    chin: [0, 1.438, 0.157],
+    wing: [0.016, 1.48, 0.17],
+  };
+  for (const [key, point, axis, sign] of [
+    ["lidRoll", [0.032, 1.534, 0.15], 2, 1],
+    ["lidShelf", [0.032, 1.52, 0.15], 1, 1],
+    ["rimCover", [0.009, 1.495, 0.176], 1, -1],
+    ["lipTaper", [0.02, 1.464, 0.164], 1, -1],
+  ]) {
+    const at = (value, globe = false) => {
+      const result = [...point];
+      sculpt(landmarks, { [key]: value })(...point, result, globe);
+      return result;
+    };
+    assert(validPortrait({ [key]: 1 }, {}));
+    assert(!validPortrait({ [key]: 1.01 }, {}));
+    assert.deepEqual(at(0), point);
+    assert(sign * (at(1)[axis] - point[axis]) > 0.0005, key);
+    if (key.startsWith("lid")) assert.deepEqual(at(1, true), point);
   }
 });

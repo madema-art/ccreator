@@ -113,7 +113,15 @@ export function addVolume(hero, weight, settings = {}) {
   const bell = (x) => Math.exp(-x * x);
   const gate = (x) => 0.5 + 0.5 * Math.tanh(x);
   const reach = intensity * (0.6 + 0.8 * shape.bellyDepth);
-  function offset(x, y, z, out) {
+  // Ara packs all primitives into one position stream in GLB. Isolate
+  // the eyeballs from lid shaping in both that stream and the live meshes.
+  const eyeballs = new Set();
+  if (settings.portrait?.lidRoll || settings.portrait?.lidShelf) {
+    for (const p of json.meshes[0].primitives)
+      if (json.materials[p.material]?.name === "Eyes")
+        for (const i of indices(p)) eyeballs.add(i);
+  }
+  function offset(x, y, z, out, globe) {
     const u = x / h,
       t = y / h,
       v = z / h,
@@ -174,7 +182,7 @@ export function addVolume(hero, weight, settings = {}) {
       (0.87 + 0.13 * bell((side - 0.047) / 0.038));
     out[2] += h * (0.145 * chest - 0.155 * back + 0.022 * flatten * seat);
     out[0] += x * (0.67 * chest + 0.68 * back);
-    sculpt?.(x, y, z, out);
+    sculpt?.(x, y, z, out, globe);
     if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
     if (folds.active) folds.apply(side, t, v, hipHeight, h, out);
@@ -216,10 +224,13 @@ export function addVolume(hero, weight, settings = {}) {
       const x = pos[i],
         y = pos[i + 1],
         z = pos[i + 2];
-      offset(x, y, z, q);
-      offset(x + eps, y, z, dx);
-      offset(x, y + eps, z, dy);
-      offset(x, y, z + eps, dz);
+      const globe =
+        eyeballs.size > 0 &&
+        (bounds ? eyeballs.has(i / 3) : mesh.material.name === "Eyes");
+      offset(x, y, z, q, globe);
+      offset(x + eps, y, z, dx, globe);
+      offset(x, y + eps, z, dy, globe);
+      offset(x, y, z + eps, dz, globe);
       for (let j = 0; j < 3; j++) {
         pos[i + j] = q[j];
         dx[j] -= q[j];

@@ -16,14 +16,21 @@ export const portraitFields = {
     neckRoll: "Chin to neck blend",
     neckLines: "Neck creases",
   },
-  Eyes: { hood: "Upper lid hood", lowerLid: "Lower lid cushion" },
+  Eyes: {
+    hood: "Upper lid hood",
+    lowerLid: "Lower lid cushion",
+    lidRoll: "Upper lid roll",
+    lidShelf: "Lower lid straightness",
+  },
   Nose: {
     bulb: "Tip roundness",
     ala: "Wing roundness",
     bridge: "Bridge softness",
+    rimCover: "Nostril coverage",
   },
   Mouth: {
     corners: "Corner lift",
+    lipTaper: "Lip taper",
     lipPad: "Lower lip cushion",
     smile: "Smile",
     partLips: "Lip separation",
