@@ -20,6 +20,7 @@ export function viewport({
   orbit.rotateSpeed = 0.72;
   orbit.minDistance = 0.22;
   orbit.maxDistance = 10;
+  let dancing = false;
   const render = () => {
     lights.view(camera);
     renderer.render(scene, camera);
@@ -30,6 +31,7 @@ export function viewport({
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
+    if (dancing) camera.fov = Math.max(25, Math.min(78, 26 / camera.aspect));
     camera.updateProjectionMatrix();
     render();
   }
@@ -106,6 +108,7 @@ export function viewport({
   canvas.addEventListener("pointermove", (e) => {
     hide();
     if (
+      dancing ||
       e.buttons ||
       e.pointerType !== "mouse" ||
       document.body.classList.contains("guided")
@@ -134,13 +137,14 @@ export function viewport({
   });
   canvas.addEventListener("pointercancel", () => (start = null));
   canvas.addEventListener("pointerup", (e) => {
-    if (!start) return;
+    if (dancing || !start) return;
     start = null;
     const hit = hitAt(e);
     const key = hit && identify(hit);
     if (key) select(key);
   });
   canvas.addEventListener("dblclick", (e) => {
+    if (dancing) return refresh.frameDance();
     const hit = hitAt(e);
     if (!hit) return fit();
     const dir = camera.position.clone().sub(orbit.target);
@@ -225,6 +229,54 @@ export function viewport({
       new T.Vector3(0.95, 0, mode === "front" ? 1 : -1),
       h * 1.52,
     );
+  };
+  // Translate the orbit pivot without changing the viewer's chosen angle or zoom.
+  refresh.followDance = (x, y) => {
+    const shift = new T.Vector3(x, y, 0)
+      .multiplyScalar(current().height)
+      .sub(orbit.target);
+    if (shift.lengthSq() < 1e-10) return;
+    camera.position.add(shift);
+    orbit.target.add(shift);
+    camera.lookAt(orbit.target);
+  };
+  refresh.frameDance = () => {
+    const h = current().height;
+    frame(orbit.target.clone(), new T.Vector3(0.12, 0.095, 1), h * 3.39);
+  };
+  refresh.dance = () => {
+    hide();
+    const restore = refresh.bookmark();
+    const settings = {};
+    for (const key of [
+      "enablePan",
+      "minPolarAngle",
+      "maxPolarAngle",
+      "maxDistance",
+      "minDistance",
+      "zoomToCursor",
+    ])
+      settings[key] = orbit[key];
+    const fov = camera.fov;
+    dancing = true;
+    Object.assign(orbit, {
+      enablePan: false,
+      minPolarAngle: 0.64,
+      maxPolarAngle: 1.64,
+      maxDistance: 4.8 * current().height,
+      minDistance: 1.28 * current().height,
+      zoomToCursor: false,
+    });
+    resize();
+    orbit.target.set(0, 0.49 * current().height, 0);
+    refresh.frameDance();
+    return () => {
+      dancing = false;
+      Object.assign(orbit, settings);
+      camera.fov = fov;
+      resize();
+      restore();
+    };
   };
   refresh.render = render;
   refresh.bookmark = () => {

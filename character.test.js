@@ -2555,3 +2555,49 @@ test("New contour controls displace the intended landmarks and leave the eyeball
     if (key.startsWith("lid")) assert.deepEqual(at(1, true), point);
   }
 });
+
+import { analyzeSong } from "./disco-track.js";
+import { danceFrame, routine, floorMoves } from "./disco-dance.js";
+
+test("Disco detects tempo and beat offset without assuming 120 BPM", () => {
+  const rate = 11000;
+  for (const bpm of [72, 112, 120, 128, 145, 180]) {
+    const period = 60 / bpm;
+    const song = Float32Array.from({ length: rate * 20 }, (_, i) => {
+      const time = i / rate;
+      return time < 0.12
+        ? 0
+        : Math.sin(2 * Math.PI * 80 * time) *
+            Math.exp(-34 * ((time - 0.12) % period));
+    });
+    const scan = analyzeSong(song, rate);
+    assert(Math.abs(scan.bpm - bpm) < 0.1, JSON.stringify([bpm, scan.bpm]));
+    assert(Math.abs(scan.offset - 0.12) < 0.02);
+    assert(scan.levels.every((v) => v >= 0 && v <= 1));
+  }
+  assert.equal(analyzeSong(new Float32Array(50000), rate).bpm, null);
+  assert.equal(analyzeSong(new Float32Array(50), rate).bpm, null);
+});
+
+test("Dance mixes cover the entire library, repeat and seek by song beat", async () => {
+  const { clips } = await import("./pole-moves.js");
+  assert.deepEqual([...routine].sort(), Object.keys(clips).sort());
+  for (const [choice, moves, count] of [
+    ["Auto mix", routine, 16],
+    ["Floor mix", floorMoves, 8],
+  ]) {
+    for (const [i, name] of moves.entries()) {
+      const start = i * count;
+      assert.equal(danceFrame(choice, start).name, name);
+      assert.equal(danceFrame(choice, start + count - 0.01).name, name);
+      assert.equal(danceFrame(choice, start).seconds, 0);
+      assert.deepEqual(danceFrame(choice, start + 2), danceFrame(name, 2));
+      assert.equal(danceFrame(name, 871.2).name, name);
+      assert(Number.isFinite(danceFrame(name, 871.2).seconds));
+    }
+    assert.deepEqual(
+      danceFrame(choice, count * moves.length),
+      danceFrame(choice, 0),
+    );
+  }
+});

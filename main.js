@@ -12,6 +12,9 @@ import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
 import { headshot } from "./gallery-portrait.js";
 import {
+  Music2,
+  Disc3,
+  Maximize,
   Save,
   Images,
   ArrowLeft,
@@ -130,6 +133,9 @@ import {
 } from "lucide";
 const icons = {
   ...tools,
+  Music2,
+  Disc3,
+  Maximize,
   Save,
   Images,
   ArrowLeft,
@@ -221,6 +227,17 @@ const refresh = viewport({
 });
 const lighting = lightingPanel(syncLights, camera, refresh.render);
 const motion = motionPanel({ current: () => hero, data, refresh, renderer });
+import { disco } from "./disco.js";
+const club = disco({
+  current: () => hero,
+  data,
+  scene,
+  camera,
+  renderer,
+  refresh,
+  motion,
+  lighting,
+});
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -278,8 +295,9 @@ async function update() {
   revision++;
   if (busy) return;
   busy = true;
+  club.close();
   motion.close();
-  $("#motion").disabled = true;
+  $("#disco").disabled = $("#motion").disabled = true;
   $("#export").disabled = true;
   status.textContent = hero ? "Updating…" : "Building character…";
   clearTimeout(timer);
@@ -344,7 +362,7 @@ async function update() {
     }
   } while (current !== revision);
   busy = false;
-  $("#motion").disabled = $("#export").disabled;
+  $("#disco").disabled = $("#motion").disabled = $("#export").disabled;
   previews(hero, data);
 }
 $("#export").onclick = async () => {
@@ -426,8 +444,9 @@ function sync() {
     $("#draftStatus").textContent = "Draft not saved";
   }
   clearTimeout(timer);
+  club.close();
   motion.close();
-  $("#motion").disabled = true;
+  $("#disco").disabled = $("#motion").disabled = true;
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
@@ -736,6 +755,7 @@ import { anatomy } from "./tissue.js";
 import { ui, regions, anatomyPanel } from "./controls.js";
 function panel() {
   lighting.close();
+  club.close();
   motion.close();
   document.body.classList.toggle("guided", step >= 0);
   $("#recover").hidden = !previous;

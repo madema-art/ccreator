@@ -219,6 +219,12 @@ export function setupTools(openTab, focus) {
     action: "lighting",
   });
   all.push({
+    title: "Discothèque",
+    path: "Scene · Dance to your music",
+    words: "disco fullscreen stage dance music song rhythm bpm",
+    action: "disco",
+  });
+  all.push({
     title: "Motion",
     path: "Preview · Jiggle physics",
     words:
@@ -297,6 +303,7 @@ export function setupTools(openTab, focus) {
       if ($("#lightPanel").hidden) $("#lighting").click();
       return;
     }
+    if (action === "disco") return $("#disco").click();
     if (action === "motion") {
       if (!$("#lightPanel").hidden) $("#lighting").click();
       if ($("#motionPanel").hidden) $("#motion").click();
@@ -399,6 +406,7 @@ export function setupTools(openTab, focus) {
   };
   document.addEventListener("keydown", (e) => {
     if (
+      !$("#nightclub").hidden ||
       $("dialog[open]") ||
       e.altKey ||
       e.target.matches("textarea,select,input:not([type=range])")

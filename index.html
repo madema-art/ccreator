@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/studio.css" />
     <link rel="stylesheet" href="/gallery.css" />
     <link rel="stylesheet" href="/atelier.css" />
+    <link rel="stylesheet" href="/disco.css" />
   </head>
   <body>
     <header id="top">
@@ -113,6 +114,109 @@
       >
         <i data-lucide="activity"></i>Motion
       </button>
+      <button
+        id="disco"
+        class="glass"
+        disabled
+        title="Dance to your own music in fullscreen"
+      >
+        <i data-lucide="disc-3"></i>Disco
+      </button>
+      <section id="nightclub" hidden aria-label="Discothèque scene">
+        <div class="clubTop">
+          <div>
+            <small>FORMA　 /　 SCENE 01</small>
+            <div class="clubName">Discothèque</div>
+          </div>
+          <div class="clubActions">
+            <button
+              id="fitDance"
+              title="Frame dancer"
+              aria-label="Frame dancer"
+            >
+              <i data-lucide="scan"></i>
+            </button>
+            <button
+              id="fullDance"
+              title="Toggle fullscreen"
+              aria-label="Toggle fullscreen"
+            >
+              <i data-lucide="maximize"></i>
+            </button>
+            <button id="exitDance" title="Return to editor">
+              <i data-lucide="x"></i>Exit
+            </button>
+          </div>
+        </div>
+        <div class="clubDeck">
+          <div id="songStatus" role="status"></div>
+          <div class="clubPlayer">
+            <button
+              id="playDance"
+              aria-label="Pause"
+              title="Play or pause (Space)"
+            >
+              <i data-lucide="pause"></i><i data-lucide="play"></i>
+            </button>
+            <button id="pickSong">
+              <i data-lucide="music-2"></i><span>Choose music</span>
+            </button>
+            <input
+              hidden
+              type="file"
+              id="songFile"
+              accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac"
+            />
+            <div class="trackInfo">
+              <div>
+                <span id="songName">Silent preview</span
+                ><span id="songTime"></span>
+              </div>
+              <input
+                type="range"
+                id="songPosition"
+                aria-label="Song position"
+                min="0"
+                max="1"
+                step="0.01"
+                value="0"
+                disabled
+              />
+            </div>
+            <div class="clubBeat">
+              <label
+                ><input
+                  type="number"
+                  id="songBpm"
+                  min="50"
+                  max="220"
+                  step="any"
+                  aria-label="Beats per minute"
+                  value="120"
+                />
+                BPM</label
+              >
+              <button id="tapDance" title="Tap along to set the tempo">
+                Tap
+              </button>
+            </div>
+            <label class="clubMove"
+              ><small id="currentDance">Choreography</small
+              ><select id="danceSelect" aria-label="Dance routine"></select
+            ></label>
+            <label class="clubLights"
+              ><small>Lighting</small
+              ><input
+                type="range"
+                id="clubPower"
+                min="0"
+                max="125"
+                value="85"
+                aria-label="Disco lighting intensity"
+            /></label>
+          </div>
+        </div>
+      </section>
       <div id="status" role="status">Building character…</div>
       <div id="tools" class="glass">
         <button id="turnLeft" title="Rotate left" aria-label="Rotate left">

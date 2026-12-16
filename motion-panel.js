@@ -277,5 +277,5 @@ export function motionPanel({ current, data, refresh, renderer }) {
     resets.forEach((sync) => sync());
     if (!running) render();
   };
-  return { close };
+  return { close, options, selected: () => (panel.hidden ? null : mode) };
 }

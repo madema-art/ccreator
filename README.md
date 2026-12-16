@@ -31,6 +31,16 @@ Drag the dot to move a directional light around the character. The center is the
 
 Click a slider value to type it, double-click the slider to restore its default, or select **Reset all** for the original studio setup. Changes stay in this browser across reloads and apply to the whole studio, including **Motion**. Character files and GLB exports do not include these lights.
 
+## Scene 01 · Discothèque
+
+Load a character, choose **Disco** on the studio canvas and select **Choose music**. The scene opens in fullscreen when supported and fills the browser window otherwise. It starts with a silent preview. Choose an audio file from your device to start playback. MP3 and WAV are good choices. Playback and analysis stay in your browser. Closing the scene releases the track and restores the editor camera, pose and lights.
+
+- **Auto mix** plays all 24 pole moves, changing every 16 beats. **Floor mix** cycles the four studio moves every eight beats. Select an individual move to loop it. Opening Disco from an active Motion preview starts with that move and uses your current physics settings.
+- **BPM** estimates a fixed tempo from the first 90 seconds. For irregular rhythms, tempo changes or a missed beat, type a tempo or use **Tap** in time with the song. Files above 90 MiB use manual tempo. Lighting follows the beat and, when analysis succeeds, the music’s energy.
+- Drag to orbit, scroll to zoom and double-click to frame the performer. Pause or seek on the player. With the stage focused, press **Space** to pause or resume and **F** to toggle fullscreen. Move the pointer or tap to bring back the controls. Select **Exit** to return to the editor.
+
+The scene is for live playback. It does not include music or choreography in character saves or GLB exports.
+
 ## Preview movement
 
 Choose **Motion** at the lower left of the studio to start a looping bounce. Try **Sway** to see lateral movement or **Hop** to watch the landing. Orbit or zoom while it plays. Pause to inspect a pose and set **Strength** to zero to compare it with the underlying movement. **Rewind** returns to the start and pauses.
