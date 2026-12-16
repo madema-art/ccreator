@@ -1,3 +1,4 @@
+import { layeredCuts } from "./pixie-cuts.js";
 // Keep the original Classic 5 ID so older characters use the new groom.
 export const classicFive = "culturalibre_hair_05";
 export const salonGroups = {
@@ -10,6 +11,9 @@ export const salonGroups = {
     salonQuiff: "Windblown quiff",
     salonCoils: "Close coils",
   },
+  "Textured pixies": Object.fromEntries(
+    Object.entries(layeredCuts).map(([id, [title]]) => [id, title]),
+  ),
   "Bobs & layers": {
     salonBob: "French bob",
     salonLob: "Glass lob",

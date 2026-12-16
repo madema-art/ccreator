@@ -233,24 +233,27 @@ export function drape(hero, settings) {
 // each use a single joint in the neutral pose.
 export async function exportAccessory(mesh, json, append, joint) {
   const { geometry: g, material: m } = mesh;
-  const image = await new Promise((resolve) => m.map.image.toBlob(resolve));
-  const view = append(new Uint8Array(await image.arrayBuffer()));
-  const source =
-    json.images.push({ bufferView: view, mimeType: "image/png" }) - 1;
-  // glTF defaults to REPEAT, while the cup border and other cropped
-  // patterns use edge clamping. Match each axis of the preview material.
-  const wrap = (mode) =>
-    mode === T.RepeatWrapping
-      ? 10497
-      : mode === T.MirroredRepeatWrapping
-        ? 33648
-        : 33071;
-  const sampler =
-    (json.samplers ??= []).push({
-      wrapS: wrap(m.map.wrapS),
-      wrapT: wrap(m.map.wrapT),
-    }) - 1;
-  const index = json.textures.push({ source, sampler }) - 1;
+  let index;
+  if (m.map) {
+    const image = await new Promise((resolve) => m.map.image.toBlob(resolve));
+    const view = append(new Uint8Array(await image.arrayBuffer()));
+    const source =
+      json.images.push({ bufferView: view, mimeType: "image/png" }) - 1;
+    // glTF defaults to REPEAT, while the cup border and other cropped
+    // patterns use edge clamping. Match each axis of the preview material.
+    const wrap = (mode) =>
+      mode === T.RepeatWrapping
+        ? 10497
+        : mode === T.MirroredRepeatWrapping
+          ? 33648
+          : 33071;
+    const sampler =
+      (json.samplers ??= []).push({
+        wrapS: wrap(m.map.wrapS),
+        wrapT: wrap(m.map.wrapT),
+      }) - 1;
+    index = json.textures.push({ source, sampler }) - 1;
+  }
   const material =
     json.materials.push({
       name: m.name,
@@ -258,7 +261,7 @@ export async function exportAccessory(mesh, json, append, joint) {
       alphaMode: m.transparent ? "BLEND" : m.alphaTest ? "MASK" : "OPAQUE",
       ...(m.alphaTest && !m.transparent ? { alphaCutoff: m.alphaTest } : {}),
       pbrMetallicRoughness: {
-        baseColorTexture: { index },
+        ...(index != null ? { baseColorTexture: { index } } : {}),
         baseColorFactor: [...m.color.toArray(), m.opacity],
         metallicFactor: m.metalness,
         roughnessFactor: m.roughness,

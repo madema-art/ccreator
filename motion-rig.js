@@ -111,6 +111,10 @@ export function motionRig(hero) {
   }
   for (const [mesh, joint] of [
     [hero.salon, chain[5]],
+    ...(hero.finery ?? []).map((m) => [
+      m,
+      chain[m.userData.joint === "Neck" ? 4 : 5],
+    ]),
     [hero.drape, chain[1]],
   ]) {
     if (!mesh || !joint) continue;

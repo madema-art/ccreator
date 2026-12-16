@@ -381,11 +381,33 @@ export async function bake(hero) {
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
+  if (hero.iris) {
+    const eye = json.materials.find((m) => m.name === "Eyes");
+    const tex = json.textures[eye.pbrMetallicRoughness.baseColorTexture.index];
+    const bytes = await new Promise((resolve) => hero.iris.toBlob(resolve));
+    tex.source =
+      json.images.push({
+        mimeType: "image/png",
+        bufferView: append(new Uint8Array(await bytes.arrayBuffer())),
+      }) - 1;
+  }
   if (snapshot) {
     const skinPart = json.meshes[0].primitives.find(
       (p) => json.materials[p.material].name === "Skin",
     );
     Object.assign(skinPart, exportGeometry(snapshot, json, append));
+    // The extra vertices have no facial deltas. Don't resize the original
+    // shared accessors, since lashes and teeth still use the old count.
+    for (const target of skinPart.targets ?? [])
+      for (const k of Object.keys(target)) {
+        const src = json.accessors[target[k]];
+        if (src.sparse && src.bufferView == null)
+          target[k] =
+            json.accessors.push({
+              ...src,
+              count: snapshot.attributes.position.count,
+            }) - 1;
+      }
   }
   for (const mesh of hero.hairSources?.keys() ?? []) {
     const primitive = json.meshes[0].primitives.find(
@@ -399,6 +421,28 @@ export async function bake(hero) {
     await exportAccessory(hero.brief, json, append);
   if (hero.drape) await exportAccessory(hero.drape, json, append, "Hips");
   if (hero.salon) await exportAccessory(hero.salon, json, append, "Head");
+  for (const piece of hero.finery ?? [])
+    await exportAccessory(piece, json, append, piece.userData.joint);
+  // glTF requires the same number of targets on all primitives of a mesh.
+  const mesh = json.meshes[0],
+    zero = new Map();
+  if (mesh.weights?.length)
+    for (const part of mesh.primitives) {
+      if (part.targets?.length) continue;
+      const count = json.accessors[part.attributes.POSITION].count;
+      if (!zero.has(count))
+        zero.set(
+          count,
+          json.accessors.push({
+            componentType: 5126,
+            type: "VEC3",
+            count,
+            min: [0, 0, 0],
+            max: [0, 0, 0],
+          }) - 1,
+        );
+      part.targets = mesh.weights.map(() => ({ POSITION: zero.get(count) }));
+    }
   json.buffers[0].byteLength = size;
   const encoded = new TextEncoder().encode(JSON.stringify(json)),
     offset = 28 + Math.ceil(encoded.length / 4) * 4;

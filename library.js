@@ -1,3 +1,4 @@
+import { validPortrait } from "./portrait-panel.js";
 import { validGroom } from "./grooming.js";
 import { defaults as areolaDefaults } from "./areola.js";
 import { pieces, textiles, heels } from "./intimates.js";
@@ -33,11 +34,15 @@ export function unpack(file, base) {
   for (const key of ["stance", "gusset"])
     if (key in copy && !(copy[key] >= 0 && copy[key] <= 1))
       throw Error("Invalid fit");
+  if (!validPortrait(copy.portrait, copy.adornments))
+    throw Error("Invalid portrait");
   if (
     copy.hairDesign &&
     (!record(copy.hairDesign) ||
       !Object.entries(copy.hairDesign).every(([key, v]) =>
-        key === "rootColor" || key === "highlightColor"
+        ["rootColor", "highlightColor", "grayColor", "silverColor"].includes(
+          key,
+        )
           ? typeof v === "string" && hex(v)
           : Number.isFinite(v) && v >= 0 && v <= 1,
       ))
@@ -433,6 +438,16 @@ export function library({ read, open, portrait, untouched, initialId }) {
   document.querySelector("#library").onclick = show;
   document.querySelector("#save").onclick = () => save();
   return {
+    save,
+    backup(file) {
+      try {
+        store.save(file, file.id);
+        return true;
+      } catch {
+        message("Backup failed. Free space before applying the portrait.");
+        return false;
+      }
+    },
     get id() {
       return id;
     },

@@ -2092,3 +2092,116 @@ test("deep twerk isolates the pelvis, stabilizes the head and returns accessorie
   scene.traverse((b) => assert.equal(b.quaternion.w, 1));
   assert.deepEqual(foot.getWorldPosition(new Vector3()), origin);
 });
+
+import { roundPortrait } from "./round-profile.js";
+import { sculpt, smileWeights } from "./portrait.js";
+import { layeredCuts, startCut } from "./pixie-cuts.js";
+import { validPortrait } from "./portrait-panel.js";
+import { backupEntry, upgradePortrait } from "./portrait-upgrade.js";
+
+test("Round portrait keeps unrelated settings and copied presets independent", () => {
+  const input = {
+    ...initial,
+    earrings: "none",
+    portrait: {},
+    adornments: {},
+    weight: 1.45,
+    stance: 0.79,
+    layers: { top: "tank_top" },
+    surface: { details: { Knees: 0.87 }, tone: "#dda788" },
+    tissue: { Gravity: 0.74 },
+    modifiers: { "hip/hip-scale-horiz": 0.63 },
+    hairDesign: {},
+    hairTint: "#ffffff",
+    eyelashes: "eyelashes01",
+    browShave: "none",
+  };
+  const saved = structuredClone(input);
+  const changed = roundPortrait(input);
+  assert.deepEqual(input, saved);
+  assert.equal(changed.modifiers["hip/hip-scale-horiz"], 0.63);
+  assert.equal(changed.surface.details.Knees, 0.87);
+  assert.equal(changed.tissue.Gravity, 0.74);
+  for (const k of [
+    "age",
+    "weight",
+    "gender",
+    "stance",
+    "layers",
+    "outfit",
+    "shoes",
+    "muscle",
+  ])
+    assert.deepEqual(changed[k], input[k]);
+  const base = { ...input, hair: "none", eyes: "green" };
+  const restored = unpack(preset(changed, "Portrait"), base).data;
+  assert.deepEqual(restored.portrait, changed.portrait);
+  assert.deepEqual(restored.adornments, changed.adornments);
+  const params = buildParams(changed, catalog);
+  assert(!("portrait" in params || "adornments" in params));
+  assert.equal(params.eyes, "grey");
+  assert.equal(params.eyebrows, "none");
+  for (const id of Object.keys(layeredCuts)) {
+    const a = {},
+      b = {};
+    startCut(a, id);
+    startCut(b, id);
+    a.hairDesign.spikes = -1;
+    assert.notEqual(b.hairDesign.spikes, -1);
+    assert(hasFringe(id));
+  }
+});
+test("Portrait and accessory settings validate colors, known styles and bounds", () => {
+  assert(
+    validPortrait(
+      { brows: 1, browColor: "#ac9988" },
+      { ear: "hoop", frame: "oval", metal: "#435261" },
+    ),
+  );
+  for (const value of [-1, 1.5, NaN, ".2", null])
+    assert(!validPortrait({ smile: value }, {}));
+  assert(!validPortrait({ browColor: "pink" }, {}));
+  assert(!validPortrait({}, { chain: "other" }));
+  assert(!validPortrait({}, { level: 2 }));
+});
+test("Soft facial fields are symmetric, smile-sensitive and localized above the shoulders", () => {
+  const landmarks = {
+    eye: [0.032, 1.52, 0.15],
+    tip: [0, 1.495, 0.186],
+    lip: [0, 1.46, 0.164],
+    chin: [0, 1.438, 0.157],
+    wing: [0.016, 1.48, 0.17],
+  };
+  const sample = (d, x = 0.041, y = 1.494, z = 0.165) => {
+    const output = [x, y, z];
+    sculpt(landmarks, d)(x, y, z, output);
+    return output;
+  };
+  const d = {
+    smile: 0.85,
+    cheekLift: 0.93,
+    cheekPad: 0.45,
+    lowerCheek: 0.7,
+    chinPad: 0.6,
+  };
+  const [x, y, z] = sample(d);
+  assert.deepEqual(sample(d, -0.041), [-x, y, z]);
+  assert(y > sample({ ...d, smile: 0 })[1] + 0.003);
+  assert.deepEqual(sample(d, 0.035, 1.2, 0.1), [0.035, 1.2, 0.1]);
+  assert(smileWeights(d).mouthSmile > 0.8);
+  assert.equal(smileWeights({}).jawOpen, 0);
+});
+test("Backup is independent and unrelated profiles are skipped", async () => {
+  const entry = {
+    title: "Sample",
+    data: { modifiers: {}, surface: { seed: 42 } },
+  };
+  const backup = backupEntry(entry);
+  entry.data.surface.seed = 12;
+  assert.equal(backup.data.surface.seed, 42);
+  const storage = {
+    getItem: (k) => (k === "forma" ? JSON.stringify(entry) : null),
+    setItem: () => assert.fail("Unexpected write"),
+  };
+  assert.equal(await upgradePortrait(storage, () => true), false);
+});

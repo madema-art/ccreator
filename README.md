@@ -104,3 +104,29 @@ See [the implementation checklist](docs/overhaul.md) for coverage, limitations a
 ### Photo reconstruction
 
 The editor and creation guide no longer load photo fitting. The experimental source remains available for future development. Saved slider values and colors from previous versions are still editable.
+
+## Mature portraits
+
+**Face → Presets → Soft round · Mature** applies a complete head treatment to the open character. It saves the previous character in **Gallery** with the suffix **· Original** first. This changes facial proportions, neck contours, expression, brows, eye color, skin details, makeup, hair and fitted jewelry. It keeps the existing age, body build, stance and clothing. Choose a single control instead to make a smaller edit. **Ctrl+K** finds a control or style by name.
+
+| Area | What to try |
+| --- | --- |
+| Face → Adjust | Facial breadth, Smile and Lip separation. Move Smile first to see the effect of Smile lift in Cheeks. |
+| Cheeks and Jaw | Cheek cushion, lower cheek fullness, nasolabial depth, jaw softness, chin pad, chin to neck blend and creases. Use these alongside jowl, double chin and neck circumference controls. |
+| Eyes and Brows | Choose gray-green irises, adjust hood and lower lid cushion, then use eye opening and asymmetry. Enable individual brow hairs to change arch, density, taper, color and gray fraction. |
+| Nose and Mouth | Round the nasal tip and wings separately, soften the bridge, or adjust lip corners and lower lip cushion. Existing nostril and Cupid’s bow controls still work. |
+| Skin | Facial softness and elasticity affect the geometry. Adjust pores, redness, pigmentation, fine lines, crow’s feet, lower lid lines, lip lines and smile creases separately. |
+| Hair → Styles → Textured pixies | Six layered cuts with visible-card previews. Adjust fringe, crown, feathering, flyaways and roots. Color mixes include Honey, Champagne, Pewter and Moonlight. |
+| Outfit → Jewelry | Try dark rectangular or fine oval glasses, decorative temples, mini hoops, crystal drops, pearls or silver links. Click an active card again to remove it. |
+
+### Save compatibility and local recovery
+
+Older saves can omit both `portrait` and `adornments`. The one-time upgrade in `portrait-upgrade.js` checks a local signature of the requested legacy character's title, skin and two morph values. A matching draft takes precedence over the Gallery copy. Different originals are kept separately. A newer draft with a conflicting signature on the same Gallery ID blocks the automatic change. If the automatic check skips, open the intended character and use the preset. Open the original in Gallery to recover it or download a copy. Keep the same local origin and browser profile when updating. No photo, character file or personal name is distributed in the release.
+
+### Geometry, rendering and verification
+
+The earlier sliders controlled general proportions, jowls, eye opening and individual facial parts, but lacked independent cheek response to smiling, a continuous chin-to-neck contour, separate lid and nasal pads, and layered brow pigmentation. The new fields in `portrait.js` use deformed head landmarks from the current MakeHuman UV layout. Smooth overlapping offsets affect vertices and normals. Expression weights survive body refinement. The exported GLB stores the sculpted shape, expression weights, shaded hair and fitted accessories. Use the FORMA save to keep editable sliders.
+
+Skin lines and tapered brow hairs are generated on the deforming skin atlas. No reference portrait is projected onto the head. Eyewear, earrings and necklaces are fitted to landmarks and surface samples. Unusual head shapes, high collars or extreme poses can still need fit adjustments. The fits do not simulate cloth collisions.
+
+Run `node --test character.test.js face-geometry.test.js` and `npm run build`. Check a saved character from the front, three-quarter and profile views, then repeat with a neutral expression, different hair and makeup off. For GLB verification, check the skin target counts and default smile weights, glasses, earring and chain meshes, and reopen the saved character. Verify the Gallery backup before and after reloading.

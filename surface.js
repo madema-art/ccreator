@@ -1,3 +1,4 @@
+import { paintArch, maturity } from "./portrait-detail.js";
 import { paintGroom, moundFit } from "./grooming.js";
 import { skinDetail } from "./skin-detail.js";
 import { paintAreolas } from "./areola.js";
@@ -17,6 +18,10 @@ export const details = {
     "Uneven pigmentation",
   ],
   "Aging & texture": [
+    "Crow’s feet",
+    "Lip lines",
+    "Smile creases",
+    "Lower lid lines",
     "Fine lines",
     "Deep wrinkles",
     "Dryness",
@@ -329,6 +334,8 @@ export function paintSurface(hero, settings) {
     ctx.save();
     ctx.translate(240, 0);
     ctx.scale(dir, 1);
+    maturity(line, amt, visible);
+    paintArch(ctx, settings.portrait, line, dir, settings.browShave);
     spot(76, 229, 45, 21, "#4b263c", amt("Dark circles") * 0.83 * under, true);
     spot(
       103,
@@ -473,6 +480,20 @@ export function paintSurface(hero, settings) {
   ctx.fillStyle = color("Lipstick");
   ctx.fillRect(190, 313, 100, 77);
   line(197, 348, 242, 344, 283, 348, "#340f18", level("Lipstick") * 0.48, 2);
+  for (let j = -19; j <= 19; j++) {
+    const x = 240 + 2.1 * j + 0.65 * Math.sin(j * 83);
+    line(
+      x,
+      328,
+      x - 0.6,
+      348,
+      x + 0.11 * j,
+      376,
+      "#652b33",
+      amt("Lip lines") * (0.14 + 0.08 * Math.sin(j * 97)),
+      0.92,
+    );
+  }
   spot(239, 365, 30, 6, color("Gloss"), level("Gloss") * 0.85, true);
   ctx.restore();
   if (hero.atlas.chest)

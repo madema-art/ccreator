@@ -1,3 +1,4 @@
+import { isLayered, finishes } from "./pixie-cuts.js";
 import { classicFive, salon } from "./salon.js";
 import { Color, Vector3 } from "three";
 
@@ -13,7 +14,7 @@ const fringeCuts = new Set([
   "short02",
 ]);
 export const hasFringe = (hair) =>
-  fringeCuts.has(hair) || hair.endsWith("_with_bangs");
+  isLayered(hair) || fringeCuts.has(hair) || hair.endsWith("_with_bangs");
 const signed = (d, k) => 2 * (d?.[k] ?? 0.5) - 1;
 const smooth = (x) => {
   const t = Math.max(0, Math.min(1, x));
@@ -64,7 +65,7 @@ export function cutPanel({ root, control, section, el, change, button }, data) {
     right: "Right side length",
     back: "Back length",
   });
-  const feathered = data.hair === "salonFeathered";
+  const feathered = isLayered(data.hair);
   const styling = section(styled ? "Shape & highlights" : "Shape & texture");
   knobs(styling, {
     volume: "Volume",
@@ -79,6 +80,17 @@ export function cutPanel({ root, control, section, el, change, button }, data) {
       : {}),
   });
   if (feathered) {
+    const palette = el(styling, "div", null, "chips");
+    for (const [title, { hairTint, ...mix }] of Object.entries(finishes))
+      button(palette, title, () =>
+        change(() => {
+          data.hairTint = hairTint;
+          Object.assign(d, mix);
+        }),
+      );
+    knobs(styling, { gray: "Gray strands", silver: "Silver strands" });
+    control(styling, d, "grayColor", "Gray color", "#aaa49c", true);
+    control(styling, d, "silverColor", "Silver color", "#f5f2ed", true);
     const { root, highlight } = pixiePalette(data.hairTint);
     control(
       styling,
@@ -101,6 +113,8 @@ export function cutPanel({ root, control, section, el, change, button }, data) {
         data.hairTint = "#ffffff";
         delete d.rootColor;
         delete d.highlightColor;
+        for (const k of ["gray", "silver", "grayColor", "silverColor"])
+          delete d[k];
         delete d.roots;
         delete d.highlights;
       }),

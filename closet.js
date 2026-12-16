@@ -162,7 +162,11 @@ export function jewelryPanel({ root, el, button, section, change }, data) {
       button(
         grid,
         pretty(id),
-        () => change(() => (data[key] = id)),
+        () =>
+          change(() => {
+            if (key === "earrings") delete data.adornments.ear;
+            data[key] = id;
+          }),
         data[key] === id,
       );
   }

@@ -1,3 +1,4 @@
+import { portraitField } from "./portrait.js";
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
 import { deformation, refitRig } from "./tissue.js";
@@ -21,6 +22,7 @@ export function addVolume(hero, weight, settings = {}) {
   const folds = thighFolds(shape, weight, seatSize);
   if (folds.apronFit) hero.apron = folds;
   if (
+    !Object.keys(settings.portrait ?? {}).length &&
     !lined &&
     !heel &&
     !folds.active &&
@@ -41,6 +43,7 @@ export function addVolume(hero, weight, settings = {}) {
   const json = JSON.parse(
     new TextDecoder().decode(bytes.subarray(20, bin - 8)),
   );
+  const sculpt = portraitField(hero, settings.portrait, json);
   const attrs = json.meshes[0].primitives[0].attributes;
   function stream(id) {
     const a = json.accessors[id],
@@ -171,6 +174,7 @@ export function addVolume(hero, weight, settings = {}) {
       (0.87 + 0.13 * bell((side - 0.047) / 0.038));
     out[2] += h * (0.145 * chest - 0.155 * back + 0.022 * flatten * seat);
     out[0] += x * (0.67 * chest + 0.68 * back);
+    sculpt?.(x, y, z, out);
     if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
     if (folds.active) folds.apply(side, t, v, hipHeight, h, out);

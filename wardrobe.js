@@ -1,3 +1,4 @@
+import { startCut } from "./pixie-cuts.js";
 import { fitIntimates } from "./intimates.js";
 export const looks = {
   lounge: ["tank_top", "resort_shorts", "Tank & shorts"],
@@ -56,8 +57,7 @@ export function dress(p) {
 
 export function equip(data, slot, id) {
   if (slot === "hair" && data.hair !== id) {
-    data.hairDesign = {};
-    if (id === "salonFeathered") data.hairTint = "#ffffff";
+    startCut(data, id);
   }
   data[slot] = id;
   if (slot === "outfit") {
@@ -66,6 +66,7 @@ export function equip(data, slot, id) {
       data.shoes = "none";
       data.accessories = [];
       data.earrings = "none";
+      if (data.adornments) data.adornments = {};
     }
   }
   if (slot === "shoes") {
@@ -79,6 +80,8 @@ export function outfitParts(p) {
 }
 
 export function restoreOutfit(data, previous) {
+  if (previous.adornments)
+    data.adornments = structuredClone(previous.adornments);
   for (const key of [
     "outfit",
     "layers",

@@ -100,7 +100,8 @@ export function motionSurface(hero, offsets) {
   const materials = new Set(),
     restore = [];
   hero.scene.traverse((mesh) => {
-    if (!mesh.isMesh || mesh === hero.salon) return;
+    if (!mesh.isMesh || mesh === hero.salon || hero.finery?.includes(mesh))
+      return;
     for (const material of [mesh.material].flat()) {
       if (materials.has(material)) continue;
       materials.add(material);

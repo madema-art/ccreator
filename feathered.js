@@ -75,6 +75,9 @@ export function featherGeometry(head, design = {}, tint, bangs = true) {
     indices = [],
     normals = [];
   const rand = randomSequence(728);
+  const pigment = randomSequence(310);
+  const gray = new T.Color(design.grayColor ?? "#aaa49c"),
+    silver = new T.Color(design.silverColor ?? "#f5f2ed");
   const seeds = randomSequence(789);
   let noise;
   function ribbon(guide, radius, tile, tone, glint) {
@@ -91,6 +94,9 @@ export function featherGeometry(head, design = {}, tint, bangs = true) {
     const color = base
       .clone()
       .lerp(highlight, Math.min(1, glint * highlights * 2.17));
+    // Use a separate random stream so changing pigment never moves a lock.
+    if (pigment() < (design.gray ?? 0)) color.copy(gray);
+    if (pigment() < (design.silver ?? 0)) color.copy(silver);
     for (let i = 0; i <= steps; i++) {
       const p = path[i],
         t = i / steps;

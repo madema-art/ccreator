@@ -1,3 +1,4 @@
+import { isLayered } from "./pixie-cuts.js";
 import { cutGuides, hasFringe, addBangs } from "./cut.js";
 import { editMeshHair, editFacialHair } from "./mesh-hair.js";
 import { fibers, strandMesh } from "./hair-fibers.js";
@@ -11,7 +12,7 @@ const V = (...args) => new T.Vector3(...args);
 
 // Sample the skull above the ears. The body's bounding box also includes
 // shoes, the jaw, and sometimes a character's raised accessories.
-function scalp(scene) {
+export function scalp(scene) {
   let skin;
   scene.traverse((o) => {
     if (o.material?.name === "Skin") skin = o.geometry;
@@ -54,7 +55,7 @@ export function coiffure(hero, data) {
     reach = 0.64 + 0.72 * length;
   const d = data.hairDesign ?? {};
   const enabled = (d.bangs ?? Number(hasFringe(data.hair))) >= 0.5;
-  if (data.hair === "salonFeathered") {
+  if (isLayered(data.hair)) {
     hero.salon = feathered(head, data, enabled);
     hero.salon.name = salon[data.hair];
     hero.scene.add(hero.salon);

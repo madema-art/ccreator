@@ -1,3 +1,4 @@
+import { portraitFields, jewelFields, jewels } from "./portrait-panel.js";
 import { salon } from "./salon.js";
 import {
   LayoutGrid,
@@ -101,7 +102,7 @@ export function toolIndex() {
           Mouth: "lips",
           Hair: "haircut hairstyle fringe",
           Outfit: "clothing clothes",
-          Jewelry: "accessories",
+          Jewelry: "accessories eyeglasses frames necklaces earrings",
           Lingerie: "stockings bras underwear blush nightie babydolls",
           Jaw: "chin neck",
           "Facial hair": "beard mustache",
@@ -110,6 +111,16 @@ export function toolIndex() {
         }[tab],
       );
       const names = [
+        ...Object.values(portraitFields[tab] ?? {}),
+        ...(tab === "Jewelry"
+          ? [
+              ...Object.values(jewelFields).flatMap(Object.values),
+              ...Object.values(jewels).flatMap(Object.values),
+              "Decorative temples",
+              "Frame color",
+              "Metal color",
+            ]
+          : []),
         ...base.map((d) => d[0]),
         ...Object.values(detailGroups(tab, fields))
           .flat()
@@ -142,6 +153,10 @@ export function toolIndex() {
             "Flyaways",
             "Root depth",
             "Root color",
+            "Gray strands",
+            "Silver strands",
+            "Silver color",
+            "Gray color",
             "Highlight color",
             "Hair density",
             "Feathering",
@@ -175,6 +190,7 @@ export function toolIndex() {
       ];
       for (const n of new Set(names)) add(n, "focus");
       if (tab === "Face") {
+        add("Soft round · Mature", "presets", "mature portrait");
         add("Starting faces", "presets", "templates presets");
         add("Describe your character", "describe", "text description");
         add("Facial heritage", "blend", "blend");

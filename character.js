@@ -27,6 +27,8 @@ export function buildParams(data, catalog) {
     tissue,
     surface,
     portraits,
+    portrait,
+    adornments,
     stance,
     gusset,
     basics,
@@ -35,6 +37,8 @@ export function buildParams(data, catalog) {
   } = structuredClone(data);
   for (const k in defaults) delete p[k];
   dress(p);
+  if (portrait?.brows) p.eyebrows = "none";
+  if (p.eyes === "gray_green") p.eyes = "grey";
   if (Object.hasOwn(salon, p.hair)) p.hair = "none";
   if (p.hairTint && p.hairTint !== "#ffffff") p.hairColor = p.hairTint;
   if (p.breastSize != null) p.breastSize = clamp(p.breastSize);

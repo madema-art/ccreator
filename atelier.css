@@ -1624,3 +1624,7 @@ body.lighting :is(#inspector, #motionPanel) {
     gap: 8px;
   }
 }
+
+#inspector .gallery.jewelCards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

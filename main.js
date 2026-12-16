@@ -1,3 +1,9 @@
+import { portraitPanel, jewelryFit, resetPortrait } from "./portrait-panel.js";
+import { dressPortrait } from "./finery.js";
+import { isLayered, startCut } from "./pixie-cuts.js";
+import { fittingPreviews } from "./portrait-preview.js";
+import { upgradePortrait, backupEntry } from "./portrait-upgrade.js";
+import { roundPortrait } from "./round-profile.js";
 import { cutPanel } from "./cut.js";
 import { fineHairPanel, fineFields } from "./mesh-hair.js";
 import { detailGroups } from "./face-controls.js";
@@ -48,6 +54,8 @@ import {
 } from "./character.js";
 const data = {
   ...defaults,
+  portrait: {},
+  adornments: {},
   portraits: { a: 0, b: 1, target: "a", amount: 0 },
   layers: {},
   basics: { top: {}, bottom: {} },
@@ -155,7 +163,12 @@ const scene = new T.Scene(),
 const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 import { previewQueue } from "./previews.js";
-const previews = previewQueue(renderer, scene);
+const palettes = previewQueue(renderer, scene);
+const fittings = fittingPreviews(renderer, scene, galleryPortrait);
+function previews(hero, data) {
+  palettes(hero, data);
+  fittings(hero, data);
+}
 const canvas = renderer.domElement;
 stage.append(canvas);
 import { studioLights } from "./lighting.js";
@@ -287,6 +300,7 @@ async function update() {
       next.atlas.refit?.();
       delete next.atlas.refit;
       if (settings.outfit !== noClothing) drape(next, settings);
+      dressPortrait(next, settings);
       styleHair(next, settings);
       next.pose = stanceRig(next);
       next.pose(stance);
@@ -351,7 +365,9 @@ const menus = {
   Skin: {
     skin: ["Texture", catalog.skins.map((x) => x.id)],
   },
-  Eyes: { eyes: ["Iris color", catalog.eyes.map((x) => x.id)] },
+  Eyes: {
+    eyes: ["Iris color", ["gray_green", ...catalog.eyes.map((x) => x.id)]],
+  },
   Outfit: {
     outfit: [
       "Clothes",
@@ -390,6 +406,11 @@ function sync() {
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
+}
+try {
+  await upgradePortrait(localStorage, (file) => unpack(file, base));
+} catch (e) {
+  console.warn("Left existing portrait unchanged", e);
 }
 const session = restoreSession(base, steps, unpack);
 let initialId = session.file?.galleryId;
@@ -509,6 +530,10 @@ function gallery(parent, items, selected, pick) {
       const img = document.createElement("img");
       img.src = "/thumbs/" + id + ".webp";
       img.alt = "";
+      if (isLayered(id)) {
+        img.dataset.fitting = "hair";
+        img.dataset.item = id;
+      }
       b.append(img);
     }
     b.append(document.createTextNode(name));
@@ -665,7 +690,10 @@ function featurePicker(aside, fields, extra) {
     const option = options.find((x) => x.id === id);
     change(() => {
       for (const f of extra) f.reset();
-      if (option.eyebrows) data.eyebrows = option.eyebrows;
+      if (option.eyebrows) {
+        delete data.portrait.brows;
+        data.eyebrows = option.eyebrows;
+      }
       for (const [j, v] of option.values) fields[j].set(v);
     });
   });
@@ -770,7 +798,8 @@ function panel() {
         delete data.layers.lingerie;
         delete data.layers.finishes;
       }
-      if (tab === "Hair") data.hairDesign = {};
+      resetPortrait(tab, data);
+      if (tab === "Hair") startCut(data, data.hair);
       for (const k of fineFields[tab] ?? []) delete data.tissue[k];
       if (tab === "Pubic hair") delete data.surface.pubicHair;
       if (tab === "Shoes") data.shoeStyle = {};
@@ -820,6 +849,9 @@ function panel() {
       data.outfit === noClothing &&
       data.shoes === "none" &&
       !data.accessories.length &&
+      !data.adornments?.frame &&
+      !data.adornments?.chain &&
+      !data.adornments?.ear &&
       data.earrings === "none";
     const button = kit.button(
       layers,
@@ -866,6 +898,25 @@ function panel() {
   if (tab === "Face") {
     const start = kit.el(aside, "div", null, "faceStarts");
     const starter = ui(start, { change, remember, sync });
+    const apply = starter.button(start, "Soft round · Mature", () => {
+      if (!creations.backup(backupEntry(draft()))) return;
+      mode = "adjust";
+      change(() => Object.assign(data, roundPortrait(data)));
+      creations.save();
+      refresh.focus("head");
+    });
+    apply.className = "currentCut";
+    apply.setAttribute("aria-label", "Soft round · Mature");
+    const image = starter.el(apply, "img");
+    image.dataset.fitting = "profile";
+    image.alt = "";
+    apply.prepend(image);
+    starter.el(apply, "small", "Apply");
+    starter.el(
+      start,
+      "p",
+      "Smile, layered pixie and silver jewelry. Saves a backup in Gallery before applying.",
+    );
     description(starter.section("Describe your character"));
     heritagePanel(starter, data, portraits);
     presets(start);
@@ -1055,6 +1106,7 @@ function panel() {
     range.onchange = () => (editing = false);
     range.ondblclick = () => change(f.reset);
   }
+  portraitPanel(tab, kit, data);
   fields.forEach((f, i) => slider(f, i, i < visibleCount ? aside : details));
   if (fields.length > visibleCount) aside.append(details);
   let next = fields.length;
@@ -1085,9 +1137,12 @@ function panel() {
     });
   if (tab === "Pelvis")
     pelvisPanel(kit, data, refresh.focus, () => openTab("Pubic hair"));
-  fineHairPanel(tab, kit, data);
+  if (tab !== "Brows" || !data.portrait.brows) fineHairPanel(tab, kit, data);
   anatomyPanel(tab, kit, data);
-  if (tab === "Jewelry") jewelryPanel(kit, data);
+  if (tab === "Jewelry") {
+    jewelryFit(kit, data);
+    jewelryPanel(kit, data);
+  }
   if (tab === "Wardrobe")
     wardrobePanel(kit, data, gallery, (slot) =>
       slot === "Shoes" ? openTab("Shoes") : editPiece(slot, openTab),
@@ -1175,6 +1230,7 @@ function pickFeature(hit) {
     d = hero.height - point.y;
   let key = "Face";
   const material = hit.object.material.name;
+  if (hero.finery?.includes(hit.object)) return "Jewelry";
   if (hit.object === hero.drape) return "Lingerie";
   if (hit.object === hero.cups) return "Breasts";
   if (hit.object === hero.brief) return "Pelvis";
@@ -1299,6 +1355,7 @@ async function galleryPortrait(entry, liveOnly) {
     await bodyHair(model, settings);
     addVolume(model, settings.weight, settings);
     model.atlas.refit?.();
+    dressPortrait(model, settings);
     styleHair(model, settings);
     finishSkin(model, settings);
     studio.add(model.scene);
@@ -1525,7 +1582,10 @@ function guided() {
           detailGroups(key, groups[key].slice(1)),
         ).flat())
           field(desc).reset();
-        if (option.eyebrows) data.eyebrows = option.eyebrows;
+        if (option.eyebrows) {
+          delete data.portrait.brows;
+          data.eyebrows = option.eyebrows;
+        }
         option.values.forEach(([i, v]) => fields[i].set(v));
       };
     } else if (key === "Face") {

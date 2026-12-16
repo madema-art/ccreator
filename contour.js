@@ -311,6 +311,35 @@ export function refinePelvis(hero, settings, source) {
     }
   }
   geo.setIndex(index);
+  // Added vertices are below the head. Carry active expression deltas
+  // across the topology change and leave the new vertices at rest.
+  if (
+    settings.portrait &&
+    Object.keys(settings.portrait).length &&
+    original.morphAttributes.position
+  ) {
+    const active = mesh.morphTargetInfluences.flatMap((v, i) => (v ? [i] : []));
+    geo.morphTargetsRelative = original.morphTargetsRelative;
+    if (active.length)
+      for (const [k, targets] of Object.entries(original.morphAttributes)) {
+        geo.morphAttributes[k] = active.map((i) => {
+          const src = targets[i],
+            a = new Float32Array(count * src.itemSize);
+          a.set(src.array);
+          const attr = new T.BufferAttribute(a, src.itemSize);
+          attr.name = src.name;
+          return attr;
+        });
+      }
+    mesh.morphTargetInfluences = active.map(
+      (i) => mesh.morphTargetInfluences[i],
+    );
+    mesh.morphTargetDictionary = Object.fromEntries(
+      Object.entries(mesh.morphTargetDictionary)
+        .filter(([, i]) => active.includes(i))
+        .map(([key, i]) => [key, active.indexOf(i)]),
+    );
+  }
   mesh.geometry = geo;
   original.dispose();
   hero.refinedSkin = geo;
