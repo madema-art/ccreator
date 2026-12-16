@@ -1,3 +1,4 @@
+import { openHem } from "./open-hem.js";
 import { monsVertex } from "./mons.js";
 import { refinePelvis } from "./contour.js";
 import { tailor } from "./tailoring.js";
@@ -79,11 +80,14 @@ export async function bodyHair(hero, settings) {
     hero.params.top === "bikini_top" &&
     !json.materials.some((m) => m.name === "Bikini top");
   const brief = fittedBrief(settings, hero.params);
-  const missingBottom =
-    !brief &&
-    settings.outfit !== noClothing &&
-    hero.params.bottom === "bikini_bottom" &&
-    !json.materials.some((m) => m.name === "Bikini bottom");
+  // Complete outfits omit the separate bottom. Line open hems on the
+  // skin atlas so the base layer stays attached to the posed legs.
+  const lineBottom =
+    openHem(hero.params.outfit) ||
+    (!brief &&
+      settings.outfit !== noClothing &&
+      hero.params.bottom === "bikini_bottom" &&
+      !json.materials.some((m) => m.name === "Bikini bottom"));
   const tex = json.textures[skin.pbrMetallicRoughness.baseColorTexture.index];
   const image = json.images[tex.source];
   const original = json.bufferViews[image.bufferView];
@@ -197,7 +201,7 @@ export async function bodyHair(hero, settings) {
       const y = center(1),
         x = Math.abs(center(0));
       if (
-        (y < 0.62 ? missingBottom : missingTop) &&
+        (y < 0.62 ? lineBottom : missingTop) &&
         x < 0.149 &&
         y > 0.37 &&
         y < 0.79 &&

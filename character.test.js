@@ -313,7 +313,7 @@ test("each gluteal crease follows the hips and stays separate from the apron", (
   assert(profile(off, 0.05, 0, 0.1, 0.16)[1] < 0.16);
 });
 
-import { bindBottom, copyFittedBottom } from "./bikini.js";
+import { bindBottom, copyFittedGarment } from "./bikini.js";
 test("the waistband stretches with its skin anchors without changing the body", () => {
   const parts = [
     { material: 0, indices: [0, 1, 2, 1, 3, 2] },
@@ -403,7 +403,7 @@ test("the studio uses the fitted GLB panel with local triangle indices", () => {
   };
   const pos = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   const norm = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1];
-  assert(copyFittedBottom(mesh, model, () => [1, 2, 3], pos, norm));
+  assert(copyFittedGarment(mesh, model, () => [1, 2, 3], pos, norm));
   assert.deepEqual([...position.array], [7, 8, 9, 1, 2, 3, 4, 5, 6]);
   assert.deepEqual([...normal.array], [0, 0, 1, 1, 0, 0, 0, 1, 0]);
 });
@@ -1519,4 +1519,79 @@ test("find includes every region, individual controls and deep refinements", () 
         (i) => i.tab === tab && i.title === title && i.action === "focus",
       ),
     );
+});
+
+import { clearSkirt, openHem, fanSkirt } from "./open-hem.js";
+
+test("complete dresses and skirt suits have a lining, trousers and layered looks keep their masks", () => {
+  for (const { id, name } of catalog.outfits)
+    assert.equal(
+      openHem(id),
+      /dress|gown|skirt|tunic|kimono/i.test(name) ||
+        id === "female_elegantsuit01",
+      id,
+    );
+  assert.equal(openHem("none"), false);
+});
+
+test("the skirt clears the hips, hangs below the fold and ignores hands", () => {
+  const pos = [
+    0, 0.5, 0.2, 0, 0.5, -0.2, 0.2, 0.5, 0, -0.2, 0.5, 0, 0.55, 0.5, 0, 0, 0.5,
+    0.15, 0.14, 0.37, 0, 0.25, 0.7, 0, 0.3, 0.4, 0,
+  ];
+  const rest = pos.slice();
+  clearSkirt(
+    pos,
+    rest,
+    [0, 1, 2, 3, 4],
+    [5, 6, 7, 8, 5],
+    1,
+    0.5,
+    (i) => i === 4,
+  );
+  assert.deepEqual(pos.slice(0, 15), rest.slice(0, 15));
+  assert(pos[17] > 0.2 && pos[17] < 0.22);
+  assert(pos[18] > 0.18 && pos[18] < 0.22);
+  assert.deepEqual(pos.slice(21), rest.slice(21));
+});
+
+test("the hem opens symmetrically and resets without modifying the exported rig", () => {
+  const geometry = new BufferGeometry();
+  const points = new Float32BufferAttribute(
+    [-0.15, 0.2, 0, 0.15, 0.2, 0, 0.1, 0.7, 0],
+    3,
+  );
+  const joints = new Uint16BufferAttribute(
+    [1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0],
+    4,
+  );
+  geometry.setAttribute("position", points);
+  geometry.setAttribute("skinIndex", joints);
+  geometry.setAttribute(
+    "skinWeight",
+    new Float32BufferAttribute([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 4),
+  );
+  geometry.setIndex([0, 1, 2]);
+  const mesh = {
+    geometry,
+    isSkinnedMesh: true,
+    material: { name: "Outfit" },
+    skeleton: { bones: [{ name: "Hips", position: { y: 0.5 } }] },
+  };
+  const hero = {
+    height: 1,
+    params: { outfit: "toigo_dress_with_tiered_skirt" },
+    scene: { traverse: (fn) => fn(mesh) },
+  };
+  fanSkirt(hero);
+  const { position, skinIndex } = geometry.attributes;
+  hero.poseSkirt(1);
+  assert(position.getX(0) < points.getX(0));
+  assert.equal(position.getX(0), -position.getX(1));
+  assert.equal(position.getX(2), points.getX(2));
+  assert.equal(skinIndex.getX(0), 0);
+  assert.equal(joints.getX(0), 1);
+  hero.poseSkirt(0.5);
+  hero.poseSkirt(0);
+  assert.deepEqual(position.array, points.array);
 });

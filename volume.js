@@ -1,12 +1,14 @@
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
 import { deformation, refitRig } from "./tissue.js";
-import { bindBottom, copyFittedBottom } from "./bikini.js";
+import { openHem, clearSkirt, skirtNormals } from "./open-hem.js";
+import { bindBottom, copyFittedGarment } from "./bikini.js";
 import { thighFolds } from "./folds.js";
 import { heelStyle } from "./intimates.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
+  const lined = openHem(hero.params?.outfit);
   const tissue = deformation(settings.tissue);
   const heel = heelStyle(settings);
   const shape = { ...defaults, ...settings };
@@ -19,6 +21,7 @@ export function addVolume(hero, weight, settings = {}) {
   const folds = thighFolds(shape, weight, seatSize);
   if (folds.apronFit) hero.apron = folds;
   if (
+    !lined &&
     !heel &&
     !folds.active &&
     !tissue.active &&
@@ -198,7 +201,7 @@ export function addVolume(hero, weight, settings = {}) {
   function warp(pos, norm, bounds, mesh) {
     const cloth =
       panels.length && (bounds || garmentMaterial(mesh.material.name));
-    const rest = cloth && pos.slice();
+    const rest = (cloth || (lined && bounds)) && pos.slice();
     const q = [],
       dx = [],
       dy = [],
@@ -255,6 +258,38 @@ export function addVolume(hero, weight, settings = {}) {
     }
     if (!bounds) return;
     fitBottom?.(pos, norm);
+    if (lined) {
+      const find = (name) =>
+        json.meshes[0].primitives.find(
+          (p) => json.materials[p.material].name === name,
+        );
+      const skin = find("Skin"),
+        skirt = find("Outfit");
+      if (skin && skirt) {
+        const arms = json.skins[0].joints.map((id) =>
+          /Hand|Arm|Shoulder/.test(json.nodes[id].name),
+        );
+        const a = json.accessors[attrs.JOINTS_0],
+          buf = json.bufferViews[a.bufferView];
+        const joints = new (
+          a.componentType === 5121 ? Uint8Array : Uint16Array
+        )(
+          bytes.buffer,
+          bytes.byteOffset + bin + (buf.byteOffset || 0) + (a.byteOffset || 0),
+          a.count * 4,
+        );
+        clearSkirt(
+          pos,
+          rest,
+          indices(skin),
+          indices(skirt),
+          h,
+          hipHeight,
+          (id) => arms[joints[id * 4]],
+        );
+        skirtNormals(pos, norm, indices(skirt), h, hipHeight);
+      }
+    }
     bounds.min = [Infinity, Infinity, Infinity];
     bounds.max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < pos.length; i += 3) {
@@ -277,7 +312,10 @@ export function addVolume(hero, weight, settings = {}) {
         normal.array.set(norm);
         if (packedUV && o.geometry.attributes.uv)
           o.geometry.attributes.uv.array.set(packedUV);
-      } else if (!fitBottom || !copyFittedBottom(o, json, indices, pos, norm)) {
+      } else if (
+        !(fitBottom || lined) ||
+        !copyFittedGarment(o, json, indices, pos, norm)
+      ) {
         warp(position.array, normal.array, null, o);
       }
     }

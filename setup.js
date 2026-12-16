@@ -1,3 +1,4 @@
+import { openHem } from "./open-hem.js";
 import { cupRise, cupRow } from "./cup-fit.js";
 import { cpSync } from "node:fs";
 cpSync("node_modules/ara3d-data/assets", "public/assets", { recursive: true });
@@ -123,9 +124,23 @@ replaceOnce(
   "m=R(.8)*Math.sin(Math.PI*l)*(d-.5)*2",
   "m=R(.8+2.6*t.support)*Math.sin(Math.PI*l)*(d-.5)*2",
 );
+const inline = (fn) =>
+  JSON.stringify(fn.toString().replace(/\s+/g, " ")).slice(1, -1);
+// With an open hem the legs and pelvis are visible from below. Keep
+// those vertices up to 10 cm above the hip joint (Ara uses decimetres).
+// Retain the original torso, footwear and headwear masks.
+replaceOnce(
+  "if(b){let e=new Uint8Array(I.length),t=new Uint8Array(I.length);for(let t of b.arrays.deleteVerts)e[t]=1;",
+  `const lined=b&&(${inline(openHem)})(t.outfit),waist=lined?Xe(A,oe,ne,e.base.meta.joints).L.hipY+1:0;` +
+    "if(b){let e=new Uint8Array(I.length),t=new Uint8Array(I.length);for(let t of b.arrays.deleteVerts)if(!lined||A[t*3+1]>waist)e[t]=1;",
+);
+replaceOnce(
+  "Se.push([Ne,{...c,name:`Outfit`,...d}])",
+  "Se.push([Ne,{...c,name:`Outfit`,...d,doubleSided:lined||c.doubleSided}])",
+);
+
 // Fit the curved hem before surface projection so the trim, bridge, and
 // side ties are all built from the same fitted boundary as the cup.
-const inline = (fn) => fn.toString().replace(/\s+/g, " ");
 insertAfter(
   "for(let e of i){ig(a,e);e.support=Math.max(0,t.number-1)/100}",
   `for(const panel of i)panel.rise=(${inline(cupRise)})(n.L.neckY,n.L.hipY,panel.nipple[1]);`,

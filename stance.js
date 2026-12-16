@@ -1,3 +1,4 @@
+import { fanSkirt } from "./open-hem.js";
 import { tissueRegions } from "./mons.js";
 import { wear } from "./intimates.js";
 import { Quaternion, Vector3 } from "three";
@@ -42,6 +43,7 @@ export function anchorShoes(scene) {
 // intact for export, and counter-rotate each ankle to preserve shoe pitch.
 export function stanceRig(hero) {
   anchorShoes(hero.scene);
+  fanSkirt(hero);
   const sides = ["Left", "Right"]
     .map((side, i) => {
       const thigh = hero.scene.getObjectByName(side + "UpLeg");
@@ -93,6 +95,7 @@ export function stanceRig(hero) {
     });
     hero.poseSkin?.(amount);
     hero.poseBrief?.(amount);
+    hero.poseSkirt?.(amount);
   };
 }
 

@@ -98,9 +98,14 @@ export function bindBottom(json, indices, pos, h, hip, strength) {
 
 // Ara splits the packed GLB into material-local vertex buffers for the
 // editor. The triangle order is shared, even when the vertex IDs differ.
-export function copyFittedBottom(mesh, json, indices, pos, norm) {
+export function copyFittedGarment(mesh, json, indices, pos, norm) {
   const name = mesh.material?.name;
-  if (name !== "Bikini bottom" && name !== "Bikini waist ties") return false;
+  if (
+    name !== "Bikini bottom" &&
+    name !== "Bikini waist ties" &&
+    name !== "Outfit"
+  )
+    return false;
   const {
     index,
     attributes: { position, normal },
