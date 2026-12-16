@@ -2601,3 +2601,52 @@ test("Dance mixes cover the entire library, repeat and seek by song beat", async
     );
   }
 });
+
+import { scanMusic } from "./music-library.js";
+test("Music library scans subfolders in natural order and only reads names", async () => {
+  const file = (name) => ({
+    name,
+    kind: "file",
+    getFile() {
+      throw Error("unexpected audio read");
+    },
+  });
+  const folder = (name, entries) => ({
+    name,
+    kind: "directory",
+    async *values() {
+      yield* entries;
+    },
+  });
+  const dir = folder("Music", [
+    file("Track 11.MP3"),
+    file("Track 2.mp3"),
+    file("cover.jpg"),
+    folder("Mixes", [
+      file("Track 2.mp3"),
+      file("Remix.ogg"),
+      file("not.wav.exe"),
+    ]),
+    {
+      name: "Offline",
+      kind: "directory",
+      values() {
+        throw Error("drive disconnected");
+      },
+    },
+    file("song.flac"),
+  ]);
+  const { tracks, skipped } = await scanMusic(dir);
+  assert.equal(skipped, 1);
+  assert.deepEqual(
+    tracks.map((t) => t.path + t.name),
+    [
+      "song.flac",
+      "Track 2.mp3",
+      "Track 11.MP3",
+      "Mixes/Remix.ogg",
+      "Mixes/Track 2.mp3",
+    ],
+  );
+  assert.deepEqual((await scanMusic(dir, () => true)).tracks, []);
+});

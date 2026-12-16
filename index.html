@@ -123,6 +123,33 @@
         <i data-lucide="disc-3"></i>Disco
       </button>
       <section id="nightclub" hidden aria-label="Discothèque scene">
+        <dialog id="musicLibrary" aria-labelledby="musicTitle">
+          <div class="songHead">
+            <div>
+              <small id="folderName">Local music</small>
+              <h2 id="musicTitle">Music library</h2>
+            </div>
+            <button id="closeMusic" aria-label="Close music library">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <div class="songActions">
+            <button id="allowMusic" hidden>Allow access</button>
+            <button id="connectMusic">Connect folder</button>
+            <button id="chooseSingle">Choose file</button>
+            <button id="forgetMusic" hidden>Forget folder</button>
+          </div>
+          <input
+            type="search"
+            placeholder="Search songs and folders"
+            aria-label="Search songs and folders"
+            id="songFilter"
+            hidden
+          />
+          <p id="folderInfo" role="status"></p>
+          <div id="songList"></div>
+          <button id="moreSongs" hidden>Show more</button>
+        </dialog>
         <div class="clubTop">
           <div>
             <small>FORMA　 /　 SCENE 01</small>

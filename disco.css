@@ -393,3 +393,109 @@ main.onStage #targetHint {
     bottom: 8px;
   }
 }
+
+#musicLibrary {
+  pointer-events: auto;
+  width: min(510px, 94vw);
+  padding: clamp(16px, 3vw, 28px);
+  background: linear-gradient(145deg, #241c36, #110f22 62%);
+  border: 1px solid #ffffff30;
+  color: white;
+  max-height: 88dvh;
+  box-shadow: 0 30px 120px #05031990;
+}
+#musicLibrary::backdrop {
+  background: #0d081b85;
+  backdrop-filter: blur(10px);
+}
+#musicLibrary .songHead,
+#musicLibrary .songActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#musicLibrary .songHead > div {
+  max-width: 80%;
+}
+#musicLibrary h2 {
+  margin: 6px 0 18px;
+}
+#musicLibrary #folderName {
+  color: var(--gold);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#musicLibrary .songActions {
+  justify-content: start;
+}
+#musicLibrary button {
+  background: #ffffff0a;
+  border: 1px solid #ffffff20;
+  height: 36px;
+  font-size: 12px;
+  padding-inline: 13px;
+}
+#musicLibrary #closeMusic {
+  padding: 0;
+  width: 36px;
+}
+#musicLibrary #connectMusic,
+#musicLibrary #allowMusic {
+  color: #11212b;
+  background: var(--gold);
+}
+#musicLibrary #forgetMusic {
+  background: none;
+  border: 0;
+  color: #d3c8e7;
+}
+#musicLibrary #folderInfo {
+  color: #c5bbd8;
+  line-height: 1.6;
+  margin: 15px 0 2px;
+}
+#songFilter {
+  width: 100%;
+  margin-top: 18px;
+  padding: 10px 12px;
+  border: 1px solid #ffffff32;
+  background: #0807126e;
+  border-radius: 10px;
+}
+#songList {
+  max-height: 42dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#musicLibrary #songList button {
+  width: 100%;
+  height: auto;
+  border: 0;
+  border-radius: 8px;
+  display: block;
+  text-align: left;
+  padding: 10px 12px;
+  margin-top: 5px;
+}
+#musicLibrary #songList button:hover,
+#musicLibrary button:hover {
+  background: #443752;
+}
+#musicLibrary #songList small {
+  letter-spacing: normal;
+  text-transform: none;
+  margin-top: 3px;
+  color: #b8afcc;
+}
+#songList :is(span, small) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#musicLibrary #moreSongs {
+  margin: 10px auto 0;
+}

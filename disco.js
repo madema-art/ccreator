@@ -1,3 +1,4 @@
+import { musicLibrary } from "./music-library.js";
 import { clips, collections } from "./pole-moves.js";
 import { discoRoom } from "./disco-room.js";
 import { dancer, danceFrame, floorMoves } from "./disco-dance.js";
@@ -58,7 +59,8 @@ export function disco({
     hud.classList.remove("quiet");
     if (music && playing && !status.textContent)
       timer = setTimeout(() => {
-        if (!hud.matches(":focus-within")) hud.classList.add("quiet");
+        if (!library.open && !hud.matches(":focus-within"))
+          hud.classList.add("quiet");
         else reveal();
       }, 3200);
   }
@@ -200,12 +202,15 @@ export function disco({
     bpm.value = tempo;
   };
   $("tapDance").onclick = tap;
-  $("pickSong").onclick = () => picker.click();
+  const library = musicLibrary(picker, load);
   picker.onchange = () => {
     const file = picker.files[0];
     picker.value = "";
     $("pickSong").blur();
-    if (file && show) load(file);
+    if (file && show) {
+      library.close();
+      load(file);
+    }
   };
   play.onclick = () => playback(!playing);
   seek.oninput = () => {
@@ -271,6 +276,7 @@ export function disco({
     cancelAnimationFrame(frame);
     clearTimeout(timer);
     playing = false;
+    library.close();
     unload();
     show.performer.dispose();
     show.room.dispose();
@@ -295,6 +301,7 @@ export function disco({
   document.addEventListener("keydown", (e) => {
     if (!show) return;
     reveal();
+    if (library.open) return;
     if (e.key === "Escape") close();
     if (
       e.target.matches("input,button,select") ||
