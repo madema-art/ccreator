@@ -1,4 +1,4 @@
-import { patchVertex, pelvisScale } from "./grooming.js";
+import { monsVertex } from "./mons.js";
 import { refinePelvis } from "./contour.js";
 import { tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
@@ -144,25 +144,16 @@ export async function bodyHair(hero, settings) {
     const arm = json.skins[0].joints.map((id) =>
       /Arm|Hand|Shoulder/.test(json.nodes[id].name),
     );
-    const legs = json.skins[0].joints.map((id) => {
-      const name = json.nodes[id].name;
-      return name === "LeftUpLeg" ? 1 : name === "RightUpLeg" ? -1 : 0;
-    });
-    const scale = pelvisScale(idx, pos, hero.height, hip);
+    const legs = json.skins[0].joints.map((id) =>
+      /^(Left|Right)UpLeg$/.test(json.nodes[id].name),
+    );
     const patch = new Map();
     function hairVertex(i) {
       if (!patch.has(i)) {
-        let balance = 0,
-          leg = 0;
-        for (let j = i * 4; j < i * 4 + 4; j++) {
-          const influence = legs[joints[j]] * weights[j];
-          balance += influence;
-          leg += Math.abs(influence);
-        }
-        patch.set(
-          i,
-          patchVertex(i, pos, uv, hero.height, hip, balance, leg, scale),
-        );
+        let leg = 0;
+        for (let j = i * 4; j < i * 4 + 4; j++)
+          if (legs[joints[j]]) leg += weights[j];
+        patch.set(i, monsVertex(uv[2 * i], uv[2 * i + 1], leg));
       }
       return patch.get(i);
     }
@@ -217,18 +208,14 @@ export async function bodyHair(hero, settings) {
           continue;
       }
       const z = center(2);
+      // Broad culling only. Membership and placement come from skin landmarks.
       if (
-        x < 0.071 &&
-        y - hip > -0.098 &&
-        y - hip < 0.06 &&
-        (z > 0.03 || (z > -0.043 && y - hip < -0.018)) &&
+        x < 0.12 &&
+        Math.abs(y - hip) < 0.14 &&
         armWeight(a) + armWeight(b) + armWeight(c) < 0.5
       ) {
-        hero.atlas.hairPatch.push([
-          hairVertex(a),
-          hairVertex(b),
-          hairVertex(c),
-        ]);
+        const face = [hairVertex(a), hairVertex(b), hairVertex(c)];
+        if (face.every(Boolean)) hero.atlas.hairPatch.push(face);
       }
       if (y < 0.83 && y > 0.02 && i % 6 === 0) {
         const zone =

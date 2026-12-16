@@ -1,3 +1,4 @@
+import { monsPad } from "./mons.js";
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 
@@ -115,6 +116,10 @@ export function refinePelvis(hero, settings, source) {
       points.push(point);
       seams.set(key, point);
     }
+    point.pad = Math.max(
+      point.pad ?? 0,
+      monsPad(tex.x, tex.y, settings.tissue, settings.gender ?? 0),
+    );
     return { point, tex };
   }
   let span = 0.06;
@@ -205,8 +210,9 @@ export function refinePelvis(hero, settings, source) {
   for (const v of points) {
     const { y, z } = v.r;
     const d = H * relief(v.x, y, z, span, strength);
-    v.p.y -= d;
-    v.p.z += d * 0.28;
+    const pad = H * v.pad;
+    v.p.y -= d + pad * 0.9;
+    v.p.z += d * 0.28 + pad * 0.38;
   }
   const edge = new T.Vector3(),
     cross = new T.Vector3();

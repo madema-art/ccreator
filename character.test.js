@@ -1141,13 +1141,8 @@ test("heel and sole vertices follow their own foot without changing the exported
     assert.equal(geometry.attributes.skinIndex, original);
 });
 
-import {
-  pelvisScale,
-  moundFit,
-  patchVertex,
-  paintGroom,
-  cuts as grooms,
-} from "./grooming.js";
+import { monsVertex, monsPad } from "./mons.js";
+import { moundFit, paintGroom, cuts as grooms } from "./grooming.js";
 test("pubic hair settings round trip independently and old saves stay unchanged", () => {
   const base = { ...initial, surface: {} };
   assert.deepEqual(unpack(preset(initial, "Before"), base).data, base);
@@ -1226,11 +1221,10 @@ test("groom samples are stable between edits and limited to the chosen area", ()
 });
 
 test("groom follows the underside across the UV seam and stops before the seat", () => {
-  // A flat section has no projected vertical area from the front.
-  const row = (z, v, leg = 0) =>
-    [-0.012, 0.012].map((x, i) =>
-      patchVertex(0, [x, 0.444, z], [0.2 + 0.12 * i, v], 1, 0.5, 0, leg),
-    );
+  const row = (v, leg = 0) =>
+    [765, 793].map((u) => monsVertex(u / 2048, v / 2048, leg));
+  const rear = (x, y) =>
+    [x, 1558.66 - x].map((u) => monsVertex(u / 2048, y / 2048));
   function panel(a, b) {
     return [
       [a[0], a[1], b[1]],
@@ -1255,11 +1249,12 @@ test("groom follows the underside across the UV seam and stops before the seat",
     paintGroom(ctx, triangles, { style: "Full", ...options });
     return n;
   }
-  const seam = row(0.004, 0.4);
-  const other = row(0.004, 0.7);
-  assert.equal(seam[0][1], other[0][1]);
-  const before = panel(row(0.033, 0.2), seam);
-  const after = panel(other, row(-0.018, 0.85));
+  const seam = row(1265.59);
+  const other = rear(227.86, 1125.31);
+  assert(Math.abs(seam[0][1] - other[0][1]) < 0.002);
+  // The front extends to row 1240 at the default position. Isolate the path.
+  const before = panel(row(1242), seam);
+  const after = panel(other, rear(248, 1115));
   for (const part of [before, after]) {
     assert(count(part) > 100);
     assert.equal(count(part, { perineum: 0 }), 0);
@@ -1267,46 +1262,40 @@ test("groom follows the underside across the UV seam and stops before the seat",
     assert(count(part, { perineum: 0.4 }) < count(part));
     assert(count(part, { position: 1 }) > 0);
   }
-  assert.equal(count(panel(row(-0.04, 0.3), row(-0.06, 0.5))), 0);
-  assert.equal(count(panel(row(0.026, 0.3, 0.78), row(0.005, 0.5, 0.82))), 0);
+  assert.equal(count(panel(rear(277, 1100), rear(290, 1085))), 0);
+  assert.equal(count(panel(row(1234, 0.78), row(1265, 0.82))), 0);
 });
 
-test("large-body grooming stays below the apron through the full Position range", () => {
-  const fit = moundFit({ ...defaults, weight: 1.8, hang: 1 });
+test("the mound has its own relief independent of the abdominal surface and hair", () => {
+  const at = (u, v, tissue = {}) => monsPad(u / 2048, v / 2048, tissue, 0);
+  assert(at(779, 1224) > at(779, 1195));
+  assert.equal(at(779, 1160), 0);
+  assert.equal(at(779, 1266), 0);
+  assert.equal(at(830, 1224), 0);
+  assert(
+    at(779, 1224, { "Mons fullness": 1 }) >
+      at(779, 1224, { "Mons fullness": 0 }),
+  );
+  assert(
+    at(812, 1224, { "Mons width": 1 }) > at(812, 1224, { "Mons width": 0 }),
+  );
+  assert.equal(at(779, 1224, { "Belly overhang": 1 }), at(779, 1224));
+});
+
+test("the largest female groom stays on the mound at every Position", () => {
+  const fit = moundFit({
+    ...defaults,
+    weight: 1.7,
+    hang: 0.5,
+    tissue: { "Abdominal apron": 1, "Belly overhang": 1 },
+  });
   assert.equal(fit, 1);
   assert.equal(moundFit({ ...defaults, weight: 0.48 }), 0);
-  // A broad overhang followed by several rows at practically the same height.
   const rows = [
-    [0.012, 0.142],
-    [-0.016, 0.125],
-    [-0.028, 0.117],
-    [-0.036, 0.114],
-    [-0.043, 0.109],
-    [-0.049, 0.102],
-    [-0.055, 0.088],
-    [-0.056, 0.081],
-    [-0.056, 0.072],
-    [-0.055, 0.062],
-    [-0.056, 0.052],
-    [-0.057, 0.039],
+    1070, 1122, 1151, 1170, 1183, 1195, 1210, 1224, 1236, 1248, 1257, 1266,
   ];
-  const pos = rows.flatMap(([y, z]) => [0, y, z]);
-  const scale = pelvisScale(rows.keys(), pos, 1, 0);
-  assert(scale > 0.5 && scale < 0.6);
-  assert.equal(pelvisScale([], [], 1, 0), 1);
-  const points = rows.map(([y, z], i) =>
-    [-0.032, 0.032].map((x, j) =>
-      patchVertex(
-        0,
-        [x, y, z],
-        [j * 0.2 + 0.3, 0.1 + i * 0.04],
-        1,
-        0,
-        0,
-        0.18,
-        scale,
-      ),
-    ),
+  const points = rows.map((v) =>
+    [728, 830].map((u) => monsVertex(u / 2048, v / 2048, 0.18)),
   );
   const faces = points.slice(1).flatMap(([c, d], i) => {
     const [a, b] = points[i];
@@ -1315,26 +1304,24 @@ test("large-body grooming stays below the apron through the full Position range"
       [a, d, c],
     ];
   });
-  assert(points[9][0][1] < points[7][0][1] - 0.005);
-  const sample = (style, position) => {
+  function sample(style, position) {
     const roots = [];
     const ctx = {
-      canvas: { width: 1000, height: 1000 },
+      canvas: { width: 2048, height: 2048 },
       save() {},
       restore() {},
       beginPath() {},
       moveTo(u, v) {
-        roots.push((v - 100) / 40);
+        roots.push(v);
       },
       bezierCurveTo() {},
       stroke() {},
     };
     paintGroom(ctx, faces, { style, position, width: 1, perineum: 0 }, fit);
     assert(roots.length > 60);
-    // Row 2 is still above the crease. Row 3 is below it.
-    assert(roots.every((row) => row > 2.4));
+    assert(roots.every((v) => v >= 1195 && v <= 1266));
     return roots.reduce((a, b) => a + b) / roots.length;
-  };
+  }
   for (const style of Object.keys(grooms).filter((k) => grooms[k])) {
     const middle = sample(style, 0.5);
     assert(sample(style, 0) > middle && middle > sample(style, 1), style);

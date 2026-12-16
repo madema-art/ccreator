@@ -1081,7 +1081,11 @@ function panel() {
       history.findLast((item) => item.outfit !== noClothing),
       () => refresh.focus("chest"),
     );
-  if (tab === "Pubic hair") groomingPanel(kit, data, refresh.focus);
+  if (tab === "Pubic hair")
+    groomingPanel(kit, data, refresh.focus, () => {
+      openTab("Pelvis");
+      $("#pubic-mound").scrollIntoView({ block: "start" });
+    });
   if (tab === "Pelvis") {
     kit.button(aside, "Edit pubic hair", () =>
       openTab("Pubic hair"),

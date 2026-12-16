@@ -95,15 +95,16 @@ export function stanceRig(hero) {
   };
 }
 
-export const pelvisFields = [
-  "Pelvic contour",
-  "Mons fullness",
-  "Mons width",
-  "Mons projection",
-  "Pelvic softness",
-  "Upper inner thighs",
-  "Inner thigh crease",
-];
+const pelvisSections = {
+  "Pubic mound": ["Mons fullness", "Mons width", "Mons projection"],
+  "Pelvis & upper thighs": [
+    "Pelvic contour",
+    "Pelvic softness",
+    "Upper inner thighs",
+    "Inner thigh crease",
+  ],
+};
+export const pelvisFields = Object.values(pelvisSections).flat();
 export function pelvisPanel(
   { root, el, control, button, change },
   data,
@@ -148,6 +149,9 @@ export function pelvisPanel(
   el(root, "p", "Preview pose only. GLB exports keep the neutral rig.");
   el(root, "h3", "Underwear fit");
   control(root, data, "gusset", "Gusset width");
-  el(root, "h3", "Pelvis & upper thighs");
-  for (const k of pelvisFields) control(root, data.tissue, k, k);
+  for (const [section, fields] of Object.entries(pelvisSections)) {
+    const heading = el(root, "h3", section);
+    if (section === "Pubic mound") heading.id = "pubic-mound";
+    for (const k of fields) control(root, data.tissue, k, k);
+  }
 }

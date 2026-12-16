@@ -1,8 +1,7 @@
-import { apronCrease, thighFolds } from "./folds.js";
+import { thighFolds } from "./folds.js";
 import { defaults as shapeDefaults } from "./shaping.js";
 
-// Hair coordinates are fractions of standing height relative to the hip joint.
-// The same strokes paint the isolated sample and the original skin UV islands.
+// The sample and the skin chart use the same local mound coordinates.
 export const cuts = {
   None: null,
   Natural: {
@@ -69,7 +68,7 @@ function front(x, y, g) {
   if (t <= 0 || t >= 1) return 0;
   const half = strip
     ? 0.002 + 0.02 * g.width
-    : (0.007 + 0.044 * g.width) * (1 - 0.23 * g.fit);
+    : (0.007 + 0.044 * g.width) * (1 - 0.1 * g.fit);
   const u = Math.abs(x) / half;
   const shape = strip
     ? 1
@@ -90,8 +89,8 @@ function smooth(n) {
   return t * t * (3 - 2 * t);
 }
 
-// Both the editor sample and the texture use the same range. Move the
-// entire patch below a pronounced fold, including the top of the Full cut.
+// A change of build can narrow the available region but cannot move the
+// upper limit onto the abdominal UV rows. Position slides inside that region.
 export function moundFit(data) {
   const { apronFit } = thighFolds(
     { ...shapeDefaults, ...data },
@@ -101,14 +100,10 @@ export function moundFit(data) {
   return Math.max(smooth(apronFit / 0.5), smooth((data.weight - 0.8) / 0.75));
 }
 function placeGroom(g, fit) {
-  const full = g.style === "Full";
-  const lower = -0.042 + (g.position - 0.5) * 0.035;
-  const span = full ? 0.055 : 0.046;
-  const fittedSpan = full ? 0.036 : 0.031;
-  const top = apronCrease(0) - 0.005 - 0.017 * (1 - g.position);
+  const top = -0.025 - 0.026 * fit - (0.023 - 0.006 * fit) * (1 - g.position);
   g.fit = fit;
-  g.span = span + fit * (fittedSpan - span);
-  g.lower = lower + fit * (top - fittedSpan - lower);
+  g.span = (g.style === "Full" ? 0.044 : 0.038) - 0.014 * fit;
+  g.lower = top - g.span;
   g.join = g.lower + 0.42 * g.span;
 }
 
@@ -133,48 +128,6 @@ function coverage(x, y, g) {
   return Math.max(mound, path);
 }
 
-// Deep bodies project much farther forward. Normalize the front radius
-// against the centreline at the fold so a horizontal underside still spans
-// a useful range of angular coordinates. Leave the rear arc unchanged.
-export function pelvisScale(indices, pos, height, hip) {
-  let sum = 0,
-    weight = 0;
-  for (const i of indices) {
-    const x = Math.abs(pos[i * 3] / height);
-    if (x > 0.006) continue;
-    const d = Math.abs(pos[i * 3 + 1] / height - hip - apronCrease(x));
-    const z = pos[i * 3 + 2] / height;
-    if (d > 0.014 || z <= 0) continue;
-    const w = (1 - x / 0.006) * (1 - d / 0.014);
-    sum += z * w;
-    weight += w;
-  }
-  return weight ? Math.min(1, (0.064 * weight) / sum) : 1;
-}
-
-// Unroll the rest surface around the hip axis. The angular coordinate
-// continues through horizontal triangles where a front projection collapses.
-// Leg weights separate touching thighs without relying on the preview pose.
-export function patchVertex(
-  i,
-  pos,
-  uv,
-  height,
-  hip,
-  balance = 0,
-  leg = 0,
-  scale = 1,
-) {
-  const x = pos[3 * i] / height,
-    y = pos[3 * i + 1] / height - hip,
-    depth = pos[3 * i + 2] / height,
-    z = depth > 0 ? depth * scale : depth;
-  const turn = smooth((0.061 - z) / 0.027);
-  const arc = -0.066 * Math.atan2(Math.max(0.001, -y), z);
-  const along = y + (arc - y) * turn;
-  const across = x + 0.025 * balance * smooth((-along - 0.029) / 0.036);
-  return [across, along, uv[2 * i], uv[2 * i + 1], leg, apronCrease(x) - y];
-}
 export function paintGroom(ctx, triangles, settings, fit = 0) {
   const cut = cuts[settings?.style];
   if (!cut || !triangles?.length) return;
@@ -219,13 +172,7 @@ export function paintGroom(ctx, triangles, settings, fit = 0) {
       const curl = (rand() - 0.5) * 2 * g.curl;
       const alpha = 0.48 + rand() * 0.48;
       const leg = (a[4] ?? 0) * (1 - m - n) + (b[4] ?? 0) * m + (c[4] ?? 0) * n;
-      // Reject roots on the apron itself, even if a folded triangle projects
-      // onto the same arc as the mound. Keep the edge soft on partial folds.
-      const below =
-        (a[5] ?? 1) * (1 - m - n) + (b[5] ?? 1) * m + (c[5] ?? 1) * n;
-      const fade =
-        (1 - smooth((leg - 0.37) / 0.21)) *
-        smooth((below + (1 - fit) * 0.065 - 0.002) / 0.007);
+      const fade = 1 - smooth((leg - 0.37) / 0.21);
       if (threshold >= coverage(x, y, g) * fade) continue;
       const u = a[2] * width + du * m + eu * n,
         v = a[3] * height + dv * m + ev * n;
@@ -261,6 +208,7 @@ export function groomingPanel(
   { root, button, el, change, control },
   data,
   focus,
+  editMound,
 ) {
   const current = data.surface.pubicHair;
   const style = current?.style ?? "None";
@@ -304,11 +252,12 @@ export function groomingPanel(
   el(
     root,
     "p",
-    "Lower Position moves the patch toward the underside. Set Perineum coverage to 0 for front only. Clothing and folds can hide the hair.",
+    "Position follows the pubic mound. Lower values move the patch toward the underside. Clothing and folds can hide the hair.",
   );
   const views = el(root, "div", null, "chips");
   button(views, "Focus pelvis", () => focus("pelvis"));
   button(views, "Underside", () => focus("underside"));
+  button(views, "Edit mound", editMound);
   for (const [key, title] of Object.entries({
     position: "Position",
     perineum: "Perineum coverage",
