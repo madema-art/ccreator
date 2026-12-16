@@ -1,12 +1,13 @@
 import { customRegions } from "./mons.js";
 import { basePieces, basicBrief } from "./basics.js";
-import { nightie, selection } from "./intimates.js";
+import { liquidSuit, nightie, selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
 
 // Fitted cuts follow the skinned surface, including the underside.
 // Explicit bikini selections keep their original cut at standard sizes.
 export function fittedBrief(data, params) {
   if (params.bottom !== "bikini_bottom" || data.outfit === noClothing) return;
+  if (liquidSuit(data, params)) return;
   const { bottom } = basePieces(data);
   if (bottom) return basicBrief(bottom);
   const chosen = selection(data, "brief");

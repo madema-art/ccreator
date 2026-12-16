@@ -1,4 +1,5 @@
 import { monsPad, moundProfile, monsVertex, regionalShape } from "./mons.js";
+import { splitSuit } from "./liquid.js";
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 
@@ -119,7 +120,7 @@ export function refinePelvis(hero, settings, source) {
       points.push(point);
       seams.set(key, point);
     }
-    if (local && point.depth == null) {
+    if ((local || source.suit) && point.depth == null) {
       const chart = monsVertex(tex.x, tex.y);
       if (chart) point.depth = -chart[1];
     }
@@ -249,6 +250,24 @@ export function refinePelvis(hero, settings, source) {
       if (v.depth == null) continue;
       v.p.y -= H * v.fade * local(v.spread, v.depth);
     }
+  // Pull a tension crease into the fitted fabric on the welded midline.
+  // The same vertex is shared by the two lower UV islands.
+  if (source.suit)
+    for (const v of points) {
+      if (v.depth == null) continue;
+      const width = 0.0048 + 0.0018 * smooth((v.depth - 0.06) / 0.035);
+      const load =
+        source.suit.tension *
+        v.fade *
+        bell((v.depth - 0.082) / 0.035) *
+        smooth((v.depth - 0.022) / 0.03);
+      const groove =
+        0.0068 * bell(v.spread / width) -
+        0.0016 * bell((Math.abs(v.spread) - 0.01) / 0.006);
+      const front = 1 - smooth((v.depth - 0.054) / 0.043);
+      v.p.z -= H * load * groove * front;
+      v.p.y += H * load * groove * (1 - 0.62 * front);
+    }
   const edge = new T.Vector3(),
     cross = new T.Vector3();
   for (const [a, b, c] of faces) {
@@ -342,6 +361,7 @@ export function refinePelvis(hero, settings, source) {
   }
   mesh.geometry = geo;
   original.dispose();
+  const panels = source.suit && splitSuit(mesh, H, blendWeights);
   hero.refinedSkin = geo;
   if (hero.atlas.fitted)
     hero.poseSkin = poseNormals(
@@ -354,5 +374,5 @@ export function refinePelvis(hero, settings, source) {
         strength: 0.72 * hero.apron.apronFit,
       },
     );
-  return { mesh, points, faces, span };
+  return { mesh, points, faces, span, panels };
 }

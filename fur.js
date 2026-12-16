@@ -7,7 +7,8 @@ import { basicFit } from "./basics.js";
 import { fitCups } from "./cups.js";
 import { applyMatte, matteAtlas, exportMatte } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
-import { legacyShoe } from "./intimates.js";
+import { dressSuit, exportSuit } from "./liquid.js";
+import { liquidSuit, legacyShoe } from "./intimates.js";
 import { exportAccessory, exportGeometry } from "./drape.js";
 import { knit } from "./fabric.js";
 // Clip each surface triangle to the fabric edges in body space, then
@@ -74,6 +75,7 @@ export async function bodyHair(hero, settings) {
   // A missing garment must never cause a gap in coverage. Only back up
   // a piece if fitting failed, never paint a second layer under a mesh.
   const fit = basicFit(settings, hero.params);
+  const suit = liquidSuit(settings, hero.params);
   const missingTop =
     !fit.removeTop &&
     settings.outfit !== noClothing &&
@@ -175,21 +177,23 @@ export async function bodyHair(hero, settings) {
     hero.atlas.refit = () => {
       const surface =
         (brief || fit.removeBottom || settings.outfit === noClothing) &&
-        refinePelvis(hero, settings, { idx, pos: originalPosition, hip });
+        refinePelvis(hero, settings, { idx, pos: originalPosition, hip, suit });
       const fitted =
         surface &&
         (brief?.minimal || brief?.id === "thong") &&
         tailor(hero, settings, brief, surface);
-      knit(settings, hero, {
-        idx,
-        pos: originalPosition,
-        fitted: pos,
-        brief: fitted ? undefined : brief,
-        uv,
-        armWeight,
-        hip,
-        cup: top && attr(top.indices),
-      });
+      if (suit) dressSuit(hero, surface.mesh, suit, surface.panels);
+      else
+        knit(settings, hero, {
+          idx,
+          pos: originalPosition,
+          fitted: pos,
+          brief: fitted ? undefined : brief,
+          uv,
+          armWeight,
+          hip,
+          cup: top && attr(top.indices),
+        });
       if (fit.removeTop || fit.matte) applyMatte(hero, fit);
       if (fit.upper && fit.upper.opacity > 0) fitCups(hero, fit.upper);
     };
@@ -343,7 +347,7 @@ export async function bake(hero) {
     const tint = hero.shoeTints?.get(mat.name);
     if (tint) mat.pbrMetallicRoughness.baseColorFactor = [...tint, 1];
   }
-  const { canvas, material } = hero.atlas;
+  const { canvas, material, gloss } = hero.atlas;
   skin.roughnessFactor = material.roughness;
   skin.baseColorFactor = [...material.color.toArray(), 1];
   // Snapshot the edited mesh before the asynchronous texture encoding.
@@ -381,6 +385,34 @@ export async function bake(hero) {
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
+  // Match the studio lip mask in the green roughness channel of the GLB.
+  if (gloss > 0 && !hero.atlas.fit.matte && !skin.metallicRoughnessTexture) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 1024;
+    const ctx = tile.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.translate(1861 / 2, 1058 / 2);
+    ctx.scale(29 / 2, 43 / 2);
+    const coat = ctx.createRadialGradient(0, 0, 0.72, 0, 0, 1.04);
+    const value = Math.round(
+      255 * (1 - gloss * (1 - 0.17 / skin.roughnessFactor)),
+    );
+    coat.addColorStop(0, `rgb(255,${value},255)`);
+    coat.addColorStop(1, "white");
+    ctx.fillStyle = coat;
+    ctx.fillRect(-2, -2, 4, 4);
+    const blob = await new Promise((resolve) => tile.toBlob(resolve));
+    const source =
+      json.images.push({
+        name: "lip-gloss.png",
+        mimeType: "image/png",
+        bufferView: append(new Uint8Array(await blob.arrayBuffer())),
+      }) - 1;
+    skin.metallicRoughnessTexture = {
+      index: json.textures.push({ source }) - 1,
+    };
+  }
   if (hero.iris) {
     const eye = json.materials.find((m) => m.name === "Eyes");
     const tex = json.textures[eye.pbrMetallicRoughness.baseColorTexture.index];
@@ -396,6 +428,7 @@ export async function bake(hero) {
       (p) => json.materials[p.material].name === "Skin",
     );
     Object.assign(skinPart, exportGeometry(snapshot, json, append));
+    if (hero.suit) exportSuit(hero.suit, skinPart, json, append);
     // The extra vertices have no facial deltas. Don't resize the original
     // shared accessors, since lashes and teeth still use the old count.
     for (const target of skinPart.targets ?? [])

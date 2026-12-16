@@ -231,7 +231,7 @@ test("legacy and v2 editable characters, malformed data and makeup recipes", () 
     unpack({ data: { weight: 0.77 }, title: "old" }, base).data.weight,
     0.77,
   );
-  assert.equal(Object.keys(makeup).length, 16);
+  assert.equal(Object.keys(makeup).length, 20);
   for (const name of Object.keys(makeup)) {
     const data = { ...base, surface: { paint: recipe(name), tone: "#112244" } };
     assert.deepEqual(unpack(preset(data, name), base).data, data);
@@ -808,7 +808,8 @@ test("inspection widens the stance symmetrically, keeps feet level and restores 
 });
 test("all brief cuts have a continuous center and supported finishes", () => {
   for (const piece of Object.values(lingerie)) {
-    assert(textiles.includes(piece.fabric), piece.id);
+    if (piece.suit) assert.equal(piece.fabric, "Patent");
+    else assert(textiles.includes(piece.fabric), piece.id);
     assert.match(piece.color, /^#[0-9a-f]{6}$/i);
     assert(piece.opacity > 0 && piece.opacity <= 1);
     if (piece.slot !== "brief") continue;
@@ -2315,5 +2316,140 @@ test("Pole grips, foot plants, looping transforms and reset at two scales", () =
     assert.equal(stage.children.length, 1);
     assert.equal(scene.position.length(), 0);
     scene.traverse((o) => assert.equal(o.quaternion.w, 1));
+  }
+});
+
+import { liquidSuit } from "./intimates.js";
+test("Liquid Gloss replaces conflicting layers, preserves shoes and restores custom finishes", () => {
+  const base = {
+    ...initial,
+    weight: 1.68,
+    breastFirmness: 0.2,
+    layers: {},
+    outfit: "lounge",
+    shoes: "heels",
+    shoeStyle: {
+      heels: { type: 1, color: "#461a53", height: 9, pattern: "patent" },
+    },
+  };
+  const data = structuredClone(base);
+  wear(data, ["blushNightie", "lift", "thong", "doublebelt", "stay"]);
+  wear(data, ["liquid"]);
+  assert.deepEqual(data.layers.lingerie, { body: "liquid" });
+  const params = buildParams(data, catalog);
+  const fit = basicFit(data, params);
+  assert(fit.removeTop && fit.removeBottom && !fit.matte);
+  assert(!params.underwear && !fittedBrief(data, params));
+  assert.equal(params.breastFirmness, base.breastFirmness);
+  assert.equal(params.garmentStyles.heels.color, base.shoeStyle.heels.color);
+  const finish = { color: "#102af2", shine: 0, tension: 1 };
+  data.layers.finishes = { liquid: finish };
+  assert.deepEqual(unpack(preset(data, "Gloss"), base).data, data);
+  assert.equal(liquidSuit(data, params).shine, 0);
+  data.layers.hidebody = true;
+  assert.equal(liquidSuit(data, params), undefined);
+  wear(data, ["lift"]);
+  assert(!liquidSuit(data));
+  assert(buildParams(data, catalog).breastFirmness > base.breastFirmness);
+  wear(data, ["liquid"]);
+  assert.equal(liquidSuit(data).color, finish.color);
+  finish.tension = 3;
+  assert.throws(() => unpack(preset(data, "Gloss"), base));
+});
+test("stretch suit increases free travel only at chest and respects region mute", () => {
+  const preview = (freeChest, Chest = 100) =>
+    simulation(
+      { height: 1.65, weight: 1.2, freeChest },
+      { ...motionDefaults, Chest },
+      "Hop",
+    );
+  const regular = preview(false),
+    loose = preview(true),
+    off = preview(true, 0);
+  let normal = 0,
+    free = 0;
+  for (let i = 0; i < 160; i++) {
+    for (const s of [regular, loose, off]) s.advance(1 / 60);
+    assert.equal(off.offsets[1].length(), 0);
+    normal += regular.offsets[1].lengthSq();
+    free += loose.offsets[1].lengthSq();
+    regular.offsets.forEach((v, i) => {
+      if (i !== 1) assert.deepEqual(loose.offsets[i], v);
+    });
+  }
+  assert(free > normal);
+});
+test("four new makeup palettes have distinct lipstick and shadow with full gloss", () => {
+  const looks = ["The Escort", "The Stripper", "Go-go Dancer", "OnlyFans"].map(
+    recipe,
+  );
+  for (const style of looks) assert.equal(style.Gloss, 1);
+  for (const key of ["LipstickColor", "ShadowColor"])
+    assert.equal(new Set(looks.map((style) => style[key])).size, 4);
+});
+
+import { splitSuit } from "./liquid.js";
+test("collar cuts share normalized joints on both sides without losing triangle area", () => {
+  const g = new BufferGeometry();
+  g.setAttribute(
+    "position",
+    new Float32BufferAttribute(
+      [-0.05, 0.7, 0, 0.05, 0.7, 0, 0.05, 0.9, 0, -0.05, 0.9, 0],
+      3,
+    ),
+  );
+  g.setAttribute(
+    "skinIndex",
+    new Uint16BufferAttribute(
+      [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      4,
+    ),
+  );
+  g.setAttribute(
+    "skinWeight",
+    new Float32BufferAttribute(
+      [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+      4,
+    ),
+  );
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const bones = [
+    "Neck",
+    "Spine",
+    "LeftHand",
+    "LeftForeArm",
+    "LeftFoot",
+    "RightHand",
+    "RightForeArm",
+    "RightFoot",
+  ].map((name) => {
+    const b = new Bone();
+    b.name = name;
+    return b;
+  });
+  bones[0].position.y = 0.791;
+  const { skin, fabric } = splitSuit(
+    { geometry: g, skeleton: { bones }, worldToLocal: (v) => v },
+    1,
+    blendWeights,
+  );
+  const { position, skinWeight } = g.attributes;
+  assert.equal(position.count, 7);
+  for (let i = 4; i < 7; i++) {
+    assert(skin.includes(i) && fabric.includes(i));
+    assert(Math.abs(position.getY(i) - 0.8) < 1e-6);
+    assert(Math.abs(skinWeight.getX(i) + skinWeight.getY(i) - 1) < 1e-6);
+  }
+  for (const indices of [skin, fabric]) {
+    let area = 0;
+    for (let k = 0; k < indices.length; k += 3) {
+      const [a, b, c] = indices
+        .slice(k, k + 3)
+        .map((i) => new Vector3().fromBufferAttribute(position, i));
+      const normal = b.sub(a).cross(c.sub(a));
+      assert(normal.z > 0);
+      area += normal.z / 2;
+    }
+    assert(Math.abs(area - 0.01) < 1e-6);
   }
 });

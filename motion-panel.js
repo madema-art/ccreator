@@ -159,7 +159,7 @@ export function motionPanel({ current, data, refresh, renderer }) {
       timeline(0);
     }
     active = simulation(
-      { ...data, stance, height: hero.height },
+      { ...data, stance, height: hero.height, freeChest: !!hero.suit },
       options,
       mode,
     );

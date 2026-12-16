@@ -159,7 +159,8 @@ export function unpack(file, base) {
             ? hex(v)
             : key === "fabric"
               ? textiles.includes(v)
-              : ["opacity", "support"].includes(key) &&
+              : (["opacity", "support"].includes(key) ||
+                  (id === "liquid" && ["shine", "tension"].includes(key))) &&
                 Number.isFinite(v) &&
                 v >= 0 &&
                 v <= 1)

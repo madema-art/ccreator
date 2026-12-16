@@ -20,7 +20,15 @@ import {
   Palette,
   Gem,
 } from "lucide";
-import { basicPanel, boutique, shoePanel, editPiece } from "./boutique.js";
+import { liquidSuit } from "./intimates.js";
+import { updateSuit } from "./liquid.js";
+import {
+  suitPanel,
+  basicPanel,
+  boutique,
+  shoePanel,
+  editPiece,
+} from "./boutique.js";
 import { salon, salonGroups } from "./salon.js";
 import { coiffure } from "./coiffure.js";
 import { cuts } from "./garments.js";
@@ -231,6 +239,15 @@ function shapeKey(settings = fittingSettings(data)) {
     shape.hair = "none";
     shape.hairTint = "#ffffff";
   }
+  const finish = shape.layers?.finishes?.liquid;
+  if (finish) {
+    // Dye and polish change the material only. Tension reshapes the seam.
+    const { color, shine, ...rest } = finish;
+    shape.layers = {
+      ...shape.layers,
+      finishes: { ...shape.layers.finishes, liquid: rest },
+    };
+  }
   return JSON.stringify(shape);
 }
 function styleHair(model, settings) {
@@ -275,6 +292,7 @@ async function update() {
       const { stance } = settings;
       const key = shapeKey(settings);
       if (hero?.key === key) {
+        updateSuit(hero, liquidSuit(settings));
         styleHair(hero, settings);
         hero.pose(stance);
         syncLights(hero, stance);
@@ -835,6 +853,7 @@ function panel() {
     });
   extraPanel(aside, fields);
   const kit = ui(aside, { change, remember, sync });
+  if (tab === "Outfit") suitPanel(kit, data, refresh.focus);
   if (["Outfit", "Wardrobe", "Lingerie"].includes(tab)) {
     function inspectChest() {
       openTab("Breasts");
@@ -1231,6 +1250,7 @@ function pickFeature(hit) {
   let key = "Face";
   const material = hit.object.material.name;
   if (hero.finery?.includes(hit.object)) return "Jewelry";
+  if (hit.object === hero.suit) return "Outfit";
   if (hit.object === hero.drape) return "Lingerie";
   if (hit.object === hero.cups) return "Breasts";
   if (hit.object === hero.brief) return "Pelvis";

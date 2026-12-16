@@ -145,6 +145,8 @@ export function wardrobePanel(ui, data, gallery, edit) {
           delete l.hideOutfit;
           delete l["hide" + slot];
           if (slot !== "bottom") delete l.topless;
+          if (slot !== "jacket" && l.lingerie?.body === "liquid")
+            delete l.lingerie.body;
           l[slot] = id.slice(5);
           if (l.lingerie && l[slot] === "bikini_top") delete l.lingerie.bra;
           if (l.lingerie && l[slot] === "bikini_bottom")

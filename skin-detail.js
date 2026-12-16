@@ -73,18 +73,24 @@ function surfaceTile() {
 }
 let tile;
 const controls = new WeakMap();
-export function skinDetail(material, pores) {
+export function previewGloss(material, value) {
+  const uniform = controls.get(material)?.gloss;
+  if (uniform) uniform.value = value;
+}
+export function skinDetail(material, pores, gloss = 0) {
   let amount = controls.get(material);
   if (amount) {
     amount.value = pores;
+    amount.gloss.value = gloss;
     return;
   }
-  amount = { value: pores };
+  amount = { value: pores, gloss: { value: gloss } };
   controls.set(material, amount);
   material.map.anisotropy = 8;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.detailTile = { value: (tile ??= surfaceTile()) };
     shader.uniforms.poreAmount = amount;
+    shader.uniforms.lipGloss = amount.gloss;
     // Project in bind space. Skinning carries the pattern with the limbs,
     // and stretching of the low-resolution color atlas cannot smear it.
     const coords = "varying vec3 detailP, detailN;\n";
@@ -102,7 +108,7 @@ export function skinDetail(material, pores) {
       coords +
       `
       uniform sampler2D detailTile;
-      uniform float poreAmount;
+      uniform float poreAmount,lipGloss;
     ` +
       shader.fragmentShader
         .replace(
@@ -124,7 +130,20 @@ export function skinDetail(material, pores) {
           `
       #include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+.24*patchData.b*detailGain,.25,1.);
+      vec2 lipUV=(vMapUv*2048.-vec2(1861.,1058.))/vec2(29.,43.);
+      float coat=(1.-smoothstep(.72,1.04,length(lipUV)))*lipGloss;
+      roughnessFactor=mix(roughnessFactor,.17,coat);
     `,
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `
+        // Softbox reflection on the curved lip surface moves with the view.
+        vec3 lipR=reflect(-normalize(vViewPosition),normal);
+        float glint=pow(max(0.,dot(lipR,normalize(vec3(-.25,.52,1.)))),30.)
+          +pow(max(0.,dot(lipR,normalize(vec3(.46,.42,1.)))),55.);
+        outgoingLight+=coat*coat*glint*vec3(.86,.79,.77);
+        #include <opaque_fragment>`,
         )
         .replace(
           "#include <normal_fragment_maps>",

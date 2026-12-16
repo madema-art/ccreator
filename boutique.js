@@ -6,6 +6,7 @@ import {
   textiles,
   heels,
   heelStyle,
+  liquidSuit,
   wear,
 } from "./intimates.js";
 import { equip } from "./wardrobe.js";
@@ -41,6 +42,8 @@ function colors(ui, parent, style, initial, title) {
   }
   const input = control(row, style, "color", title, initial, true);
   input.parentElement.title = title;
+  // The color wheel has an accessible name on the input itself.
+  input.parentElement.firstChild.remove();
   input.addEventListener("input", () =>
     row
       .querySelectorAll("button")
@@ -54,6 +57,61 @@ function select(ui, parent, name, items, style, field, initial) {
     menu.add(new Option(value[0].toUpperCase() + value.slice(1), value));
   menu.value = style[field] ?? initial;
   menu.onchange = () => ui.change(() => (style[field] = menu.value));
+}
+function suitOptions(ui, editor, finish, data) {
+  const item = pieces.liquid;
+  ui.control(editor, finish, "shine", "Suit gloss", item.shine);
+  ui.control(editor, finish, "tension", "Seam tension", item.tension);
+  ui.el(
+    editor,
+    "p",
+    "Full stretch, no lift. Adjust movement in Motion → Adjust by region → Chest.",
+  );
+  ui.button(editor, "Match stilettos", () =>
+    ui.change(() => {
+      equip(data, "shoes", "heels");
+      (data.shoeStyle ??= {}).heels = {
+        type: 1,
+        height: heels[1][1],
+        pattern: "patent",
+        color: finish.color ?? item.color,
+      };
+    }),
+  ).className = "coordinate";
+}
+
+export function suitPanel(ui, data, focus) {
+  const { root, el, button, change } = ui;
+  const item = pieces.liquid,
+    active = !!liquidSuit(data);
+  const l = data.layers;
+  const row = button(
+    root,
+    item.name,
+    () => {
+      change(() => {
+        if (active) {
+          delete l.lingerie.body;
+          delete l.solo;
+        } else wear(data, [item.id]);
+      });
+      if (!active) focus("body");
+    },
+    active,
+  );
+  row.className = "currentCut";
+  row.setAttribute("aria-label", item.name);
+  const img = el(row, "img");
+  img.alt = "";
+  img.src = "/thumbs/int-liquid.webp";
+  row.prepend(img);
+  el(row, "small", active ? "Remove" : "Wear");
+  if (active) {
+    const editor = el(root, "section", null, "fitting");
+    const finish = ((l.finishes ??= {}).liquid ??= {});
+    colors(ui, editor, finish, item.color, "Suit color");
+    suitOptions(ui, editor, finish, data);
+  }
 }
 export function boutique(ui, data, redraw) {
   const { root, el, button, control, change } = ui;
@@ -109,16 +167,19 @@ export function boutique(ui, data, redraw) {
             (l.finishes[piece.id] ??= {}).color = finish.color ?? item.color;
         }),
       ).className = "coordinate";
-    select(ui, editor, "Fabric", textiles, finish, "fabric", item.fabric);
-    control(
-      editor,
-      finish,
-      "trim",
-      "Trim color",
-      item.trim ?? finish.color ?? item.color,
-      true,
-    );
-    control(editor, finish, "opacity", "Opacity", item.opacity);
+    if (item.suit) suitOptions(ui, editor, finish, data);
+    else {
+      select(ui, editor, "Fabric", textiles, finish, "fabric", item.fabric);
+      control(
+        editor,
+        finish,
+        "trim",
+        "Trim color",
+        item.trim ?? finish.color ?? item.color,
+        true,
+      );
+      control(editor, finish, "opacity", "Opacity", item.opacity);
+    }
     if (item.nightie)
       el(
         editor,

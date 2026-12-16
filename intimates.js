@@ -241,6 +241,14 @@ group("hose", [
   ],
 ]);
 group("body", [
+  [
+    "liquid",
+    "Liquid Gloss bodysuit",
+    "Patent",
+    "Garnet",
+    1,
+    { suit: true, shine: 0.9, tension: 0.85 },
+  ],
   ["sleeve", "Long sleeve", "Lace", "Noir", 0.76, { sleeve: true }],
   ["halter", "Halter mesh", "Fishnet", "Garnet", 0.85, { halter: true }],
   ["scoop", "Scoop neck", "Nylon", "Marine", 0.57],
@@ -410,6 +418,12 @@ export function wear(data, ids, replace = false) {
     delete l["hide" + slot];
     if (slot === "bra") delete l.hidetop;
     if (slot === "brief") delete l.hidebottom;
+    if (pieces[id].suit) {
+      for (const slot of Object.keys(chosen)) delete chosen[slot];
+      delete l.hidetop;
+      delete l.hidebottom;
+      l.hidejacket = true;
+    } else if (chosen.body === "liquid") delete chosen.body;
     if (pieces[id].nightie) {
       // The nightie supplies its own lining. Leave footwear and hosiery alone.
       for (const under of ["bra", "brief", "body", "belt"])
@@ -426,7 +440,7 @@ export function wear(data, ids, replace = false) {
       if (slot !== "brief" && slot !== "belt") l.top = "bikini_top";
       if (slot !== "bra") l.bottom = "bikini_bottom";
       if (replace || slot === "slip") l.hidejacket = true;
-      if (pieces[chosen.slip]?.nightie) {
+      if (pieces[chosen.slip]?.nightie || pieces[id].suit) {
         // dress() supplies temporary mesh templates for empty slots.
         delete l.top;
         delete l.bottom;
@@ -435,6 +449,17 @@ export function wear(data, ids, replace = false) {
   }
 }
 // A complete dress or a replacement top/bottom takes precedence over a slip.
+export function liquidSuit(data, params) {
+  const item = selection(data, "body");
+  if (
+    item?.suit &&
+    !data.layers?.topless &&
+    data.outfit !== "no_clothing" &&
+    (!params ||
+      (params.top === "bikini_top" && params.bottom === "bikini_bottom"))
+  )
+    return item;
+}
 export function nightie(data, params) {
   if (params.top !== "bikini_top" || params.bottom !== "bikini_bottom") return;
   const slip = selection(data, "slip");

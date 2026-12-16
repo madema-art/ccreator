@@ -200,15 +200,23 @@ export function simulation(data, options, mode) {
     velocity = new Vector3();
   const delta = new Vector3(),
     acceleration = new Vector3();
-  const springs = regions.map(([name, hz, response, travel]) => ({
-    name,
-    omega: 2 * Math.PI * hz * (1.13 - 0.27 * mass),
-    response,
-    limit: height * travel,
-    offset: new Vector3(),
-    velocity: new Vector3(),
-    output: new Vector3(),
-  }));
+  const springs = regions.map(([name, hz, response, travel]) => {
+    // Unsupportive stretch fabric moves with the chest. Keep strength and
+    // per-region controls in the normal signal path, including a zero setting.
+    const loose =
+      name === "Chest" && data.freeChest
+        ? 0.7 + 0.3 * MathUtils.clamp(data.breastSize ?? 0.5, 0, 1)
+        : 0;
+    return {
+      name,
+      omega: 2 * Math.PI * hz * (1.13 - 0.27 * mass) * (1 - 0.18 * loose),
+      response,
+      limit: height * travel * (1 + 0.4 * loose),
+      offset: new Vector3(),
+      velocity: new Vector3(),
+      output: new Vector3(),
+    };
+  });
   const clip = clips[mode];
   const build = MathUtils.smoothstep(weight, 0.72, 1.8);
   const yAxis = new Vector3(0, 1, 0);

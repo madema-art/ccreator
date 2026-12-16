@@ -1,4 +1,5 @@
 import * as T from "three";
+import { previewGloss } from "./skin-detail.js";
 import { paintSurface } from "./surface.js";
 
 // One shared target and one in-flight read. Never modify the viewport camera
@@ -25,22 +26,22 @@ export function previewQueue(renderer, scene) {
     // Keep the display material and the export atlas untouched.
     const original = hero.atlas.material;
     const material = { map: texture, color: original.color.clone() };
-    paintSurface(
-      { atlas: { ...hero.atlas, canvas, samples: [], material } },
-      data,
-    );
+    const atlas = { ...hero.atlas, canvas, samples: [], material };
+    paintSurface({ atlas }, data);
     const map = original.map,
       roughness = original.roughness,
       color = original.color.clone();
     const oldTarget = renderer.getRenderTarget();
     camera.position.set(0, hero.height + hero.scene.position.y - 0.139, 0.69);
     try {
+      previewGloss(original, atlas.gloss);
       original.map = texture;
       original.roughness = material.roughness;
       original.color.copy(material.color);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
     } finally {
+      previewGloss(original, hero.atlas.gloss ?? 0);
       original.map = map;
       original.roughness = roughness;
       original.color.copy(color);

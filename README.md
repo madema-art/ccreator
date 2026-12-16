@@ -67,7 +67,7 @@ In **Body → Pelvis**, use **Edit mound** to focus on the upper pubic mound. Be
 
 Use **Body → Pelvis → Inspect fit** to spread the feet and frame the upper thighs. Choose **Underside** for a closer angle with a soft fill light, then drag to orbit. **Minimal brief** fits a thin, opaque layer to the current shape. **Pelvic contour** adjusts the soft surface beneath it. **Rest**, **Open**, **Wide** and the stance slider affect the studio pose. The Forma save remembers the pose and GLB export keeps the neutral rig. Adjust **Gusset width** for fitted briefs, or use the separate mons and inner-thigh controls to change the body.
 
-**Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 16 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders.
+**Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 20 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders.
 
 Choose **Hair → Styles → Short & swept → Feathered Pixie** for a short golden-blonde cut with a lifted crown, wispy fringe and swept-back layers. Selecting the cut starts it in the original blonde. In **Adjust → Shape & highlights**, change feathering, hair density, spike height, root color and highlight color. **Restore golden blonde** keeps your length and shape edits.
 
@@ -86,6 +86,14 @@ Choose **Topless** in **Outfit → Base layers** or **Body → Breasts** to temp
 **Outfit** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Larger builds get additional clearance around the waist and seat on supported separates. Tiled fabrics repeat as panels grow. Fitted briefs use the body surface, and babydoll hems follow the preview stance. Extreme settings can still stretch or intersect garments. Review the exported result in your target engine.
 
 **Outfit → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. Color, trim, fabric and opacity are editable. The fitted panels stay lined as you adjust the sheer fabric. The lace hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
+
+### Liquid Gloss and high-shine makeup
+
+Choose **Outfit → Looks → Liquid Gloss bodysuit → Wear**. The opaque suit replaces the current clothing layers and keeps your footwear. Pick any color, tune **Suit gloss** and use **Seam tension** to adjust the center crease. **Match stilettos** applies a pair of 9 cm patent heels in the current color. Subsequent color changes leave the shoes independent. Undo restores the previous outfit.
+
+The suit moves with the body and adds no lift. Use **Motion → Adjust by region → Chest** to change the spring response. GLB retains the fitted surface, color and material settings. Viewers with clearcoat support can reproduce the coating under their own lights. The live springs run in FORMA.
+
+Open **Skin → Makeup → Makeup styles** for **The Escort** (ruby and bronze), **The Stripper** (fuchsia and violet glitter), **Go-go Dancer** (coral and blue) and **OnlyFans** (rose and champagne). Each starts with **Lips → Gloss** at 100. You can edit each color and save a custom look.
 
 ### Try a matching set
 

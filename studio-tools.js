@@ -17,7 +17,7 @@ import { detailGroups } from "./face-controls.js";
 import { fineFields } from "./mesh-hair.js";
 import { pelvisFields } from "./stance.js";
 import { regions } from "./controls.js";
-import { details, cosmetics } from "./surface.js";
+import { details, cosmetics, looks as makeupLooks } from "./surface.js";
 import { anatomy } from "./tissue.js";
 
 export const tools = {
@@ -179,11 +179,12 @@ export function toolIndex() {
           Eyes: ["Iris color"],
           Brows: ["Brow grooming"],
           Makeup: [
+            ...Object.keys(makeupLooks),
             "Lash style",
             "Overall intensity",
             ...Object.values(cosmetics).flatMap((o) => Object.keys(o)),
           ],
-          Outfit: ["No clothing", "Restore outfit"],
+          Outfit: ["Liquid Gloss bodysuit", "No clothing", "Restore outfit"],
           Shoes: ["Barefoot"],
           Breasts: ["Focus chest", "Areola"],
         }[tab] || []),

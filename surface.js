@@ -76,6 +76,21 @@ export const cosmetics = {
 };
 export const looks = {
   "No Makeup": [],
+  "The Escort": ["a40c34", "633d32", "c06054", 100, 72, 89, 46, 100, 76, 8],
+  "The Stripper": [
+    "e00969",
+    "451257",
+    "ee4785",
+    100,
+    97,
+    100,
+    77,
+    100,
+    100,
+    88,
+  ],
+  "Go-go Dancer": ["ff492e", "0067b7", "fd7455", 98, 100, 96, 70, 100, 97, 69],
+  OnlyFans: ["be486b", "ba7667", "ed7084", 96, 63, 82, 71, 100, 67, 28],
   "Clean Girl": ["ba6c68", "ad7958", "e98776", 25, 15, 8, 31, 55, 0],
   Everyday: ["b55255", "784d37", "d97769", 50, 35, 32, 45, 17, 0],
   "Soft Glam": ["b65568", "975873", "db7162", 64, 55, 46, 55, 39, 23],
@@ -113,6 +128,44 @@ export function recipe(name) {
     Highlighter: g / 114,
     Foundation: 0.35,
     "Lip liner": l / 200,
+    ...{
+      "The Escort": {
+        "Lip liner": 0.82,
+        "Lip linerColor": "#570e25",
+        Pencil: 0.62,
+        Bronzer: 0.38,
+        Highlighter: 0.39,
+        GlossColor: "#ffded4",
+        GlitterColor: "#efb867",
+      },
+      "The Stripper": {
+        Mascara: 1,
+        "Lower lid": 0.79,
+        ShadowColor: "#521767",
+        GlitterColor: "#ffc0ed",
+        GlossColor: "#ffe0fa",
+        Pencil: 0.78,
+        Highlighter: 0.63,
+      },
+      "Go-go Dancer": {
+        "Lower lidColor": "#13c5d9",
+        WingColor: "#14206e",
+        GlitterColor: "#78f6ff",
+        GlossColor: "#fff3dc",
+        Mascara: 0.95,
+        Highlighter: 0.58,
+      },
+      OnlyFans: {
+        Foundation: 0.64,
+        Concealer: 0.48,
+        "Lip liner": 0.74,
+        "Lip linerColor": "#9d4050",
+        GlossColor: "#ffe4f2",
+        Highlighter: 0.51,
+        Blush: 0.49,
+        Powder: 0.55,
+      },
+    }[name],
   };
 }
 export function paintSurface(hero, settings) {
@@ -494,7 +547,28 @@ export function paintSurface(hero, settings) {
       0.92,
     );
   }
-  spot(239, 365, 30, 6, color("Gloss"), level("Gloss") * 0.85, true);
+  const gloss = level("Gloss");
+  hero.atlas.gloss = gloss;
+  spot(239, 365, 30, 6, color("Gloss"), gloss * 0.73, true);
+  // The mouth UVs jump across the opening. Shade each lip on its own
+  // visible rim, including while the mouth is smiling or speaking.
+  if (gloss > 0.7) {
+    const shine = (gloss - 0.7) / 0.3;
+    line(218, 367, 238, 381, 262, 367, color("Gloss"), shine * 0.38, 2.8);
+    for (const [x, y, r] of [
+      [221, 369, 3],
+      [228, 373, 4],
+      [235, 374, 5],
+      [243, 374, 3],
+      [252, 372, 6],
+      [260, 368, 3],
+      [231, 331, 4],
+      [249, 331, 5],
+    ]) {
+      spot(x, y, r, 3.3, color("Gloss"), shine * 0.97, true);
+      spot(x + 1, y - 0.45, r * 0.55, 1.3, "#ffffff", shine * 0.86);
+    }
+  }
   ctx.restore();
   if (hero.atlas.chest)
     paintAreolas(
@@ -516,7 +590,7 @@ export function paintSurface(hero, settings) {
   material.roughness =
     0.86 + 0.14 * amt("Roughness") - 0.1 * level("Highlighter");
   if (!hero.atlas.chest && material.isMeshStandardMaterial)
-    skinDetail(material, amt("Pores"));
+    skinDetail(material, amt("Pores"), gloss);
   material.map.image = canvas;
   material.map.needsUpdate = true;
 }
