@@ -1,0 +1,35 @@
+$ErrorActionPreference = 'Stop'
+$desktop = [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)
+if (-not $desktop) { throw 'Windows could not locate the Desktop.' }
+$target = $env:FORMA_TARGET
+$folder = Split-Path -Parent $target
+$root = (Split-Path -Parent $folder) + '\'
+$ws = New-Object -ComObject WScript.Shell
+$updated = 0
+foreach ($file in Get-ChildItem -LiteralPath $desktop -File -Filter '*.lnk' -Force) {
+    try {
+        $link = $ws.CreateShortcut($file.FullName)
+        $old = $link.TargetPath
+        if (!$old -or !$old.StartsWith($root,[StringComparison]::OrdinalIgnoreCase)) { continue }
+        if ([IO.Path]::GetFileName($old) -ine 'FORMA.exe') { continue }
+    } catch { continue }
+    $icon = $link.IconLocation
+    $work = $link.WorkingDirectory
+    $link.TargetPath = $target
+    if (!$work -or $work -ieq (Split-Path -Parent $old)) { $link.WorkingDirectory = $folder }
+    if ($icon -ieq ($old + ',0') -or $icon -ieq ($old + ', 0')) { $link.IconLocation = $target + ',0' }
+    $link.Save()
+    $updated++
+}
+if (!$updated) {
+    $path = Join-Path $desktop 'FORMA.lnk'
+    if (Test-Path -LiteralPath $path) { $path = Join-Path $desktop 'FORMA Character Studio.lnk' }
+    if (Test-Path -LiteralPath $path) { throw 'Desktop shortcut names already in use. No existing shortcut was overwritten.' }
+    $link = $ws.CreateShortcut($path)
+    $link.TargetPath = $target
+    $link.WorkingDirectory = $folder
+    $link.IconLocation = $target + ',0'
+    $link.Description = 'FORMA Character Studio'
+    $link.Save()
+    if (!(Test-Path -LiteralPath $path)) { throw 'Desktop shortcut could not be saved.' }
+}
