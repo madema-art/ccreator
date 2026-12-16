@@ -1023,3 +1023,77 @@ test("curved cup lifts the bridge, preserves strap anchors and never folds over"
     }
   }
 });
+
+import { collectionStore } from "./gallery.js";
+import { anchorShoes } from "./stance.js";
+import { BufferGeometry, Uint16BufferAttribute } from "three";
+
+test("gallery upgrades old saves, tracks renames by ID and keeps separate copies", () => {
+  let data = JSON.stringify([{ title: "Rae", data: { stance: 0 }, saved: 1 }]);
+  const gallery = collectionStore({
+    getItem: () => data,
+    setItem: (_, value) => {
+      data = value;
+    },
+  });
+  const [legacy] = gallery.list();
+  assert(legacy.id);
+  assert.equal(gallery.list()[0].id, legacy.id);
+  const file = { title: "Ray", data: { stance: 1 } };
+  const saved = gallery.save(file, legacy.id);
+  assert.equal(gallery.list().length, 1);
+  assert.deepEqual(gallery.save(file, legacy.id), saved);
+  const second = gallery.save(file);
+  assert.notEqual(second.id, saved.id);
+  assert.equal(gallery.list().length, 2);
+  gallery.remove(second.id);
+  assert.deepEqual(gallery.list(), [saved]);
+});
+test("gallery refuses invalid or unwritable storage without overwriting earlier saves", () => {
+  let data = "not JSON";
+  let writes = 0;
+  const gallery = collectionStore({
+    getItem: () => data,
+    setItem: () => {
+      writes++;
+      throw Error("quota");
+    },
+  });
+  const file = { title: "Ray", data: { stance: 1 } };
+  assert.throws(() => gallery.save(file), SyntaxError);
+  assert.equal(writes, 0);
+  data = "[]";
+  assert.throws(() => gallery.save(file), /quota/);
+  assert.equal(data, "[]");
+});
+test("heel and sole vertices follow their own foot without changing the exported weights or boot shaft", () => {
+  const original = new Uint16BufferAttribute([1, 0, 0, 0, 3, 2, 0, 0], 4);
+  const bones = ["LeftLeg", "LeftFoot", "RightLeg", "RightFoot"].map(
+    (name) => ({ name }),
+  );
+  const parts = ["Heels", "Heel soles", "Boot shafts", "Skin"].map((name) => {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("skinIndex", original);
+    geometry.setAttribute(
+      "skinWeight",
+      new Float32BufferAttribute([0.69, 0.31, 0, 0, 0.69, 0.31, 0, 0], 4),
+    );
+    geometry.setIndex([0, 1]);
+    return {
+      geometry,
+      skeleton: { bones },
+      isSkinnedMesh: true,
+      material: { name },
+    };
+  });
+  anchorShoes({ traverse: (fn) => parts.forEach(fn) });
+  for (const { geometry } of parts.slice(0, 2)) {
+    assert.deepEqual(
+      [...geometry.attributes.skinIndex.array],
+      [1, 1, 0, 0, 3, 3, 0, 0],
+    );
+  }
+  assert.deepEqual([...original.array], [1, 0, 0, 0, 3, 2, 0, 0]);
+  for (const { geometry } of parts.slice(2))
+    assert.equal(geometry.attributes.skinIndex, original);
+});

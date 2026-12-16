@@ -176,55 +176,232 @@ export function unpack(file, base) {
     throw Error("Invalid tissue");
   return { data: copy, title: file.title.slice(0, 36) };
 }
-export function library(read, open) {
+import { collectionStore, portraitQueue, discardPortrait } from "./gallery.js";
+import {
+  createIcons,
+  X,
+  Download,
+  Upload,
+  CopyPlus,
+  Trash2,
+  Search,
+  Plus,
+  Images,
+} from "lucide";
+
+export function library({ read, open, portrait, untouched, initialId }) {
+  let id = initialId,
+    toastTimer,
+    removed;
+  const store = collectionStore();
+  const preview = portraitQueue(portrait);
   const dialog = document.createElement("dialog");
-  document.body.append(dialog);
-  dialog.innerHTML =
-    '<h2>Characters<button aria-label="Close">×</button></h2><p>Save a copy in this browser or download an editable Forma file.</p><div class="files"><button>Save copy</button><button>Download</button><button>Import</button></div><input type=file hidden accept=".json"><p role=status></p><article></article>';
-  const [close, save, download, load] = dialog.querySelectorAll("button"),
-    input = dialog.querySelector("input"),
-    status = dialog.querySelector("[role=status]");
-  const entries = () => JSON.parse(localStorage.formaLibrary || "[]");
-  function store(list) {
+  dialog.id = "creations";
+  dialog.setAttribute("aria-labelledby", "galleryTitle");
+  const toast = document.createElement("div");
+  toast.id = "galleryToast";
+  toast.setAttribute("role", "status");
+  toast.hidden = true;
+  document.body.append(dialog, toast);
+  dialog.innerHTML = `
+    <div class="galleryHead">
+      <div><small>FORMA &nbsp; / &nbsp; CHARACTER STUDIO</small><h2 id="galleryTitle">My creations</h2></div>
+      <button aria-label="Close" data-close><i data-gallery-icon="x"></i></button>
+    </div>
+    <div class="galleryTools">
+      <label><i data-gallery-icon="search"></i><input type="search" placeholder="Search by name" aria-label="Search by name"></label>
+      <select aria-label="Sort characters"><option value="recent">Recently saved</option><option value="alpha">Name A–Z</option><option value="old">Oldest first</option></select>
+      <button data-import><i data-gallery-icon="upload"></i>Import</button>
+      <button data-new><i data-gallery-icon="plus"></i>New character</button>
+    </div>
+    <input type="file" hidden accept=".json">
+    <div class="galleryContent"><div class="creationGrid"></div></div>
+    <div class="galleryBottom"><div><b data-count></b><small>Saved in this browser</small></div>
+      <button data-copy title="Save a separate copy of the current character"><i data-gallery-icon="copy-plus"></i>Save copy</button>
+      <button data-download title="Download the current character"><i data-gallery-icon="download"></i>Download</button>
+    </div><p role="status"></p>`;
+  const find = (q) => dialog.querySelector(q),
+    box = find(".creationGrid"),
+    search = find("[type=search]"),
+    sort = find("select"),
+    input = find("[type=file]"),
+    status = find("[role=status]");
+  const icons = { X, Download, Upload, CopyPlus, Trash2, Search, Plus, Images };
+  function message(text) {
+    if (dialog.open) {
+      status.textContent = text;
+      return;
+    }
+    clearTimeout(toastTimer);
+    toast.textContent = text;
+    toast.hidden = false;
+    toastTimer = setTimeout(() => (toast.hidden = true), 3500);
+  }
+  function save(copy = false, automatic = false) {
+    if (automatic && !id && (untouched() || removed === JSON.stringify(read())))
+      return true;
     try {
-      localStorage.formaLibrary = JSON.stringify(list);
-      draw();
+      const file = read();
+      if (copy)
+        file.title = (file.title || "Untitled").slice(0, 29) + " · Copy";
+      const old = !copy && id && store.list().find((item) => item.id === id);
+      const entry = store.save(file, copy ? null : id);
+      if (!old || old.saved !== entry.saved) {
+        discardPortrait(old);
+        preview.capture(entry);
+      }
+      if (!copy) {
+        id = entry.id;
+        localStorage.forma = JSON.stringify({ ...file, galleryId: id });
+      }
+      if (!automatic) message(copy ? "Copy saved" : "Saved to Gallery");
+      return true;
     } catch {
-      status.textContent = "Storage full. Download a file instead.";
+      message(
+        "Couldn’t save in this browser. Download a copy and free up space before switching.",
+      );
+      return false;
     }
   }
   function restore(entry) {
-    try {
-      open(entry);
+    if (entry.id && entry.id === id) {
       dialog.close();
+      return;
+    }
+    try {
+      if (open(entry)) dialog.close();
     } catch {
-      status.textContent = "Could not read this character.";
+      message("Could not read this character. Your draft is still open.");
     }
   }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries)
+        if (isIntersecting) {
+          observer.unobserve(target);
+          preview(target.entry, target);
+        }
+    },
+    { root: find(".galleryContent"), rootMargin: "120px" },
+  );
   function draw() {
-    const box = dialog.querySelector("article");
+    observer.disconnect();
     box.replaceChildren();
-    entries().forEach((entry, i) => {
-      const row = document.createElement("div"),
-        button = document.createElement("button"),
-        remove = document.createElement("button");
-      button.textContent =
-        (entry.title || "Untitled") +
-        " · " +
-        new Date(entry.saved).toLocaleString();
+    let list;
+    try {
+      list = store.list();
+    } catch {
+      message(
+        "Couldn’t read your gallery. Your saved data has been left in place.",
+      );
+      return;
+    }
+    find("[data-count]").textContent =
+      list.length + " character" + (list.length === 1 ? "" : "s");
+    const query = search.value.trim().toLocaleLowerCase();
+    list = list.filter((item) =>
+      (item.title || "Untitled").toLocaleLowerCase().includes(query),
+    );
+    if (sort.value === "alpha")
+      list.sort((a, b) => a.title.localeCompare(b.title));
+    else
+      list.sort(
+        (a, b) =>
+          ((b.saved || 0) - (a.saved || 0)) * (sort.value === "old" ? -1 : 1),
+      );
+    for (const entry of list) {
+      const title = entry.title || "Untitled",
+        current = id === entry.id;
+      const card = document.createElement("div");
+      card.className = "portraitCard" + (current ? " current" : "");
+      card.innerHTML = `<button class="openPortrait"><div class="portraitArt"><em></em><img alt="">${current ? "<small>In studio</small>" : ""}</div><b></b><time></time></button><button class="removePortrait"><i data-gallery-icon="trash-2"></i></button>`;
+      card.querySelector("em").textContent = title
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((s) => s[0])
+        .join("")
+        .toUpperCase();
+      card.querySelector("b").textContent = title;
+      card.querySelector("time").textContent = entry.saved
+        ? new Date(entry.saved).toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })
+        : "Saved character";
+      const img = card.querySelector("img");
+      img.entry = entry;
+      const button = card.querySelector(".openPortrait");
+      button.setAttribute("aria-label", "Open " + title);
       button.onclick = () => restore(entry);
-      remove.textContent = "Delete";
-      remove.onclick = () => {
-        if (confirm("Delete this saved copy?"))
-          store(entries().filter((_, j) => j !== i));
+      const del = card.querySelector(".removePortrait");
+      del.setAttribute("aria-label", "Delete " + title);
+      del.onclick = () => {
+        if (!confirm("Delete “" + title + "” from your gallery?")) return;
+        try {
+          store.remove(entry.id);
+          discardPortrait(entry);
+          if (current) {
+            id = null;
+            removed = JSON.stringify(read());
+            localStorage.forma = removed;
+          }
+          draw();
+        } catch {
+          message("Couldn’t delete this character.");
+        }
       };
-      row.append(button, remove);
-      box.append(row);
-    });
+      box.append(card);
+      observer.observe(img);
+    }
+    if (!list.length) {
+      box.innerHTML =
+        '<div class="galleryEmpty"><i data-gallery-icon="images"></i><h3></h3><p></p><button></button></div>';
+      find("h3").textContent = query
+        ? "No matching characters"
+        : "Start your collection";
+      find(".galleryEmpty p").textContent = query
+        ? "Try another name."
+        : "Save your current character to see their portrait here.";
+      const btn = find(".galleryEmpty button");
+      btn.textContent = query ? "Clear search" : "Save current character";
+      btn.onclick = () => {
+        if (query || save()) {
+          search.value = "";
+          draw();
+        }
+      };
+    }
+    createIcons({ icons, root: dialog, nameAttr: "data-gallery-icon" });
+    // Keep editor-wide icon passes from replacing gallery SVGs.
+    for (const svg of dialog.querySelectorAll("svg[data-gallery-icon]")) {
+      svg.removeAttribute("data-lucide");
+      svg.removeAttribute("data-gallery-icon");
+    }
   }
-  close.onclick = () => dialog.close();
-  save.onclick = () => store([{ ...read(), saved: Date.now() }, ...entries()]);
-  download.onclick = () => {
+  function show() {
+    status.textContent = "";
+    search.value = "";
+    dialog.showModal();
+    draw();
+    find(".galleryContent").scrollTop = 0;
+  }
+  find("[data-close]").onclick = () => dialog.close();
+  dialog.addEventListener("close", () => {
+    observer.disconnect();
+    box.replaceChildren();
+  });
+  find("[data-copy]").onclick = () => {
+    if (save(true)) {
+      search.value = "";
+      draw();
+    }
+  };
+  find("[data-new]").onclick = () => {
+    if (open(null)) dialog.close();
+  };
+  find("[data-download]").onclick = () => {
     const a = document.createElement("a"),
       file = read();
     a.href = URL.createObjectURL(
@@ -234,18 +411,30 @@ export function library(read, open) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
-  load.onclick = () => input.click();
+  find("[data-import]").onclick = () => input.click();
   input.onchange = async () => {
     try {
-      restore(JSON.parse(await input.files[0].text()));
+      const { title, format, version, data } = JSON.parse(
+        await input.files[0].text(),
+      );
+      restore({ title, format, version, data });
     } catch {
-      status.textContent = "Choose a valid Forma JSON file.";
+      message("Choose a valid Forma JSON file.");
     }
     input.value = "";
   };
-  document.querySelector("#library").onclick = () => {
-    status.textContent = "";
-    draw();
-    dialog.showModal();
+  search.oninput = draw;
+  sort.onchange = draw;
+  document.querySelector("#library").onclick = show;
+  document.querySelector("#save").onclick = () => save();
+  return {
+    get id() {
+      return id;
+    },
+    select(next) {
+      id = next || null;
+      removed = null;
+    },
+    beforeSwitch: () => save(false, true),
   };
 }

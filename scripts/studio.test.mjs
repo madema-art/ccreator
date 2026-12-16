@@ -88,7 +88,7 @@ try {
   await press("Close");
   await p.click("#new");
   await p.click("#library");
-  await p.locator("dialog input").setInputFiles(await d.path());
+  await p.locator('dialog input[type="file"]').setInputFiles(await d.path());
   await ready();
   assert.deepEqual(await draft(), json.data);
   assert.deepEqual(errors, []);

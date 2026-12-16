@@ -1,9 +1,46 @@
 import { wear } from "./intimates.js";
 import { Quaternion, Vector3 } from "three";
 
+// Ara samples shoe weights near the instep, mixing in the shin. At a
+// wide stance that swings the sole away from the counter-rotated foot.
+// Redirect only the rigid pieces in the preview. Boot uppers still flex.
+// Some primitives share a GLB attribute, so detach it before editing.
+export function anchorShoes(scene) {
+  const indices = new Map();
+  scene.traverse((mesh) => {
+    if (
+      !mesh.isSkinnedMesh ||
+      !/^(Heels?$|Heel soles$|Sneaker |Loafer |Oxford |Sandal |Slide |Flip-flop |Boot soles$|Shoes$)/.test(
+        mesh.material.name,
+      )
+    )
+      return;
+    const { geometry, skeleton } = mesh;
+    const { skinIndex, skinWeight } = geometry.attributes;
+    const feet = new Map();
+    for (const side of ["Left", "Right"]) {
+      const leg = skeleton.bones.findIndex((b) => b.name === side + "Leg");
+      const foot = skeleton.bones.findIndex((b) => b.name === side + "Foot");
+      if (leg >= 0 && foot >= 0) feet.set(leg, foot);
+    }
+    if (!feet.size) return;
+    if (!indices.has(skinIndex)) indices.set(skinIndex, skinIndex.clone());
+    const copy = indices.get(skinIndex);
+    for (const i of new Set(geometry.index.array)) {
+      for (let j = 0; j < 4; j++) {
+        if (!skinWeight.getComponent(i, j)) continue;
+        const foot = feet.get(skinIndex.getComponent(i, j));
+        if (foot !== undefined) copy.setComponent(i, j, foot);
+      }
+    }
+    geometry.setAttribute("skinIndex", copy);
+  });
+}
+
 // Pose the existing rig in the viewport only. Keep the animation bind pose
 // intact for export, and counter-rotate each ankle to preserve shoe pitch.
 export function stanceRig(hero) {
+  anchorShoes(hero.scene);
   const sides = ["Left", "Right"]
     .map((side, i) => {
       const thigh = hero.scene.getObjectByName(side + "UpLeg");

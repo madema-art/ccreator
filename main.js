@@ -1,7 +1,16 @@
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
-import { FolderOpen, ArrowLeft, ArrowRight, Check, Palette, Gem } from "lucide";
+import { headshot } from "./gallery-portrait.js";
+import {
+  Save,
+  Images,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Palette,
+  Gem,
+} from "lucide";
 import { basicPanel, boutique, shoePanel, editPiece } from "./boutique.js";
 import { salon } from "./salon.js";
 import { coiffure } from "./coiffure.js";
@@ -94,7 +103,8 @@ import {
   Shield,
 } from "lucide";
 const icons = {
-  FolderOpen,
+  Save,
+  Images,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -247,6 +257,7 @@ async function update() {
   do {
     current = revision;
     try {
+      const portraitKey = JSON.stringify(data);
       const settings = fittingSettings(snapshot());
       const { stance } = settings;
       const key = shapeKey(settings);
@@ -255,6 +266,7 @@ async function update() {
         hero.pose(stance);
         syncLights(hero, stance);
         finishSkin(hero, settings);
+        hero.portraitKey = portraitKey;
         refresh(hero.height);
         status.textContent = "";
         $("#export").disabled = reference.working;
@@ -287,6 +299,7 @@ async function update() {
       }
       const oldHeight = hero?.height;
       hero = next;
+      hero.portraitKey = portraitKey;
       scene.add(hero.scene);
       syncLights(hero, stance);
       refresh(oldHeight);
@@ -355,20 +368,26 @@ function remember() {
   history.push(snapshot());
   future = [];
 }
+function draft() {
+  return { ...preset(snapshot(), $("#title").value), galleryId: creations.id };
+}
 function sync() {
   reference.edited();
   $("#undo").disabled = !history.length;
   $("#redo").disabled = !future.length;
   try {
-    localStorage.forma = JSON.stringify(preset(data, $("#title").value));
+    localStorage.forma = JSON.stringify(draft());
   } catch {}
   clearTimeout(timer);
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
 }
+let initialId;
 try {
-  let saved = unpack(JSON.parse(localStorage.forma), base);
+  const file = JSON.parse(localStorage.forma);
+  let saved = unpack(file, base);
+  initialId = file.galleryId;
   step = -1;
   Object.assign(data, saved.data);
   data.age = Math.max(ageValue(18), data.age);
@@ -1190,47 +1209,81 @@ function finish() {
   $("aside").scrollTop = 0;
   if (!reference.visible) refresh.focus("head");
 }
-function begin() {
+async function galleryPortrait(entry, liveOnly) {
+  if (hero && hero.portraitKey === JSON.stringify(entry.data))
+    return headshot(renderer, scene, hero);
+  if (liveOnly) return;
+  // Earlier saves have no thumbnail. Render them on demand without
+  // replacing the active character or touching their draft.
+  const settings = unpack(entry, base).data;
+  settings.age = Math.max(ageValue(18), settings.age);
+  const model = await createCharacter(
+    buildParams(fittingSettings(settings), catalog),
+    {
+      assetsUrl: "/assets/",
+      animations: "none",
+      detail: "high",
+    },
+  );
+  const studio = new T.Scene();
+  try {
+    await bodyHair(model, settings);
+    addVolume(model, settings.weight, settings);
+    model.atlas.refit?.();
+    styleHair(model, settings);
+    finishSkin(model, settings);
+    studio.add(model.scene);
+    studio.add(new T.HemisphereLight(0xfff6ee, 0xe5d7d0, 1.25));
+    for (const [color, intensity, x, z] of [
+      [0xffeee1, 2.05, -3, 4],
+      [0xffddbc, 2.25, 3, -3],
+      [0xc5deff, 0.65, 4, 2],
+    ]) {
+      const light = new T.DirectionalLight(color, intensity);
+      light.position.set(x, 4, z);
+      studio.add(light);
+    }
+    return await headshot(renderer, studio, model);
+  } finally {
+    model.atlas.bitmap.close();
+    dispose(model.scene);
+  }
+}
+function switchCharacter(file, restoring = false) {
+  const entry = file && unpack(file, base);
+  if (!creations.beforeSwitch()) return false;
+  previous = restoring ? null : draft();
   reference.clear();
-  previous = { data: snapshot(), title: $("#title").value };
-  Object.assign(data, structuredClone(base));
-  $("#title").value = "New character";
+  creations.select(file?.id ?? file?.galleryId);
+  Object.assign(data, entry ? entry.data : structuredClone(base));
+  data.age = Math.min(1, Math.max(ageValue(18), data.age));
+  $("#title").value = entry ? entry.title : "New character";
   history = [];
   future = [];
   collection = null;
   description.text = "";
   description.feedback = "";
-  move(0);
+  if (entry) finish();
+  else move(0);
   sync();
+  return true;
+}
+function begin() {
+  switchCharacter(null);
 }
 function recover() {
-  if (!previous) return;
-  reference.clear();
-  Object.assign(data, structuredClone(base), previous.data);
-  $("#title").value = previous.title;
-  previous = null;
-  history = [];
-  future = [];
-  collection = null;
-  finish();
-  sync();
+  if (previous) switchCharacter(previous, true);
 }
-library(
-  () => preset(snapshot(), $("#title").value),
-  (file) => {
-    const entry = unpack(file, base);
-    reference.clear();
-    entry.data.age = Math.min(1, Math.max(ageValue(18), entry.data.age));
-    previous = preset(snapshot(), $("#title").value);
-    Object.assign(data, entry.data);
-    $("#title").value = entry.title;
-    history = [];
-    future = [];
-    collection = null;
-    finish();
-    sync();
-  },
-);
+const creations = library({
+  read: () => preset(snapshot(), $("#title").value),
+  open: switchCharacter,
+  initialId,
+  portrait: galleryPortrait,
+  untouched: () =>
+    step === 0 &&
+    ["New character", "Avery Morgan"].includes($("#title").value) &&
+    JSON.stringify(data) === JSON.stringify(base),
+});
 $("#new").onclick = begin;
 $("#recover").onclick = recover;
 function guided() {
@@ -1281,7 +1334,7 @@ function guided() {
     input.oninput = () => {
       $("#title").value = input.value;
       try {
-        localStorage.forma = JSON.stringify(preset(data, input.value));
+        localStorage.forma = JSON.stringify(draft());
       } catch {}
     };
     input.onkeydown = (e) => {
