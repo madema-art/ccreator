@@ -1141,7 +1141,7 @@ test("heel and sole vertices follow their own foot without changing the exported
     assert.equal(geometry.attributes.skinIndex, original);
 });
 
-import { paintGroom, cuts as grooms } from "./grooming.js";
+import { patchVertex, paintGroom, cuts as grooms } from "./grooming.js";
 test("pubic hair settings round trip independently and old saves stay unchanged", () => {
   const base = { ...initial, surface: {} };
   assert.deepEqual(unpack(preset(initial, "Before"), base).data, base);
@@ -1152,6 +1152,7 @@ test("pubic hair settings round trip independently and old saves stay unchanged"
         pubicHair: {
           style,
           density: 0.84,
+          perineum: 0.73,
           width: 0.4,
           curl: 0.3,
           length: 0.52,
@@ -1166,6 +1167,7 @@ test("pubic hair settings round trip independently and old saves stay unchanged"
   for (const invalid of [
     { style: "anything" },
     { style: "Full", width: 1.2 },
+    { style: "Natural", perineum: -0.1 },
     { style: "Strip", color: "red" },
     { style: "Trimmed", length: -1 },
   ]) {
@@ -1215,4 +1217,50 @@ test("groom samples are stable between edits and limited to the chosen area", ()
   assert(full.length > sample("Strip").length);
   assert.deepEqual(sample("Full", { color: "#eeeeee", curl: 0.2 }), full);
   assert(full.every(([x, y]) => x > 0 && x < 300 && y > 0 && y < 275));
+});
+
+test("groom follows the underside across the UV seam and stops before the seat", () => {
+  // A flat section has no projected vertical area from the front.
+  const row = (z, v, leg = 0) =>
+    [-0.012, 0.012].map((x, i) =>
+      patchVertex(0, [x, 0.444, z], [0.2 + 0.12 * i, v], 1, 0.5, 0, leg),
+    );
+  function panel(a, b) {
+    return [
+      [a[0], a[1], b[1]],
+      [a[0], b[1], b[0]],
+    ];
+  }
+  function count(triangles, options = {}) {
+    let n = 0;
+    const ctx = {
+      canvas: { width: 400, height: 400 },
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo() {},
+      bezierCurveTo(...points) {
+        assert(points.every(Number.isFinite));
+      },
+      stroke() {
+        n++;
+      },
+    };
+    paintGroom(ctx, triangles, { style: "Full", ...options });
+    return n;
+  }
+  const seam = row(0.004, 0.4);
+  const other = row(0.004, 0.7);
+  assert.equal(seam[0][1], other[0][1]);
+  const before = panel(row(0.033, 0.2), seam);
+  const after = panel(other, row(-0.018, 0.85));
+  for (const part of [before, after]) {
+    assert(count(part) > 100);
+    assert.equal(count(part, { perineum: 0 }), 0);
+    assert.equal(count(part, { density: 0 }), 0);
+    assert(count(part, { perineum: 0.4 }) < count(part));
+    assert(count(part, { position: 1 }) > 0);
+  }
+  assert.equal(count(panel(row(-0.04, 0.3), row(-0.06, 0.5))), 0);
+  assert.equal(count(panel(row(0.026, 0.3, 0.78), row(0.005, 0.5, 0.82))), 0);
 });

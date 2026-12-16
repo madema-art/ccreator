@@ -2,11 +2,35 @@
 // The same strokes paint the isolated sample and the original skin UV islands.
 export const cuts = {
   None: null,
-  Natural: { width: 0.65, length: 0.62, density: 0.69, curl: 0.65 },
-  Trimmed: { width: 0.53, length: 0.23, density: 0.61, curl: 0.32 },
-  Triangle: { width: 0.52, length: 0.32, density: 0.82, curl: 0.46 },
-  Strip: { width: 0.23, length: 0.26, density: 0.81, curl: 0.27 },
-  Full: { width: 0.9, length: 0.82, density: 0.94, curl: 0.76 },
+  Natural: {
+    perineum: 0.76,
+    width: 0.65,
+    length: 0.62,
+    density: 0.69,
+    curl: 0.65,
+  },
+  Trimmed: {
+    perineum: 0.54,
+    width: 0.53,
+    length: 0.23,
+    density: 0.61,
+    curl: 0.32,
+  },
+  Triangle: {
+    perineum: 0.43,
+    width: 0.52,
+    length: 0.32,
+    density: 0.82,
+    curl: 0.46,
+  },
+  Strip: {
+    perineum: 0.36,
+    width: 0.23,
+    length: 0.26,
+    density: 0.81,
+    curl: 0.27,
+  },
+  Full: { perineum: 1, width: 0.9, length: 0.82, density: 0.94, curl: 0.76 },
 };
 export const defaults = { position: 0.5, color: "#43291f" };
 export function validGroom(v) {
@@ -21,7 +45,14 @@ export function validGroom(v) {
         k === "style" ||
         (k === "color"
           ? typeof n === "string" && /^#[0-9a-f]{6}$/i.test(n)
-          : ["density", "length", "width", "position", "curl"].includes(k) &&
+          : [
+              "density",
+              "length",
+              "width",
+              "position",
+              "curl",
+              "perineum",
+            ].includes(k) &&
             Number.isFinite(n) &&
             n >= 0 &&
             n <= 1),
@@ -29,7 +60,7 @@ export function validGroom(v) {
   );
 }
 
-function coverage(x, y, g) {
+function front(x, y, g) {
   const strip = g.style === "Strip";
   const t =
     (y + 0.042 - (g.position - 0.5) * 0.035) /
@@ -50,15 +81,45 @@ function coverage(x, y, g) {
   );
 }
 
-// Store only the front hip triangles. Positions are sampled before soft-tissue
-// deformation, so the UV coordinates follow body changes and stance.
-export function patchVertex(i, pos, uv, height, hip) {
-  return [
-    pos[3 * i] / height,
-    pos[3 * i + 1] / height - hip,
-    uv[2 * i],
-    uv[2 * i + 1],
-  ];
+const clamp = (n) => Math.max(0, Math.min(1, n));
+function smooth(n) {
+  const t = clamp(n);
+  return t * t * (3 - 2 * t);
+}
+
+// A tapered continuation overlaps the front, even when Position is high.
+// The lower end is anchored to the body, independent of the front hairline.
+function coverage(x, y, g) {
+  const mound = front(x, y, g);
+  if (!g.perineum) return mound;
+  const start = -0.042 + (g.position - 0.5) * 0.035 + 0.019;
+  const end = -0.14;
+  const t = clamp((start - y) / (start - end));
+  const width =
+    (0.003 + 0.019 * g.width) *
+    (0.43 + 0.75 * g.perineum) *
+    (1 - 0.39 * smooth((t - 0.36) / 0.64));
+  const path =
+    g.density *
+    Math.sqrt(g.perineum) *
+    smooth(t / 0.16) *
+    smooth((1 - t) / 0.14) *
+    smooth((1 - Math.abs(x) / width) / 0.32);
+  return Math.max(mound, path);
+}
+
+// Unroll the rest surface around the hip axis. The angular coordinate
+// continues through horizontal triangles where a front projection collapses.
+// Leg weights separate touching thighs without relying on the preview pose.
+export function patchVertex(i, pos, uv, height, hip, balance = 0, leg = 0) {
+  const x = pos[3 * i] / height,
+    y = pos[3 * i + 1] / height - hip,
+    z = pos[3 * i + 2] / height;
+  const turn = smooth((0.061 - z) / 0.027);
+  const arc = -0.066 * Math.atan2(Math.max(0.001, -y), z);
+  const along = y + (arc - y) * turn;
+  const across = x + 0.025 * balance * smooth((-along - 0.029) / 0.036);
+  return [across, along, uv[2 * i], uv[2 * i + 1], leg];
 }
 export function paintGroom(ctx, triangles, settings) {
   const cut = cuts[settings?.style];
@@ -102,7 +163,9 @@ export function paintGroom(ctx, triangles, settings) {
       const len = scale * (0.0007 + 0.0046 * g.length) * (0.48 + rand());
       const curl = (rand() - 0.5) * 2 * g.curl;
       const alpha = 0.48 + rand() * 0.48;
-      if (threshold >= coverage(x, y, g)) continue;
+      const leg = (a[4] ?? 0) * (1 - m - n) + (b[4] ?? 0) * m + (c[4] ?? 0) * n;
+      const fade = 1 - smooth((leg - 0.37) / 0.21);
+      if (threshold >= coverage(x, y, g) * fade) continue;
       const u = a[2] * width + du * m + eu * n,
         v = a[3] * height + dv * m + ev * n;
       const sx = Math.cos(theta) * len,
@@ -125,10 +188,10 @@ export function paintGroom(ctx, triangles, settings) {
   ctx.restore();
 }
 
-const left = [-0.094, 0.041, 0, 0],
-  right = [0.094, 0.041, 1, 0],
-  bottom = [-0.094, -0.07, 0, 1],
-  end = [0.094, -0.07, 1, 1];
+const left = [-0.123, 0.046, 0, 0],
+  right = [0.123, 0.046, 1, 0],
+  bottom = [-0.123, -0.154, 0, 1],
+  end = [0.123, -0.154, 1, 1];
 const swatch = [
   [left, right, end],
   [left, end, bottom],
@@ -168,7 +231,7 @@ export function groomingPanel(
   }
   const canvas = el(root, "canvas", null, "hairSample");
   canvas.width = 564;
-  canvas.height = 333;
+  canvas.height = 460;
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", "Pubic hair sample");
   const ctx = canvas.getContext("2d");
@@ -180,10 +243,13 @@ export function groomingPanel(
   el(
     root,
     "p",
-    "Clothing or a fold can hide the hair. Try a higher Position or change the viewing angle.",
+    "The sample runs from front to back. Set Perineum coverage to 0 for front only. Clothing and folds can hide the hair.",
   );
-  button(root, "Focus pelvis", () => focus("pelvis")).className = "basepick";
+  const views = el(root, "div", null, "chips");
+  button(views, "Focus pelvis", () => focus("pelvis"));
+  button(views, "Underside", () => focus("underside"));
   for (const [key, title] of Object.entries({
+    perineum: "Perineum coverage",
     density: "Density",
     width: "Width",
     length: "Length",
