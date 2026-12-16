@@ -1613,7 +1613,13 @@ test("motion stays in sync across frame rates and slow playback", () => {
         mode,
       );
       for (let i = 0; i < (fps * 100) / speed; i++) state.advance(1 / fps);
-      return [state.root, state.pose, state.split, ...state.offsets];
+      return [
+        state.root,
+        state.pose,
+        state.split,
+        state.apron,
+        ...state.offsets,
+      ];
     };
     assert.deepEqual(play(30, 100), play(120, 100));
     assert.deepEqual(play(30, 100), play(30, 50));
@@ -1708,6 +1714,47 @@ test("motion keeps both feet planted through stance changes and restores the neu
   }
 });
 
+test("apron drape follows squat pitch, scales with fold size and resets on motion changes", () => {
+  const hero = { scene: new Scene(), height: 1.62, apron: { apronFit: 1 } };
+  const body = new Mesh();
+  hero.scene.add(body);
+  const data = { height: hero.height, weight: 1.59, stance: 0.82 };
+  const options = { ...motionDefaults };
+  const dance = simulation(data, options, "Deep twerk");
+  const surface = motionSurface(hero, dance.offsets);
+  const skin = { uniforms: {}, vertexShader: "#include <begin_vertex>" };
+  body.material.onBeforeCompile(skin);
+  const drape = skin.uniforms.apronDrape.value;
+  surface.setMotion(dance);
+  assert.equal(drape.length(), 0);
+
+  dance.advance(0.72);
+  surface.setMotion(dance);
+  const dip = drape.clone();
+  assert(dip.x > 0 && dip.y > 0);
+  dance.advance(0.28);
+  surface.setMotion(dance);
+  const recoil = drape.clone();
+  assert(recoil.x > dip.x && recoil.y > dip.y);
+  options.depth = 40;
+  dance.advance(0);
+  surface.setMotion(dance);
+  assert(drape.x < recoil.x && drape.y < recoil.y);
+
+  hero.apron.apronFit = 0.5;
+  surface.setMotion(dance);
+  assert.deepEqual(drape, dance.apron.clone().multiplyScalar(0.5));
+  delete hero.apron;
+  surface.setMotion(dance);
+  assert.equal(drape.length(), 0);
+  hero.apron = { apronFit: 1 };
+  surface.setMotion(dance);
+  assert(drape.length() > 0);
+  surface.setMotion(simulation(data, options, "Bounce"));
+  assert.equal(drape.length(), 0);
+  surface.dispose();
+});
+
 test("motion shares the skin and depth deformation, then restores the original material", () => {
   const body = new Mesh();
   body.castShadow = true;
@@ -1731,6 +1778,7 @@ test("motion shares the skin and depth deformation, then restores the original m
   assert.match(skin.vertexShader, /transformed\+=tissueOffset/);
   assert.equal(depth.vertexShader, skin.vertexShader);
   assert.equal(depth.uniforms.inertia, skin.uniforms.inertia);
+  assert.equal(depth.uniforms.apronDrape, skin.uniforms.apronDrape);
   surface.dispose();
   assert.equal(body.customDepthMaterial, undefined);
   assert.equal(body.material.onBeforeCompile, initial);

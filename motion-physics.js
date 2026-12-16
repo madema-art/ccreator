@@ -1,4 +1,4 @@
-import { Vector3, MathUtils } from "three";
+import { Vector2, Vector3, MathUtils } from "three";
 
 // Frequency (Hz), response to acceleration, maximum travel in body heights.
 // The order is shared with the displacement field in motion-surface.js.
@@ -191,6 +191,7 @@ export function simulation(data, options, mode) {
         }
       : null;
   const split = new Vector3();
+  const apron = new Vector2();
   const pair = pose && seatPair(data, height, mass, softness, options, pose);
   let impact = 0;
   const root = new Vector3(),
@@ -214,6 +215,7 @@ export function simulation(data, options, mode) {
     root,
     pose,
     split,
+    apron,
     get impact() {
       return impact;
     },
@@ -257,6 +259,15 @@ export function simulation(data, options, mode) {
             .multiplyScalar(1 / (1 + damping * step));
           s.offset.addScaledVector(s.velocity, step);
         }
+      }
+      if (pose) {
+        const load = pose.down * (0.45 + 0.55 * pose.depth);
+        // Hip pitch already carries the fold down and inward. Add more
+        // drape on recoil, limiting the curl so the underside stays rounded.
+        apron.set(
+          0.06 * load - 0.024 * pose.pitch,
+          MathUtils.clamp(0.098 * load - 0.076 * pose.pitch, 0, 0.08),
+        );
       }
       pair?.sample(split);
       for (const s of springs) {

@@ -62,6 +62,7 @@ export function motionPanel({ current, data, refresh, renderer }) {
   function render(seconds = 0) {
     active.advance(seconds);
     rig.apply(active);
+    surface.setMotion(active);
     if (active.impact) {
       contact.classList.add("hit");
       clearTimeout(indicator);
@@ -101,7 +102,7 @@ export function motionPanel({ current, data, refresh, renderer }) {
       mode,
     );
     if (!surface) surface = motionSurface(hero, active.offsets);
-    surface.setMotion(active);
+
     $("#danceControls").hidden = !dance;
     contact.classList.remove("hit");
     playback(on);
