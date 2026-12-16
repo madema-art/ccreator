@@ -1,0 +1,25 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+title FORMA Windows x64 setup
+echo FORMA Character Studio - Windows x64 update @SHORT@
+echo Close all FORMA tabs before launching the updated app.
+echo Checking the application...
+set "FORMA_SOURCE=%~dp0FORMA.exe"
+if not exist "%FORMA_SOURCE%" goto missing
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath $env:FORMA_SOURCE -Algorithm SHA256).Hash -ne '@HASH@') { exit 1 }"
+if errorlevel 1 goto damaged
+echo Installing for the current Windows user...
+start "" /wait "%FORMA_SOURCE%" --install
+if errorlevel 1 goto failed
+echo FORMA installed. Open it with your desktop shortcut.
+echo If the previous app is still running, close its tabs and wait two minutes.
+exit /b 0
+:missing
+echo Extract the entire ZIP before running Install.bat. FORMA.exe is missing.
+goto failed
+:damaged
+echo Integrity check failed. Check Windows PowerShell and download the ZIP again.
+:failed
+echo Installation did not complete. Keep your previous installation.
+pause
+exit /b 1

@@ -2,3 +2,8 @@ node_modules/
 public/assets/
 dist/
 work/
+
+/packaging/windows/build/
+/packaging/windows/package/
+/packaging/windows/*.zip
+/packaging/windows/SHA256SUMS.txt

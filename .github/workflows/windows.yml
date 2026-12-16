@@ -1,0 +1,62 @@
+name: Package FORMA for Windows
+on:
+  push:
+    branches: ['release/windows-*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: node --test character.test.js face-geometry.test.js
+      - run: npm run build -- --outDir packaging/windows/build
+      - name: Embed studio and build Windows x64 ZIP
+        working-directory: packaging/windows
+        run: |
+          mkdir -p package
+          python3 pack.py
+          go test ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui -X main.revision=$GITHUB_SHA" -o package/FORMA.exe .
+          python3 bundle.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          retention-days: 1
+          compression-level: 0
+          path: |
+            packaging/windows/FORMA-Windows-x64.zip
+            packaging/windows/SHA256SUMS.txt
+            packaging/windows/FORMA-Studio-*.zip
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Verify and attach to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          tag="windows-${GITHUB_SHA:0:7}"
+          test "$GITHUB_REF_NAME" = "release/$tag"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$tag" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          gh release upload "$tag" FORMA-Windows-x64.zip SHA256SUMS.txt FORMA-Studio-*.zip
