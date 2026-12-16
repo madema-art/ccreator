@@ -94,6 +94,16 @@
           aria-label="Midnight backdrop"
         ></button>
       </div>
+      <button
+        id="motion"
+        class="glass"
+        aria-expanded="false"
+        aria-controls="motionPanel"
+        title="Preview jiggle physics"
+        disabled
+      >
+        <i data-lucide="activity"></i>Motion
+      </button>
       <div id="status" role="status">Building character…</div>
       <div id="tools" class="glass">
         <button id="turnLeft" title="Rotate left" aria-label="Rotate left">
@@ -138,6 +148,39 @@
       </div>
       <aside aria-label="Character controls"></aside>
     </div>
+    <div role="region" id="motionPanel" aria-label="Motion preview" hidden>
+      <div class="heading">
+        <h1>Motion</h1>
+        <button id="motionClose" title="Return to editor (Esc)">
+          <i data-lucide="x"></i>Done
+        </button>
+      </div>
+      <div id="motions" role="group" aria-label="Movement">
+        <button aria-pressed="true">Bounce</button>
+        <button aria-pressed="false">Sway</button>
+        <button aria-pressed="false">Hop</button>
+      </div>
+      <div class="transport">
+        <button id="playMotion">
+          <i data-lucide="pause"></i><i data-lucide="play"></i
+          ><span>Pause</span>
+        </button>
+        <button id="rewindMotion" title="Return to the starting pose">
+          <i data-lucide="skip-back"></i>Rewind
+        </button>
+      </div>
+      <div class="motionTitle">
+        Jiggle physics<button id="motionDefaults">Reset</button>
+      </div>
+      <div id="motionControls"></div>
+      <details>
+        <summary>Adjust by region</summary>
+        <div id="motionRegions"></div>
+      </details>
+      <p>
+        Preview only. Your character and GLB export keep their original pose.
+      </p>
+    </div>
     <dialog id="finder" aria-label="Find a control">
       <label
         ><i data-lucide="search"></i
@@ -157,6 +200,8 @@
         </button>
       </h2>
       <dl>
+        <dt>Preview jiggle physics</dt>
+        <dd>Motion · Esc to exit</dd>
         <dt>Select a feature</dt>
         <dd>Click the character</dd>
         <dt>Focus on a detail</dt>

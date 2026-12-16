@@ -1595,3 +1595,144 @@ test("the hem opens symmetrically and resets without modifying the exported rig"
   hero.poseSkirt(0);
   assert.deepEqual(position.array, points.array);
 });
+
+import {
+  simulation,
+  defaults as motionDefaults,
+  regions as motionRegions,
+} from "./motion-physics.js";
+import { motionRig } from "./motion-rig.js";
+import { motionSurface } from "./motion-surface.js";
+
+test("motion stays in sync across frame rates and slow playback", () => {
+  for (const mode of ["Bounce", "Hop", "Sway"]) {
+    const play = (fps, speed) => {
+      const state = simulation(
+        { height: 1.7, weight: 1.6 },
+        { ...motionDefaults, speed },
+        mode,
+      );
+      for (let i = 0; i < (fps * 100) / speed; i++) state.advance(1 / fps);
+      return [state.root, ...state.offsets];
+    };
+    assert.deepEqual(play(30, 100), play(120, 100));
+    assert.deepEqual(play(30, 100), play(30, 50));
+  }
+});
+
+test("regions oscillate independently, settle and remain bounded under repeated landings", () => {
+  const options = { ...motionDefaults, strength: 250, settle: 100 };
+  const state = simulation({ height: 1.65, weight: 1.8 }, options, "Hop");
+  for (let i = 0; i < 600; i++) {
+    state.advance(1 / 30);
+    state.offsets.forEach((v, j) =>
+      assert(v.length() <= motionRegions[j][3] * 1.65 + 1e-8),
+    );
+  }
+  const thin = simulation(
+    { height: 1.65, weight: 0.1 },
+    motionDefaults,
+    "Bounce",
+  );
+  const heavy = simulation(
+    { height: 1.65, weight: 1.7 },
+    motionDefaults,
+    "Bounce",
+  );
+  thin.advance(0.1);
+  heavy.advance(0.1);
+  assert(heavy.offsets[0].length() > thin.offsets[0].length());
+  assert.equal(new Set(heavy.offsets.map((v) => v.y)).size, 8);
+  const [belly, chest] = state.offsets.map((v) => v.clone());
+  options.Belly = 0;
+  state.advance(0);
+  assert(belly.length() > 0 && !state.offsets[0].length());
+  assert.deepEqual(state.offsets[1], chest);
+  options.strength = 0;
+  state.advance(0);
+  assert(state.offsets.every((v) => !v.length()));
+  heavy.advance(1.3);
+  const atRest = heavy.offsets[0].length();
+  assert.equal(heavy.root.length(), 0);
+  heavy.advance(0.68);
+  assert(heavy.offsets[0].length() < atRest * 0.3);
+});
+
+test("motion keeps both feet planted through stance changes and restores the neutral rig", () => {
+  for (const stance of [0, 0.5, 1]) {
+    const hero = { scene: new Group(), height: 1.546 };
+    const feet = [];
+    for (const [sign, side] of [
+      [1, "Left"],
+      [-1, "Right"],
+    ]) {
+      let parent = hero.scene;
+      for (const [name, x, y, z] of [
+        ["UpLeg", 0.111, 0.802, 0.02],
+        ["Leg", 0.016, -0.352, 0.028],
+        ["Foot", 0.056, -0.377, -0.026],
+      ]) {
+        const b = new Bone();
+        b.position.set(sign * x, y, z);
+        b.name = side + name;
+        parent.add(b);
+        parent = b;
+      }
+      feet.push(parent);
+    }
+    stanceRig(hero)(stance);
+    const world = (b) => b.getWorldPosition(new Vector3());
+    const targets = feet.map(world),
+      origin = hero.scene.position.clone();
+    const rig = motionRig(hero);
+    for (const mode of ["Sway", "Bounce", "Hop"]) {
+      const state = simulation(
+        { height: hero.height, stance },
+        motionDefaults,
+        mode,
+      );
+      for (let i = 0; i < 120; i++) {
+        state.advance(1 / 60);
+        rig.apply(state);
+        feet.forEach((foot, j) => {
+          const target = targets[j].clone();
+          target.y += state.air;
+          assert(target.distanceTo(world(foot)) < 1e-6);
+          assert(foot.getWorldDirection(new Vector3()).z > 0.99999);
+        });
+      }
+      rig.reset();
+      assert.deepEqual(hero.scene.position, origin);
+      assert.deepEqual(feet.map(world), targets);
+    }
+  }
+});
+
+test("motion shares the skin and depth deformation, then restores the original material", () => {
+  const body = new Mesh();
+  body.castShadow = true;
+  const hero = { scene: new Scene(), height: 1.7 };
+  hero.scene.add(body);
+  const initial = (shader) => {
+    shader.uniforms.pores = true;
+  };
+  body.material.onBeforeCompile = initial;
+  const key = body.material.customProgramCacheKey();
+  const surface = motionSurface(hero, []);
+  const shader = () => ({
+    uniforms: {},
+    vertexShader: "#include <begin_vertex>",
+  });
+  const skin = shader(),
+    depth = shader();
+  body.material.onBeforeCompile(skin);
+  body.customDepthMaterial.onBeforeCompile(depth);
+  assert(skin.uniforms.pores);
+  assert.match(skin.vertexShader, /transformed\+=tissueOffset/);
+  assert.equal(depth.vertexShader, skin.vertexShader);
+  assert.equal(depth.uniforms.inertia, skin.uniforms.inertia);
+  surface.dispose();
+  assert.equal(body.customDepthMaterial, undefined);
+  assert.equal(body.material.onBeforeCompile, initial);
+  assert.equal(body.material.customProgramCacheKey(), key);
+});

@@ -1131,3 +1131,160 @@ body.guided #top .tracker {
   content: "Edit ";
   color: #a2e1cf;
 }
+
+/* Motion uses the inspector's space so the camera stays unobstructed. */
+#motion.glass {
+  bottom: 28px;
+  left: 20px;
+  padding: 0 14px;
+  height: 39px;
+  border-radius: 22px;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--paper);
+}
+#motion.glass svg {
+  color: var(--gold);
+}
+#motion.glass:hover {
+  background: #152129;
+}
+#motion.glass[aria-expanded="true"] {
+  color: var(--gold);
+  background: #173733;
+  border-color: #89dcc9;
+}
+#motionPanel {
+  background: var(--ink);
+  border-left: 1px solid var(--line);
+  min-width: 0;
+  padding: 24px var(--pad);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#motionPanel button {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 0;
+  color: var(--soft);
+}
+#motionPanel button:hover {
+  color: var(--paper);
+  background: #263138;
+}
+#motionPanel #motionClose {
+  border-color: #36444b;
+  color: var(--paper);
+  padding: 7px 11px;
+}
+#motions,
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#motions {
+  padding: 4px;
+  background: #0f1418;
+  border-radius: 12px;
+}
+#motions button,
+.transport button {
+  flex: 1;
+}
+#motions button[aria-pressed="true"] {
+  background: #243c3b;
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px #385855;
+}
+.transport {
+  padding: 16px 0 22px;
+  border-bottom: 1px solid var(--line);
+  gap: 9px;
+}
+.transport button {
+  min-height: 40px;
+  border: 1px solid #36444b;
+}
+#motionPanel #playMotion {
+  background: var(--gold);
+  color: #11211e;
+}
+#playMotion[data-playing="true"] svg:nth-child(2),
+#playMotion[data-playing="false"] svg:first-child {
+  display: none;
+}
+.motionTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  margin: 14px 0;
+}
+#motionPanel #motionDefaults {
+  font-size: 12px;
+  color: var(--gold);
+}
+#motionPanel label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+#motionPanel output {
+  margin-top: -5px;
+  background: var(--well);
+  border-color: var(--line);
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+#motionPanel input {
+  margin: 16px 0 24px;
+}
+#motionPanel details {
+  border-block: 1px solid var(--line);
+}
+#motionPanel summary {
+  padding: 17px 0;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 650;
+}
+#motionRegions {
+  padding-top: 8px;
+}
+#motionPanel p {
+  font-size: 12px;
+  color: var(--soft);
+  line-height: 1.55;
+}
+@media (max-width: 1020px) and (min-width: 801px) {
+  #motion.glass {
+    left: 14px;
+    bottom: 83px;
+  }
+}
+@media (max-width: 800px) {
+  #motion.glass {
+    bottom: 10px;
+    left: 53px;
+    height: 33px;
+    font-size: 12px;
+  }
+  #motionPanel {
+    padding: 14px var(--pad);
+  }
+  #motionPanel .heading {
+    margin-bottom: 9px;
+  }
+  #motionPanel h1 {
+    font-size: 28px;
+  }
+  #motionPanel .transport {
+    padding: 10px 0;
+  }
+  #motionPanel .motionTitle {
+    margin: 6px 0;
+  }
+}

@@ -23,6 +23,14 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 - Open **Gallery** to see saved characters. Save named copies in this browser, download an editable `.forma.json` file or import one to continue working. The current draft autosaves locally. **Restore** returns to the single previous character saved by New or opening another draft. Save a file before clearing browser storage or moving to another device or site.
 - **Export GLB** downloads the current rigged model and its visible materials once generation finishes. Keep the Forma file for editing. GLB import and animation clips are outside the current editor.
 
+## Preview movement
+
+Choose **Motion** at the lower left of the studio to start a looping bounce. Try **Sway** to see lateral movement or **Hop** to watch the landing. Orbit or zoom while it plays. Pause to inspect a pose and set **Strength** to zero to compare it with the underlying movement. **Rewind** returns to the start and pauses.
+
+**Bounce duration** changes how long the movement takes to settle. Slow down **Playback speed** for a closer look. Open **Adjust by region** to tune eight areas independently. These controls simulate soft tissue with springs. Clothing follows the deformation, without separate cloth collision detection. Extreme shapes and settings can cause clipping.
+
+Choose **Done** or press **Esc** to restore the camera and stance. Motion settings last for this session. The preview leaves saved characters and the neutral GLB unchanged.
+
 ## Explore the full editor
 
 Select **Face**, **Body**, **Hair**, **Skin** or **Outfit**. The feature list stays above your settings. Try **Presets** for a starting point and **Adjust** for individual sliders. Click a numeric readout to enter a precise value. Press Enter to apply or Escape to cancel. Use **Skin → Makeup** and **Outfit → Jewelry** for finishing touches.

@@ -211,5 +211,11 @@ export function viewport({
       h * 1.52,
     );
   };
+  refresh.render = render;
+  refresh.bookmark = () => {
+    const eye = camera.position.clone(),
+      target = orbit.target.clone();
+    return () => frame(target, eye.clone().sub(target), eye.distanceTo(target));
+  };
   return refresh;
 }

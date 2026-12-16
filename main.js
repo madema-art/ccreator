@@ -87,6 +87,10 @@ import * as T from "three";
 import {
   createIcons,
   MousePointer2,
+  Activity,
+  Play,
+  Pause,
+  SkipBack,
   Undo2,
   Redo2,
   Pencil,
@@ -116,6 +120,10 @@ const icons = {
   Palette,
   Gem,
   MousePointer2,
+  Activity,
+  Play,
+  Pause,
+  SkipBack,
   Undo2,
   Redo2,
   Pencil,
@@ -170,6 +178,7 @@ shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
 import { tools, setupTools, preciseValues } from "./studio-tools.js";
 import { restoreSession } from "./session.js";
+import { motionPanel } from "./motion-panel.js";
 import { viewport } from "./viewport.js";
 let hero,
   busy = false,
@@ -183,6 +192,7 @@ const refresh = viewport({
   identify: pickFeature,
   select: (key) => openTab(key, "focus"),
 });
+const motion = motionPanel({ current: () => hero, data, refresh, renderer });
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -231,6 +241,8 @@ async function update() {
   revision++;
   if (busy) return;
   busy = true;
+  motion.close();
+  $("#motion").disabled = true;
   $("#export").disabled = true;
   status.textContent = hero ? "Updating…" : "Building character…";
   clearTimeout(timer);
@@ -292,6 +304,7 @@ async function update() {
     }
   } while (current !== revision);
   busy = false;
+  $("#motion").disabled = $("#export").disabled;
   previews(hero, data);
 }
 $("#export").onclick = async () => {
@@ -364,6 +377,8 @@ function sync() {
     $("#draftStatus").textContent = "Draft not saved";
   }
   clearTimeout(timer);
+  motion.close();
+  $("#motion").disabled = true;
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
@@ -692,6 +707,7 @@ function extraPanel(aside, fields) {
 import { anatomy } from "./tissue.js";
 import { ui, regions, anatomyPanel } from "./controls.js";
 function panel() {
+  motion.close();
   document.body.classList.toggle("guided", step >= 0);
   $("#recover").hidden = !previous;
   if (step >= 0) {

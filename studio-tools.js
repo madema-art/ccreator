@@ -182,6 +182,13 @@ export function setupTools(openTab, focus) {
     search = $("#finder input"),
     results = $("#finder .results");
   const all = toolIndex();
+  all.push({
+    title: "Motion",
+    path: "Preview · Jiggle physics",
+    words:
+      "motion animation bounce jiggle physics sway hop soft body fat speed settling",
+    action: "motion",
+  });
   for (const [category, icon, [first]] of categories) {
     const b = document.createElement("button");
     b.innerHTML = '<i data-lucide="' + icon + '"></i>' + category;
@@ -250,6 +257,10 @@ export function setupTools(openTab, focus) {
   }
   function go({ tab, title, action }) {
     picker.close();
+    if (action === "motion") {
+      if ($("#motionPanel").hidden) $("#motion").click();
+      return;
+    }
     openTab(tab, action);
     const panel = $("aside");
     if (action === "page" || (action === "presets" && tab === "Hair")) return;
