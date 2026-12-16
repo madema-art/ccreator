@@ -6,6 +6,8 @@ const ease = (x) => {
   return s * s * (3 - 2 * s);
 };
 const bell = (x) => Math.exp(-x * x);
+// Rest-space height of the crease, relative to the hip joint.
+export const apronCrease = (u) => -0.031 + 0.031 * (u / 0.126) ** 2;
 export function thighFolds(shape, weight, seatSize) {
   const tissue = (k) => ((shape.tissue?.[k] ?? 0.5) - 0.5) * 2;
   const mass = clamp((weight - 0.68) / 1.12);
@@ -35,7 +37,7 @@ export function thighFolds(shape, weight, seatSize) {
   const belly = frontLoad * gain(shape.apronFold);
   const seat = backLoad * gain(shape.seatFold);
   // Shared valley for the return of the lip and its contact shadow.
-  const valley = (u, y) => y + 0.031 - 0.031 * (u / 0.126) ** 2;
+  const valley = (u, y) => y - apronCrease(u);
   const contact = (u, y, v) => {
     const dist = valley(u, y);
     const load =

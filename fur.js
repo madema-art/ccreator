@@ -1,4 +1,4 @@
-import { patchVertex } from "./grooming.js";
+import { patchVertex, pelvisScale } from "./grooming.js";
 import { refinePelvis } from "./contour.js";
 import { tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
@@ -148,6 +148,7 @@ export async function bodyHair(hero, settings) {
       const name = json.nodes[id].name;
       return name === "LeftUpLeg" ? 1 : name === "RightUpLeg" ? -1 : 0;
     });
+    const scale = pelvisScale(idx, pos, hero.height, hip);
     const patch = new Map();
     function hairVertex(i) {
       if (!patch.has(i)) {
@@ -158,7 +159,10 @@ export async function bodyHair(hero, settings) {
           balance += influence;
           leg += Math.abs(influence);
         }
-        patch.set(i, patchVertex(i, pos, uv, hero.height, hip, balance, leg));
+        patch.set(
+          i,
+          patchVertex(i, pos, uv, hero.height, hip, balance, leg, scale),
+        );
       }
       return patch.get(i);
     }

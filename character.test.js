@@ -1141,7 +1141,13 @@ test("heel and sole vertices follow their own foot without changing the exported
     assert.equal(geometry.attributes.skinIndex, original);
 });
 
-import { patchVertex, paintGroom, cuts as grooms } from "./grooming.js";
+import {
+  pelvisScale,
+  moundFit,
+  patchVertex,
+  paintGroom,
+  cuts as grooms,
+} from "./grooming.js";
 test("pubic hair settings round trip independently and old saves stay unchanged", () => {
   const base = { ...initial, surface: {} };
   assert.deepEqual(unpack(preset(initial, "Before"), base).data, base);
@@ -1263,4 +1269,74 @@ test("groom follows the underside across the UV seam and stops before the seat",
   }
   assert.equal(count(panel(row(-0.04, 0.3), row(-0.06, 0.5))), 0);
   assert.equal(count(panel(row(0.026, 0.3, 0.78), row(0.005, 0.5, 0.82))), 0);
+});
+
+test("large-body grooming stays below the apron through the full Position range", () => {
+  const fit = moundFit({ ...defaults, weight: 1.8, hang: 1 });
+  assert.equal(fit, 1);
+  assert.equal(moundFit({ ...defaults, weight: 0.48 }), 0);
+  // A broad overhang followed by several rows at practically the same height.
+  const rows = [
+    [0.012, 0.142],
+    [-0.016, 0.125],
+    [-0.028, 0.117],
+    [-0.036, 0.114],
+    [-0.043, 0.109],
+    [-0.049, 0.102],
+    [-0.055, 0.088],
+    [-0.056, 0.081],
+    [-0.056, 0.072],
+    [-0.055, 0.062],
+    [-0.056, 0.052],
+    [-0.057, 0.039],
+  ];
+  const pos = rows.flatMap(([y, z]) => [0, y, z]);
+  const scale = pelvisScale(rows.keys(), pos, 1, 0);
+  assert(scale > 0.5 && scale < 0.6);
+  assert.equal(pelvisScale([], [], 1, 0), 1);
+  const points = rows.map(([y, z], i) =>
+    [-0.032, 0.032].map((x, j) =>
+      patchVertex(
+        0,
+        [x, y, z],
+        [j * 0.2 + 0.3, 0.1 + i * 0.04],
+        1,
+        0,
+        0,
+        0.18,
+        scale,
+      ),
+    ),
+  );
+  const faces = points.slice(1).flatMap(([c, d], i) => {
+    const [a, b] = points[i];
+    return [
+      [a, b, d],
+      [a, d, c],
+    ];
+  });
+  assert(points[9][0][1] < points[7][0][1] - 0.005);
+  const sample = (style, position) => {
+    const roots = [];
+    const ctx = {
+      canvas: { width: 1000, height: 1000 },
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo(u, v) {
+        roots.push((v - 100) / 40);
+      },
+      bezierCurveTo() {},
+      stroke() {},
+    };
+    paintGroom(ctx, faces, { style, position, width: 1, perineum: 0 }, fit);
+    assert(roots.length > 60);
+    // Row 2 is still above the crease. Row 3 is below it.
+    assert(roots.every((row) => row > 2.4));
+    return roots.reduce((a, b) => a + b) / roots.length;
+  };
+  for (const style of Object.keys(grooms).filter((k) => grooms[k])) {
+    const middle = sample(style, 0.5);
+    assert(sample(style, 0) > middle && middle > sample(style, 1), style);
+  }
 });
