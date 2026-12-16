@@ -4,6 +4,7 @@ export const salonGroups = {
   "Short & swept": {
     [classicFive]: "Classic 5",
     salonSpike: "Classic 5 · Spiky",
+    salonFeathered: "Feathered Pixie",
     salonCrop: "Feather crop",
     salonRoll: "Pompadour",
     salonQuiff: "Windblown quiff",

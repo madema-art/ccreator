@@ -1,3 +1,4 @@
+import { salon } from "./salon.js";
 import {
   LayoutGrid,
   Plus,
@@ -140,6 +141,11 @@ export function toolIndex() {
             "Highlights",
             "Flyaways",
             "Root depth",
+            "Root color",
+            "Highlight color",
+            "Hair density",
+            "Feathering",
+            "Spike height",
             "Hair tint",
             "Custom color",
           ],
@@ -173,7 +179,11 @@ export function toolIndex() {
         add("Describe your character", "describe", "text description");
         add("Facial heritage", "blend", "blend");
       }
-      if (tab === "Hair") add("Starting cut", "presets", "styles");
+      if (tab === "Hair") {
+        add("Starting cut", "presets", "styles");
+        for (const title of Object.values(salon))
+          add(title, "cut", "hairstyle");
+      }
     }
   return items;
 }
@@ -273,7 +283,7 @@ export function setupTools(openTab, focus) {
       if ($("#motionPanel").hidden) $("#motion").click();
       return;
     }
-    openTab(tab, action);
+    openTab(tab, action === "cut" ? "presets" : action);
     const panel = $("aside");
     if (action === "page" || (action === "presets" && tab === "Hair")) return;
     const find = (selector, check) =>

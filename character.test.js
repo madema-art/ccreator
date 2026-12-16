@@ -643,6 +643,7 @@ test("linked nipple placement mirrors the mesh, preserves relief and resets exac
 import { Bone, Group, Vector3 } from "three";
 import { salon, classicFive, salonGroups } from "./salon.js";
 import { strandMesh } from "./hair-fibers.js";
+import { featherGeometry } from "./feathered.js";
 import { pixie } from "./pixie.js";
 import { stanceRig } from "./stance.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
@@ -683,6 +684,52 @@ test("Spike height lifts the crown, keeping strand geometry and export attribute
   assert(crown(1) > crown(0) + 0.05);
 });
 
+test("Feathered Pixie keeps its silhouette when recolored and supports independent styling", () => {
+  const hero = {
+    hair: classicFive,
+    hairTint: "#644524",
+    hairDesign: { bangs: 0 },
+  };
+  equip(hero, "hair", "salonFeathered");
+  assert(hasFringe(hero.hair));
+  assert.equal(hero.hairTint, "#ffffff");
+  assert.deepEqual(hero.hairDesign, {});
+  const head = { x: 0, z: 0, top: 1, h: 1, w: 1, d: 1 };
+  const base = featherGeometry(head).attributes;
+  const design = { rootColor: "#6a5734", highlightColor: "#f7e4c2" };
+  const tint = featherGeometry(head, design).attributes;
+  assert(
+    base.position.array.every((value, i) => value === tint.position.array[i]),
+  );
+  assert(base.color.array.some((value, i) => value !== tint.color.array[i]));
+  const cropped = featherGeometry(head, {}, undefined, false);
+  assert(cropped.attributes.position.count < base.position.count);
+  const swept = featherGeometry(head, { feathering: 1 });
+  assert(
+    swept.attributes.position.array.some(
+      (v, i) => v !== base.position.array[i],
+    ),
+  );
+  for (const v of [0, 1]) {
+    const mesh = featherGeometry(head, {
+      density: v,
+      spikes: v,
+      volume: v,
+      texture: v,
+      crown: v,
+      length: v,
+      fringeLength: v,
+      feathering: v,
+    });
+    const count = mesh.attributes.position.count;
+    assert(v ? count > base.position.count : count < base.position.count);
+    for (const attr of Object.values(mesh.attributes)) {
+      assert.equal(attr.count, count);
+      assert(attr.array.every(Number.isFinite));
+    }
+    assert(mesh.index.array.every((i) => i < count));
+  }
+});
 test("Salon and fitting fields round-trip without reaching Ara", () => {
   const base = {
     ...initial,
@@ -706,6 +753,14 @@ test("Salon and fitting fields round-trip without reaching Ara", () => {
         roots: 0.35,
         texture: 0.7,
         spikes: 0.8,
+        ...(hair === "salonFeathered"
+          ? {
+              rootColor: "#634527",
+              highlightColor: "#ffdbaa",
+              density: 0.76,
+              feathering: 0.83,
+            }
+          : {}),
       },
     };
     assert.deepEqual(unpack(preset(edited, "Studio"), base).data, edited);
@@ -716,6 +771,8 @@ test("Salon and fitting fields round-trip without reaching Ara", () => {
   }
   for (const patch of [
     { hairDesign: { length: 1.1 } },
+    { hairDesign: { rootColor: "brown" } },
+    { hairDesign: { highlightColor: 0.5 } },
     { stance: -1 },
     { gusset: 1.1 },
   ])
@@ -1559,6 +1616,9 @@ test("draft recovery skips broken entries, preserves gallery identity and respec
 });
 test("find includes every region, individual controls and deep refinements", () => {
   const index = toolIndex();
+  assert(
+    index.some((i) => i.title === "Feathered Pixie" && i.action === "cut"),
+  );
   assert.equal(index.filter((i) => i.action === "page").length, 27);
   for (const [tab, title] of [
     ["Pelvis", "Lower mound fullness"],

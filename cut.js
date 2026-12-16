@@ -1,9 +1,10 @@
 import { classicFive, salon } from "./salon.js";
-import { Vector3 } from "three";
+import { Color, Vector3 } from "three";
 
 const fringeCuts = new Set([
   classicFive,
   "salonSpike",
+  "salonFeathered",
   "salonCrop",
   "salonBob",
   "salonCurtain",
@@ -19,7 +20,21 @@ const smooth = (x) => {
   return t * t * (3 - 2 * t);
 };
 
-export function cutPanel({ root, control, section, el, change }, data) {
+export function pixiePalette(tint, design = {}) {
+  const base = new Color(tint && tint !== "#ffffff" ? tint : "#e0aa6a");
+  const root = design.rootColor
+    ? new Color(design.rootColor)
+    : base.clone().multiplyScalar(0.23);
+  const lightness = base.getHSL({}).l;
+  const highlight = design.highlightColor
+    ? new Color(design.highlightColor)
+    : base
+        .clone()
+        .lerp(new Color("#fff6dd"), Math.min(1, lightness ** 2 * 1.42));
+  return { base, root, highlight };
+}
+
+export function cutPanel({ root, control, section, el, change, button }, data) {
   if (data.hair === "none") return;
   const d = data.hairDesign;
   const styled = Object.hasOwn(salon, data.hair);
@@ -49,6 +64,7 @@ export function cutPanel({ root, control, section, el, change }, data) {
     right: "Right side length",
     back: "Back length",
   });
+  const feathered = data.hair === "salonFeathered";
   const styling = section(styled ? "Shape & highlights" : "Shape & texture");
   knobs(styling, {
     volume: "Volume",
@@ -57,8 +73,39 @@ export function cutPanel({ root, control, section, el, change }, data) {
     ...(styled
       ? { highlights: "Highlights", roots: "Root depth", texture: "Flyaways" }
       : {}),
-    ...(data.hair === "salonSpike" ? { spikes: "Spike height" } : {}),
+    ...(feathered ? { feathering: "Feathering", density: "Hair density" } : {}),
+    ...(data.hair === "salonSpike" || feathered
+      ? { spikes: "Spike height" }
+      : {}),
   });
+  if (feathered) {
+    const { root, highlight } = pixiePalette(data.hairTint);
+    control(
+      styling,
+      d,
+      "rootColor",
+      "Root color",
+      "#" + root.getHexString(),
+      true,
+    );
+    control(
+      styling,
+      d,
+      "highlightColor",
+      "Highlight color",
+      "#" + highlight.getHexString(),
+      true,
+    );
+    button(styling, "Restore golden blonde", () =>
+      change(() => {
+        data.hairTint = "#ffffff";
+        delete d.rootColor;
+        delete d.highlightColor;
+        delete d.roots;
+        delete d.highlights;
+      }),
+    );
+  }
 }
 
 // In head-local coordinates +X is the character's left. Smooth weights at

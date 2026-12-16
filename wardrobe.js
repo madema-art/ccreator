@@ -55,7 +55,10 @@ export function dress(p) {
 }
 
 export function equip(data, slot, id) {
-  if (slot === "hair" && data.hair !== id) data.hairDesign = {};
+  if (slot === "hair" && data.hair !== id) {
+    data.hairDesign = {};
+    if (id === "salonFeathered") data.hairTint = "#ffffff";
+  }
   data[slot] = id;
   if (slot === "outfit") {
     data.layers = {};

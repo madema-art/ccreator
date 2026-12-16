@@ -2,6 +2,7 @@ import { cutGuides, hasFringe, addBangs } from "./cut.js";
 import { editMeshHair, editFacialHair } from "./mesh-hair.js";
 import { fibers, strandMesh } from "./hair-fibers.js";
 import * as T from "three";
+import { feathered } from "./feathered.js";
 import { pixie } from "./pixie.js";
 import { salon, classicFive } from "./salon.js";
 const { sin, cos, PI } = Math,
@@ -53,6 +54,12 @@ export function coiffure(hero, data) {
     reach = 0.64 + 0.72 * length;
   const d = data.hairDesign ?? {};
   const enabled = (d.bangs ?? Number(hasFringe(data.hair))) >= 0.5;
+  if (data.hair === "salonFeathered") {
+    hero.salon = feathered(head, data, enabled);
+    hero.salon.name = salon[data.hair];
+    hero.scene.add(hero.salon);
+    return;
+  }
   if (!styled) {
     editMeshHair(hero, head, data);
     if (!enabled || hasFringe(data.hair) || data.hair === "none") return;

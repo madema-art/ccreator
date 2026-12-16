@@ -36,8 +36,10 @@ export function unpack(file, base) {
   if (
     copy.hairDesign &&
     (!record(copy.hairDesign) ||
-      !Object.values(copy.hairDesign).every(
-        (v) => Number.isFinite(v) && v >= 0 && v <= 1,
+      !Object.entries(copy.hairDesign).every(([key, v]) =>
+        key === "rootColor" || key === "highlightColor"
+          ? typeof v === "string" && hex(v)
+          : Number.isFinite(v) && v >= 0 && v <= 1,
       ))
   )
     throw Error("Invalid hair design");
