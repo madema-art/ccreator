@@ -44,3 +44,50 @@ export function monsPad(u, v, tissue, gender) {
     (1 - 0.65 * gender)
   );
 }
+
+// Fit a rounded underside to the actual depth of the deformed pelvis.
+// The front and rear of the pad straddle a UV seam, so measure the anchors
+// on the chart once and sculpt in continuous body coordinates afterwards.
+export function moundProfile(vertices, height, tissue, gender = 0) {
+  let front,
+    rear,
+    frontDistance = 64,
+    rearDistance = 64;
+  for (const v of vertices) {
+    if (!v) continue;
+    const x = v.tex.x * 2048 - midline;
+    if (Math.abs(x) > 8) continue;
+    const y = v.tex.y * 2048;
+    const a = x * x + (y - centre) ** 2;
+    const b = x * x + (y - seam) ** 2;
+    if (a < frontDistance) {
+      frontDistance = a;
+      front = v.point.p;
+    }
+    if (b < rearDistance) {
+      rearDistance = b;
+      rear = v.point.p;
+    }
+  }
+  if (!front || !rear || front.z <= rear.z) return () => 0;
+  const fullness = tissue?.["Mons fullness"] ?? 0.5;
+  const width = tissue?.["Mons width"] ?? 0.5;
+  const projection = tissue?.["Mons projection"] ?? 0.5;
+  const start = front.z / height;
+  const level = front.y / height;
+  const length = Math.max(0.026, Math.min(0.085, start - rear.z / height));
+  const radius = 0.021 + width * 0.02;
+  const amount = (1 - 0.65 * gender) * (0.58 * fullness + 0.42 * projection);
+  const smooth = (n) => {
+    const t = clamp(n);
+    return t * t * (3 - 2 * t);
+  };
+  return (x, y, z) => {
+    const t = (start - z) / length;
+    if (t <= -0.22 || t >= 2.6 || Math.abs(x) >= radius) return 0;
+    const side = clamp(1 - (x / radius) ** 2);
+    const arc = level - 0.023 * projection + 0.03 * (t - 0.64) ** 2;
+    const blend = smooth((t + 0.22) / 0.53) * smooth((2.6 - t) / 1.0);
+    return Math.min(0.092, Math.max(0, y - arc)) * amount * side * side * blend;
+  };
+}

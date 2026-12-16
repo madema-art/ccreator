@@ -109,7 +109,21 @@ export function pelvisPanel(
   { root, el, control, button, change },
   data,
   focus,
+  editHair,
 ) {
+  const actions = el(root, "div", null, "chips");
+  button(actions, "Edit mound", () => {
+    focus((data.stance ?? 0) >= 0.5 ? "underside" : "pelvis");
+    fullness.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "nearest" });
+  });
+  button(actions, "Edit pubic hair", editHair);
+  const heading = el(root, "h3", "Pubic mound");
+  heading.id = "pubic-mound";
+  const [fullness] = pelvisSections["Pubic mound"].map((k) =>
+    control(root, data.tissue, k, k),
+  );
+  el(root, "h3", "Stance & view");
   const row = el(root, "div", null, "chips");
   for (const [name, width] of [
     ["Rest", 0],
@@ -149,9 +163,7 @@ export function pelvisPanel(
   el(root, "p", "Preview pose only. GLB exports keep the neutral rig.");
   el(root, "h3", "Underwear fit");
   control(root, data, "gusset", "Gusset width");
-  for (const [section, fields] of Object.entries(pelvisSections)) {
-    const heading = el(root, "h3", section);
-    if (section === "Pubic mound") heading.id = "pubic-mound";
-    for (const k of fields) control(root, data.tissue, k, k);
-  }
+  el(root, "h3", "Pelvis & upper thighs");
+  for (const k of pelvisSections["Pelvis & upper thighs"])
+    control(root, data.tissue, k, k);
 }

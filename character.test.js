@@ -1141,7 +1141,7 @@ test("heel and sole vertices follow their own foot without changing the exported
     assert.equal(geometry.attributes.skinIndex, original);
 });
 
-import { monsVertex, monsPad } from "./mons.js";
+import { monsVertex, monsPad, moundProfile } from "./mons.js";
 import { moundFit, paintGroom, cuts as grooms } from "./grooming.js";
 test("pubic hair settings round trip independently and old saves stay unchanged", () => {
   const base = { ...initial, surface: {} };
@@ -1326,4 +1326,35 @@ test("the largest female groom stays on the mound at every Position", () => {
     const middle = sample(style, 0.5);
     assert(sample(style, 0) > middle && middle > sample(style, 1), style);
   }
+});
+
+test("high mound settings fill a hollow across the seam before fitting the brief", () => {
+  const anchor = (row, y, z) => ({
+    tex: { x: 779.33 / 2048, y: row / 2048 },
+    point: { p: { y, z } },
+  });
+  const vertices = [anchor(1224, 0.4, 0.15), anchor(1265.59, 0.46, 0.09)];
+  const profile = (fullness, width, projection) =>
+    moundProfile(vertices, 1, {
+      "Mons fullness": fullness,
+      "Mons width": width,
+      "Mons projection": projection,
+    });
+  const high = profile(1, 1, 1);
+  const center = high(0, 0.46, 0.09);
+  assert(0.46 - center < 0.4);
+  assert(Math.abs(center - high(0, 0.46, 0.089999)) < 1e-5);
+  assert(center > profile(1, 1, 0)(0, 0.46, 0.09));
+  assert(center > profile(0, 1, 1)(0, 0.46, 0.09));
+  assert.equal(profile(0, 1, 0)(0, 0.46, 0.09), 0);
+  assert(high(0.025, 0.46, 0.09) > profile(1, 0, 1)(0.025, 0.46, 0.09));
+  assert.equal(high(-0.025, 0.46, 0.09), high(0.025, 0.46, 0.09));
+  for (const [x, y, z] of [
+    [0, 0.44, 0.18],
+    [0, 0.49, -0.05],
+    [0.08, 0.44, 0.09],
+    [0, 0.35, 0.09],
+  ])
+    assert.equal(high(x, y, z), 0);
+  assert.equal(moundProfile([], 1, {})(0, 0.46, 0.09), 0);
 });

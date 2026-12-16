@@ -1086,12 +1086,8 @@ function panel() {
       openTab("Pelvis");
       $("#pubic-mound").scrollIntoView({ block: "start" });
     });
-  if (tab === "Pelvis") {
-    kit.button(aside, "Edit pubic hair", () =>
-      openTab("Pubic hair"),
-    ).className = "basepick";
-    pelvisPanel(kit, data, refresh.focus);
-  }
+  if (tab === "Pelvis")
+    pelvisPanel(kit, data, refresh.focus, () => openTab("Pubic hair"));
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
   if (tab === "Wardrobe")

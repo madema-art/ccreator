@@ -1,4 +1,4 @@
-import { monsPad } from "./mons.js";
+import { monsPad, moundProfile } from "./mons.js";
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 
@@ -110,6 +110,8 @@ export function refinePelvis(hero, settings, source) {
         r,
         weights,
         x: lateral(r.x, r.y, bal),
+        // Separate touching thighs without letting the stance stretch the sculpt.
+        spread: 0.58 * r.x + 0.044 * bal,
         n: new T.Vector3(),
         neighbors: new Set(),
       };
@@ -212,8 +214,31 @@ export function refinePelvis(hero, settings, source) {
     const d = H * relief(v.x, y, z, span, strength);
     const pad = H * v.pad;
     v.p.y -= d + pad * 0.9;
-    v.p.z += d * 0.28 + pad * 0.38;
+    v.p.z += d * 0.28 + pad * 0.16;
   }
+  const project = moundProfile(verts, H, settings.tissue, settings.gender);
+  const mound = [];
+  for (const v of points) {
+    const underside =
+      smooth((0.005 - v.r.y) / 0.027) * smooth((v.r.z + 0.046) / 0.026);
+    v.offset = H * v.fade * underside * project(v.spread, v.p.y / H, v.p.z / H);
+    if (v.offset > 0 && v.neighbors.size) mound.push(v);
+  }
+  // Blend the new surface across the seam and unevenly spaced thigh loops.
+  // Leave the apron and the rest of the silhouette untouched.
+  for (let pass = 0; pass < 6; pass++) {
+    for (const v of mound) {
+      let sum = 0;
+      for (const n of v.neighbors) sum += n.p.y - n.offset;
+      const delta = v.p.y - sum / v.neighbors.size;
+      v.blended = Math.max(
+        0,
+        v.offset + 0.6 * smooth(v.offset / (0.008 * H)) * (delta - v.offset),
+      );
+    }
+    for (const v of mound) v.offset = v.blended;
+  }
+  for (const v of mound) v.p.y -= v.offset;
   const edge = new T.Vector3(),
     cross = new T.Vector3();
   for (const [a, b, c] of faces) {
