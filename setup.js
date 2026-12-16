@@ -1,3 +1,4 @@
+import { cupRise, cupRow } from "./cup-fit.js";
 import { cpSync } from "node:fs";
 cpSync("node_modules/ara3d-data/assets", "public/assets", { recursive: true });
 
@@ -121,6 +122,17 @@ replaceOnce(
 replaceOnce(
   "m=R(.8)*Math.sin(Math.PI*l)*(d-.5)*2",
   "m=R(.8+2.6*t.support)*Math.sin(Math.PI*l)*(d-.5)*2",
+);
+// Fit the curved hem before surface projection so the trim, bridge, and
+// side ties are all built from the same fitted boundary as the cup.
+const inline = (fn) => fn.toString().replace(/\s+/g, " ");
+insertAfter(
+  "for(let e of i){ig(a,e);e.support=Math.max(0,t.number-1)/100}",
+  `for(const panel of i)panel.rise=(${inline(cupRise)})(n.L.neckY,n.L.hipY,panel.nipple[1]);`,
+);
+replaceOnce(
+  "g=p+(t.apex[1]-p)*l,_=e.hit",
+  `g=p+(t.apex[1]-p)*(${inline(cupRow)})(l,d,t.rise),_=e.hit`,
 );
 for (const part of ["triangle", "string"]) {
   const start =

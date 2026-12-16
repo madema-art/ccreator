@@ -994,3 +994,32 @@ test("save files validate both independent micro pieces and the fitting toggle",
   ])
     assert.throws(() => unpack(preset({ ...base, ...patch }, "Invalid"), base));
 });
+
+import { cupRise, cupRow } from "./cup-fit.js";
+test("cup lift tracks bust drop independent of torso height", () => {
+  assert.equal(cupRise(1, 0, 0.65), 0);
+  assert.equal(cupRise(1, 0, 0.45), 1);
+  assert.equal(cupRise(1, 1, 0.45), 0);
+  const partial = cupRise(1, 0, 0.56);
+  assert(Math.abs(partial - 0.5) < 1e-10);
+  assert(Math.abs(partial - cupRise(8, 3, 5.8)) < 1e-10);
+});
+
+test("curved cup lifts the bridge, preserves strap anchors and never folds over", () => {
+  const middle = cupRow(0, 0.5, 1);
+  const side = cupRow(0, 1, 1);
+  assert(middle > 0 && middle < side && side < cupRow(0, 0, 1));
+  for (let col = 0; col < 22; col++) {
+    const across = col / 21;
+    for (const rise of [0, 0.5, 1]) {
+      let previous = -1;
+      for (let i = 0; i < 24; i++) {
+        const row = (i / 23) * 0.95;
+        const fitted = cupRow(row, across, rise);
+        assert(fitted > previous);
+        if (!rise || i === 23) assert.equal(fitted, row);
+        previous = fitted;
+      }
+    }
+  }
+});
