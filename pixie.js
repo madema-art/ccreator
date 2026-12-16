@@ -4,7 +4,10 @@ const { sin, cos, PI } = Math;
 
 // Side part above the left temple. Guide the long side over the crown,
 // then break it into shorter, swept ends at the ear and nape.
-export function pixie({ lock, rand, lift, reach, spikes }, spiky) {
+export function pixie(
+  { lock, fringe = lock, rand, lift, reach, spikes },
+  spiky,
+) {
   for (const side of [1, -1]) {
     for (let i = 0; i < 34; i++) {
       const u = (i + rand() * 0.35) / 34;
@@ -69,7 +72,7 @@ export function pixie({ lock, rand, lift, reach, spikes }, spiky) {
     const x = side > 0 ? 0.37 + 0.65 * t : -0.68 - 0.12 * rand();
     const endY = 0.27 - 0.34 * reach + 0.22 * rand() - 0.115 * cos(11 * t);
     const h = lift * 0.65 + (spiky ? 0.16 : 0);
-    lock(
+    fringe(
       [
         V(-0.39, 0.72, 0.46 - 0.4 * t),
         V(-0.34, 0.9 + h - 0.16 * (1 - t), 0.72 - 0.23 * t),
@@ -85,7 +88,7 @@ export function pixie({ lock, rand, lift, reach, spikes }, spiky) {
   // Fine strands cross the part and soften the transition to the fringe.
   for (let i = 0; i < 19; i++) {
     const u = i / 18;
-    lock(
+    fringe(
       [
         V(-0.43, 0.67, 0.46),
         V(-0.27, 0.77 + lift * 0.5, 0.77),

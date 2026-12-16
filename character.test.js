@@ -1358,3 +1358,100 @@ test("high mound settings fill a hollow across the seam before fitting the brief
     assert.equal(high(x, y, z), 0);
   assert.equal(moundProfile([], 1, {})(0, 0.46, 0.09), 0);
 });
+
+import { detailGroups, sideSliders } from "./face-controls.js";
+import { shapePoint, cutGuides, addBangs, hasFringe } from "./cut.js";
+import { regionalShape } from "./mons.js";
+
+test("face details expose every nose, eye, ear and mouth target, with one-sided offsets", () => {
+  const ids = new Set(
+    catalog.sliders.flatMap((g) => g.sliders.map((s) => s.id)),
+  );
+  const sides = sideSliders(catalog);
+  assert.equal(sides.length, 54);
+  for (const { id, targets } of sides) {
+    assert(ids.has(id));
+    assert.equal(targets.length, 1);
+    assert(
+      targets[0].every((path) =>
+        path.includes(id.endsWith("Left") ? "/l-" : "/r-"),
+      ),
+    );
+  }
+  for (const [tab, indices] of Object.entries({
+    Eyes: [6, 7],
+    Nose: [8, 9, 10],
+    Mouth: [11, 12, 13],
+    Ears: [14, 15],
+    Jaw: [16],
+    Cheeks: [17, 18],
+    Forehead: [3],
+    Brows: [4],
+  })) {
+    const fields = groups[tab].slice(1);
+    const seen = new Set();
+    for (const [, g, i, pair] of [
+      ...fields,
+      ...Object.values(detailGroups(tab, fields)).flat(),
+    ]) {
+      if (typeof g === "string") {
+        assert(ids.has(g));
+        continue;
+      }
+      seen.add(catalog.sliders[g].sliders[i].id);
+      if (pair) seen.add(catalog.sliders[pair].sliders[i].id);
+    }
+    for (const g of indices)
+      for (const field of catalog.sliders[g].sliders)
+        assert(seen.has(field.id), field.id);
+  }
+});
+
+test("bangs can be toggled and reshaped without changing side lengths", () => {
+  assert(hasFringe(classicFive));
+  assert(!hasFringe("salonPony"));
+  const left = new Vector3(1, -1, 0),
+    right = new Vector3(-1, -1, 0),
+    rear = new Vector3(0, -1, -1);
+  assert(shapePoint(left.clone(), { left: 1 }, 1).y < left.y);
+  for (const point of [right, rear])
+    assert.deepEqual(shapePoint(point.clone(), { left: 1 }, 1), point);
+  assert(shapePoint(rear.clone(), { back: 1 }, 1).y < rear.y);
+  const capture = (enabled, fringeLength) => {
+    const locks = [];
+    const { fringe } = cutGuides(
+      (path) => locks.push(path),
+      { fringeLength },
+      enabled,
+    );
+    addBangs(fringe);
+    return locks;
+  };
+  assert.equal(capture(false, 1).length, 0);
+  const short = capture(true, 0),
+    long = capture(true, 1);
+  for (let i = 0; i < short.length; i++) {
+    assert.deepEqual(short[i][0], long[i][0]);
+    assert(short[i].at(-1).y > long[i].at(-1).y);
+  }
+});
+test("regional volume is localized and defaults preserve the existing shape", () => {
+  assert.equal(regionalShape({}), undefined);
+  const locations = [
+    [0, 0.09],
+    [0, 0.111],
+    [0.026, 0.134],
+  ];
+  for (const [i, name] of [
+    "Lower mound fullness",
+    "Perineum padding",
+    "Inner seat fullness",
+  ].entries()) {
+    const f = regionalShape({ [name]: 1 });
+    assert(f(...locations[i]) > 0);
+    for (const [j, xy] of locations.entries())
+      if (j !== i) assert.equal(f(...xy), 0);
+    assert.equal(f(0, 0.058), 0);
+    assert.equal(f(0.1, 0.09), 0);
+  }
+});

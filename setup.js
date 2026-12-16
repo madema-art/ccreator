@@ -153,3 +153,14 @@ cpSync("models", "public/assets/face", { recursive: true });
 cpSync("node_modules/@mediapipe/tasks-vision/wasm", "public/assets/face", {
   recursive: true,
 });
+
+// Register one-sided adjustments alongside the original mirrored morphs.
+import { sideSliders } from "./face-controls.js";
+const catalogFile = "public/assets/catalog.json";
+const catalog = JSON.parse(readFileSync(catalogFile, "utf8"));
+catalog.sliders.push({
+  category: "Face",
+  group: "Individual sides",
+  sliders: sideSliders(catalog),
+});
+writeFileSync(catalogFile, JSON.stringify(catalog));

@@ -1,4 +1,4 @@
-import { monsPad, moundProfile } from "./mons.js";
+import { monsPad, moundProfile, monsVertex, regionalShape } from "./mons.js";
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 
@@ -96,6 +96,7 @@ export function refinePelvis(hero, settings, source) {
   const legs = mesh.skeleton.bones.map((b) =>
     b.name === "LeftUpLeg" ? 1 : b.name === "RightUpLeg" ? -1 : 0,
   );
+  const local = regionalShape(settings.tissue);
   const points = [],
     verts = [],
     seams = new Map();
@@ -117,6 +118,10 @@ export function refinePelvis(hero, settings, source) {
       };
       points.push(point);
       seams.set(key, point);
+    }
+    if (local && point.depth == null) {
+      const chart = monsVertex(tex.x, tex.y);
+      if (chart) point.depth = -chart[1];
     }
     point.pad = Math.max(
       point.pad ?? 0,
@@ -239,6 +244,11 @@ export function refinePelvis(hero, settings, source) {
     for (const v of mound) v.offset = v.blended;
   }
   for (const v of mound) v.p.y -= v.offset;
+  if (local)
+    for (const v of points) {
+      if (v.depth == null) continue;
+      v.p.y -= H * v.fade * local(v.spread, v.depth);
+    }
   const edge = new T.Vector3(),
     cross = new T.Vector3();
   for (const [a, b, c] of faces) {

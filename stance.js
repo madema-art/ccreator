@@ -1,3 +1,4 @@
+import { tissueRegions } from "./mons.js";
 import { wear } from "./intimates.js";
 import { Quaternion, Vector3 } from "three";
 
@@ -97,6 +98,7 @@ export function stanceRig(hero) {
 
 const pelvisSections = {
   "Pubic mound": ["Mons fullness", "Mons width", "Mons projection"],
+  ...tissueRegions,
   "Pelvis & upper thighs": [
     "Pelvic contour",
     "Pelvic softness",
@@ -106,7 +108,7 @@ const pelvisSections = {
 };
 export const pelvisFields = Object.values(pelvisSections).flat();
 export function pelvisPanel(
-  { root, el, control, button, change },
+  { root, el, control, button, change, section },
   data,
   focus,
   editHair,
@@ -123,6 +125,15 @@ export function pelvisPanel(
   const [fullness] = pelvisSections["Pubic mound"].map((k) =>
     control(root, data.tissue, k, k),
   );
+  el(
+    root,
+    "p",
+    "Choose Minimal brief below to inspect the fit. At 50, each region keeps its original shape.",
+  );
+  for (const [title, fields] of Object.entries(tissueRegions)) {
+    const box = section(title);
+    for (const k of fields) control(box, data.tissue, k, k);
+  }
   el(root, "h3", "Stance & view");
   const row = el(root, "div", null, "chips");
   for (const [name, width] of [

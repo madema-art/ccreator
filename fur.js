@@ -382,6 +382,13 @@ export async function bake(hero) {
     );
     Object.assign(skinPart, exportGeometry(snapshot, json, append));
   }
+  for (const mesh of hero.hairSources?.keys() ?? []) {
+    const primitive = json.meshes[0].primitives.find(
+      (p) => json.materials[p.material].name === mesh.material.name,
+    );
+    if (primitive)
+      Object.assign(primitive, exportGeometry(mesh.geometry, json, append));
+  }
   if (hero.cups) await exportAccessory(hero.cups, json, append);
   if (hero.brief && hero.brief.material.opacity > 0)
     await exportAccessory(hero.brief, json, append);

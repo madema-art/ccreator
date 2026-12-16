@@ -91,3 +91,51 @@ export function moundProfile(vertices, height, tissue, gender = 0) {
     return Math.min(0.092, Math.max(0, y - arc)) * amount * side * side * blend;
   };
 }
+
+// Independent sculpting regions, ordered from the abdomen toward the seat.
+// Use the same two-sided chart as grooming. Edits are local corrections to
+// the existing contour, so saved characters at neutral retain their shape.
+export const tissueRegions = {
+  "Lower mound": [
+    "Lower mound fullness",
+    "Lower mound width",
+    "Lower mound projection",
+  ],
+  Perineum: ["Perineum padding", "Perineum width"],
+  "Inner seat": ["Inner seat fullness", "Seat crease depth"],
+};
+export const localFields = Object.values(tissueRegions).flat();
+export const customRegions = (tissue) =>
+  localFields.some((k) => (tissue?.[k] ?? 0.5) !== 0.5);
+
+export function regionalShape(tissue) {
+  if (!customRegions(tissue)) return;
+  const signed = (k) => 2 * (tissue[k] ?? 0.5) - 1;
+  const full = signed("Lower mound fullness"),
+    breadth = signed("Lower mound width"),
+    projection = signed("Lower mound projection"),
+    pad = signed("Perineum padding"),
+    width = signed("Perineum width"),
+    seat = signed("Inner seat fullness"),
+    crease = signed("Seat crease depth");
+  const bump = (t) => clamp(1 - t * t) ** 2;
+  return (spread, depth) => {
+    const x = Math.abs(spread);
+    const lower = bump((depth - 0.09) / 0.018);
+    const bridge = bump((depth - 0.111) / 0.014);
+    const back = bump((depth - 0.134) / 0.021);
+    const center = bump(x / (0.034 + 0.009 * breadth));
+    const lift =
+      lower *
+        (center *
+          (0.012 * full + 0.013 * projection * bump((depth - 0.085) / 0.012)) +
+          0.008 * breadth * bump((x - 0.019) / 0.018)) +
+      bridge *
+        (0.012 * pad * bump(x / (0.026 + 0.008 * width)) +
+          0.006 * width * bump((x - 0.015) / 0.014)) +
+      back *
+        (0.014 * seat * bump((x - 0.026) / 0.022) -
+          0.008 * crease * bump(x / 0.014));
+    return lift;
+  };
+}

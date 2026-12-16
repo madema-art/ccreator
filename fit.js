@@ -1,3 +1,4 @@
+import { customRegions } from "./mons.js";
 import { basePieces, basicBrief } from "./basics.js";
 import { selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
@@ -13,6 +14,7 @@ export function fittedBrief(data, params) {
   const slip = selection(data, "slip"),
     body = selection(data, "body");
   if (
+    !customRegions(data.tissue) &&
     !slip &&
     !body &&
     data.weight <= 1 &&

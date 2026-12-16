@@ -1,3 +1,6 @@
+import { cutPanel } from "./cut.js";
+import { fineHairPanel, fineFields } from "./mesh-hair.js";
+import { detailGroups } from "./face-controls.js";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/newsreader";
 import { library, preset, unpack } from "./library.js";
@@ -418,14 +421,17 @@ function restore(from, to) {
 $("#undo").onclick = () => restore(history, future);
 $("#redo").onclick = () => restore(future, history);
 function field([name, g, i, pair]) {
-  if (typeof g === "string")
+  if (typeof g === "string" && !g.startsWith("forma/"))
     return {
       name,
       value: data[g],
       set: (v) => (data[g] = v),
       reset: () => (data[g] = base[g]),
     };
-  let { id, bipolar } = catalog.sliders[g].sliders[i],
+  let { id, bipolar } =
+      typeof g === "string"
+        ? { id: g, bipolar: true }
+        : catalog.sliders[g].sliders[i],
     keys = [id];
   if (pair) keys.push(catalog.sliders[pair].sliders[i].id);
   return {
@@ -509,6 +515,10 @@ function gallery(parent, items, selected, pick) {
   }
   parent.append(grid);
 }
+function pickCut(id) {
+  change(() => equip(data, "hair", id));
+  $("aside").scrollTop = 0;
+}
 function salonPicker(parent, selected, pick) {
   for (const [label, group] of Object.entries(salonGroups)) {
     const heading = document.createElement("h3");
@@ -554,7 +564,7 @@ function presets(parent) {
       change(() => {
         const p = structuredClone(starts.find((f) => f.id === id).params);
         for (let [i, g] of catalog.sliders.entries())
-          if (i > 0 && i < 19 && i !== 5)
+          if ((i > 0 && i < 19 && i !== 5) || g.group === "Individual sides")
             for (let s of g.sliders) delete data.modifiers[s.id];
         Object.assign(data, {
           ...p,
@@ -630,7 +640,7 @@ function itemName(id) {
   );
 }
 
-function featurePicker(aside, fields) {
+function featurePicker(aside, fields, extra) {
   const options = choices(tab);
   const wrap = document.createElement("details");
   wrap.open = true;
@@ -650,6 +660,7 @@ function featurePicker(aside, fields) {
   gallery(wrap, options, selected?.id, (id) => {
     const option = options.find((x) => x.id === id);
     change(() => {
+      for (const f of extra) f.reset();
       if (option.eyebrows) data.eyebrows = option.eyebrows;
       for (const [j, v] of option.values) fields[j].set(v);
     });
@@ -662,7 +673,7 @@ function featurePicker(aside, fields) {
     wrap.open = false;
     aside.scrollTop = 0;
   };
-  wrap.append(adjust);
+  wrap.querySelector("summary").after(adjust);
   aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
 }
 const subgroups = {
@@ -751,8 +762,11 @@ function panel() {
   }
 
   $(".tracker").replaceChildren();
-  const openFolds = [...document.querySelectorAll("aside .fold[open]")].map(
-    (e) => e.firstChild.textContent,
+  const openFolds = new Map(
+    [...document.querySelectorAll("aside .fold")].map((e) => [
+      e.firstChild.textContent,
+      e.open,
+    ]),
   );
   const prevTab = $("aside").dataset.tab;
   $("aside").dataset.tab = tab;
@@ -770,6 +784,8 @@ function panel() {
   let aside = $("aside"),
     fields = (sections[tab] || groups[tab]?.slice(1) || []).map(field),
     menu = menus[tab] || {};
+  const advanced = detailGroups(tab, groups[tab]?.slice(1) ?? []);
+  const extra = Object.values(advanced).flat().map(field);
   const visibleCount =
     tab === "Glutes"
       ? fields.length
@@ -794,6 +810,7 @@ function panel() {
         delete data.layers.finishes;
       }
       if (tab === "Hair") data.hairDesign = {};
+      for (const k of fineFields[tab] ?? []) delete data.tissue[k];
       if (tab === "Pubic hair") delete data.surface.pubicHair;
       if (tab === "Shoes") data.shoeStyle = {};
       if (tab === "Wardrobe" || tab === "Outfit") {
@@ -818,7 +835,7 @@ function panel() {
         delete data.surface.paint;
         data.makeup = 0;
       }
-      fields.forEach((f) => f.reset());
+      [...fields, ...extra].forEach((f) => f.reset());
       for (const region of regions(tab))
         for (const k in anatomy[region]) delete data.tissue[k];
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
@@ -928,27 +945,28 @@ function panel() {
       "<p>Above 100, exaggerated proportions can distort clothing and poses.</p>",
     );
   if (recipes[tab]) {
-    featurePicker(aside, fields);
+    featurePicker(aside, fields, extra);
     if (collapsed) $(".picker").open = false;
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
       if (k === "hair") {
-        if (Object.hasOwn(salon, data.hair)) {
-          const design = kit.section("Shape & highlights");
-          for (const [key, title] of [
-            ["length", "Length"],
-            ["volume", "Volume"],
-            ["highlights", "Highlights"],
-            ["roots", "Root depth"],
-            ["texture", "Flyaways"],
-            ...(data.hair === "salonSpike" ? [["spikes", "Spike height"]] : []),
-          ])
-            kit.control(design, data.hairDesign, key, title);
-        }
-        salonPicker(aside, data.hair, (id) => change(() => equip(data, k, id)));
-        options = options.filter((id) => !Object.hasOwn(salon, id));
-        name = "Classic cuts";
+        const styles = kit.el(aside, "details", null, "picker cutPicker");
+        const header = kit.el(styles, "summary", "Starting cut");
+        kit.el(header, "small", itemName(data.hair));
+        styles.open = data.hair === "none";
+        salonPicker(styles, data.hair, pickCut);
+        kit.el(styles, "h3", "Classic cuts");
+        gallery(
+          styles,
+          options
+            .filter((id) => !Object.hasOwn(salon, id))
+            .map((id) => ({ id, name: itemName(id) })),
+          data.hair,
+          pickCut,
+        );
+        cutPanel(kit, data);
+        continue;
       }
       aside.insertAdjacentHTML("beforeend", "<h3>" + name + "</h3>");
       if (k === "outfit" || k === "shoes") {
@@ -1011,13 +1029,13 @@ function panel() {
   let details = document.createElement("details");
   details.open = !!fineOpen;
   details.innerHTML = "<summary>Fine details</summary>";
-  fields.forEach((f, i) => {
-    let container = i < visibleCount ? aside : details,
-      label = document.createElement("label"),
+  function slider(f, i, container) {
+    let label = document.createElement("label"),
       range = document.createElement("input"),
       out = document.createElement("output");
     range.type = "range";
     range.id = "slider" + i;
+    range.setAttribute("aria-label", f.name);
     label.htmlFor = range.id;
     label.textContent = f.name;
     label.append(out);
@@ -1072,8 +1090,23 @@ function panel() {
     };
     range.onchange = () => (editing = false);
     range.ondblclick = () => change(f.reset);
-  });
+  }
+  fields.forEach((f, i) => slider(f, i, i < visibleCount ? aside : details));
   if (fields.length > visibleCount) aside.append(details);
+  let next = fields.length;
+  for (const [label, rows] of Object.entries(advanced)) {
+    const box = kit.section(label);
+    if (label.endsWith("side only"))
+      kit.el(
+        box,
+        "p",
+        "Adjust this side relative to the paired sliders. 50 leaves it unchanged.",
+      );
+    for (let i = 0; i < rows.length; i++) {
+      slider(extra[next - fields.length], next, box);
+      next++;
+    }
+  }
   if (tab === "Breasts")
     areolaPanel(
       kit,
@@ -1088,6 +1121,7 @@ function panel() {
     });
   if (tab === "Pelvis")
     pelvisPanel(kit, data, refresh.focus, () => openTab("Pubic hair"));
+  fineHairPanel(tab, kit, data);
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
   if (tab === "Wardrobe")
@@ -1115,7 +1149,7 @@ function panel() {
   if (tab === "Makeup") makeupPanel(kit, data);
   if (prevTab === tab)
     for (const e of aside.querySelectorAll(".fold"))
-      e.open = openFolds.includes(e.firstChild.textContent);
+      e.open = openFolds.get(e.firstChild.textContent) ?? e.open;
   createIcons({ icons });
   previews(hero, data);
 }
@@ -1471,6 +1505,10 @@ function guided() {
       )?.id;
       apply = (id) => {
         const option = list.find((o) => o.id === id);
+        for (const desc of Object.values(
+          detailGroups(key, groups[key].slice(1)),
+        ).flat())
+          field(desc).reset();
         if (option.eyebrows) data.eyebrows = option.eyebrows;
         option.values.forEach(([i, v]) => fields[i].set(v));
       };

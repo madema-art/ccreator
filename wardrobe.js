@@ -55,6 +55,7 @@ export function dress(p) {
 }
 
 export function equip(data, slot, id) {
+  if (slot === "hair" && data.hair !== id) data.hairDesign = {};
   data[slot] = id;
   if (slot === "outfit") {
     data.layers = {};
