@@ -29,7 +29,7 @@ assert.equal(await p.locator("#views").count(), 0);
 await p.waitForSelector("#export:enabled", { timeout: 90000 });
 const selectTab = (label) =>
   p
-    .locator("nav button")
+    .locator("nav button,#regions button")
     .filter({ hasText: new RegExp("^" + label + "$") })
     .click();
 const choose = (name) =>
@@ -70,8 +70,8 @@ await p.click("#undo");
 assert.equal(await p.inputValue("#slider0"), "73");
 assert.equal(await p.inputValue("#slider1"), "50");
 await p.click("#redo");
-await p.click(".adjust");
-assert.equal(await p.locator(".picker").evaluate((d) => d.open), false);
+await p.click('[data-mode="adjust"]');
+assert.equal(await p.locator(".picker").isVisible(), false);
 await p.fill("#slider0", "60");
 await selectTab("Eyes");
 await choose("Almond");
@@ -92,12 +92,13 @@ await p.click("#undo");
 assert.equal(await p.inputValue("#slider3"), "92");
 
 await selectTab("Face");
-await p.click('aside summary:text("Starting faces")');
+await p.click('[data-mode="presets"]');
 for (const sex of ["Female", "Male"]) {
   await p.getByRole("button", { name: sex, exact: true }).click();
   assert.equal(await p.locator("aside details .gallery button").count(), 10);
 }
 await p.click("aside details .gallery button");
+await p.click('aside summary:text("Describe your character")');
 await p.fill(
   "#brief",
   "tall white male, 260 lbs, short blond hair parted to the side, 52 years old, Dutch heritage",
@@ -108,7 +109,10 @@ assert.equal(await p.inputValue("#slider4"), "52");
 await choose("Morbidly obese");
 assert.equal(await p.inputValue("#slider3"), "180");
 const part = (label) =>
-  p.locator(".parts").getByRole("button", { name: label, exact: true }).click();
+  p
+    .locator("#regions")
+    .getByRole("button", { name: label, exact: true })
+    .click();
 const build = (label) =>
   p
     .locator(".builds")
@@ -143,7 +147,7 @@ assert.equal(dressed.shoes, "sneakers");
 assert.equal(dressed.breastSize, 2.5);
 assert.equal(dressed.apronFold, 0.76);
 assert.equal(dressed.seatFold, 0.62);
-await part("Outfit");
+await part("Looks");
 await p.click(".basepick");
 await selectTab("Hair");
 await part("Facial hair");

@@ -107,6 +107,7 @@ import {
   Shield,
 } from "lucide";
 const icons = {
+  ...tools,
   Save,
   Images,
   ArrowLeft,
@@ -167,7 +168,8 @@ const shadow = new T.Mesh(
 );
 shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
-import { faceReference } from "./reference.js";
+import { tools, setupTools, preciseValues } from "./studio-tools.js";
+import { restoreSession } from "./session.js";
 import { viewport } from "./viewport.js";
 let hero,
   busy = false,
@@ -179,32 +181,7 @@ const refresh = viewport({
   scene,
   current: () => hero,
   identify: pickFeature,
-  select: openTab,
-});
-const reference = faceReference($("main"), {
-  focusFace: () => refresh.focus("reference"),
-  accept: () => move(steps.findIndex(([, key]) => key === "Hair")),
-  onBusy: (working) => {
-    $("#export").disabled = working || busy || !hero || hero.key !== shapeKey();
-    if ($("#next")) $("#next").disabled = working;
-  },
-  fit: async (photo, signal, progress) => {
-    const { reconstruct } = await import("./face-fit.js");
-    signal.throwIfAborted();
-    return reconstruct(photo, data, { renderer, dispose, signal, progress });
-  },
-  apply: ({ modifiers, colors }) =>
-    change(() => {
-      // A portrait owns only the measured facial controls. Preserve the current
-      // frame, ears, age, hair, makeup, anatomy, wardrobe and other sculpting.
-      Object.assign(data.modifiers, modifiers);
-      if (colors.tone) {
-        data.surface.tone = colors.tone;
-        if (colors.lips) data.surface.lipTone = colors.lips;
-        else delete data.surface.lipTone;
-      }
-      if (colors.eyes) data.eyes = colors.eyes;
-    }),
+  select: (key) => openTab(key, "focus"),
 });
 function dispose(root) {
   root.traverse((o) => {
@@ -273,7 +250,7 @@ async function update() {
         hero.portraitKey = portraitKey;
         refresh(hero.height);
         status.textContent = "";
-        $("#export").disabled = reference.working;
+        $("#export").disabled = current !== revision;
         continue;
       }
       const weight = settings.weight;
@@ -308,7 +285,7 @@ async function update() {
       syncLights(hero, stance);
       refresh(oldHeight);
       status.textContent = "";
-      $("#export").disabled = reference.working || current !== revision;
+      $("#export").disabled = current !== revision;
     } catch (e) {
       console.error(e);
       status.textContent = "Could not build character. Undo or reload.";
@@ -378,31 +355,32 @@ function draft() {
   return { ...preset(snapshot(), $("#title").value), galleryId: creations.id };
 }
 function sync() {
-  reference.edited();
   $("#undo").disabled = !history.length;
   $("#redo").disabled = !future.length;
   try {
     localStorage.forma = JSON.stringify(draft());
-  } catch {}
+    $("#draftStatus").textContent = "Draft saved";
+  } catch {
+    $("#draftStatus").textContent = "Draft not saved";
+  }
   clearTimeout(timer);
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
 }
-let initialId;
-try {
-  const file = JSON.parse(localStorage.forma);
-  let saved = unpack(file, base);
-  initialId = file.galleryId;
-  step = -1;
-  Object.assign(data, saved.data);
+const session = restoreSession(base, steps, unpack);
+let initialId = session.file?.galleryId;
+if (session.file) {
+  step = session.step;
+  Object.assign(data, session.file.data);
   data.age = Math.max(ageValue(18), data.age);
-  $("#title").value = saved.title;
-} catch {}
-$("#title").onchange = sync;
-$("header").onclick = (e) => {
-  if (e.target.closest("header>svg")) $("#title").select();
+  $("#title").value = session.file.title;
+}
+$("#title").oninput = sync;
+$("#title").onkeydown = (e) => {
+  if (e.key === "Enter") e.target.blur();
 };
+$("#rename").onclick = () => $("#title").select();
 function change(fn) {
   remember();
   fn();
@@ -475,21 +453,22 @@ $("#random").onclick = () =>
         field(item).set(0.2 + Math.random() * 0.6);
     for (let k of ["Hair", "Eyes", "Skin"]) {
       let [key, [, choices]] = Object.entries(menus[k])[0];
-      data[key] = choices[Math.floor(Math.random() * choices.length)];
+      equip(data, key, choices[Math.floor(Math.random() * choices.length)]);
     }
   });
-function openTab(k) {
-  $("aside").scrollTop = 0;
-  if ($(".picker")) $(".picker").open = true;
+const navigate = setupTools(openTab, refresh.focus);
+let mode;
+function openTab(k, action) {
+  mode =
+    action === "presets" || action === "describe" || action === "blend"
+      ? "presets"
+      : action === "focus"
+        ? "adjust"
+        : null;
   tab = k;
   panel();
-  $("nav .active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-}
-for (let [key, [icon]] of Object.entries(groups)) {
-  let b = document.createElement("button");
-  b.innerHTML = '<i data-lucide="' + icon + '"></i>' + key;
-  b.onclick = () => openTab(key);
-  $("nav").append(b);
+  $("aside").scrollTop = 0;
+  $("#inspector").scrollTop = 0;
 }
 const starts = faces(catalog);
 const portraits = structures(catalog);
@@ -516,8 +495,10 @@ function gallery(parent, items, selected, pick) {
   parent.append(grid);
 }
 function pickCut(id) {
+  mode = "adjust";
   change(() => equip(data, "hair", id));
   $("aside").scrollTop = 0;
+  $("#inspector").scrollTop = 0;
 }
 function salonPicker(parent, selected, pick) {
   for (const [label, group] of Object.entries(salonGroups)) {
@@ -535,7 +516,7 @@ function salonPicker(parent, selected, pick) {
 function presets(parent) {
   collection ??= data.gender >= 0.5 ? 1 : 0;
   const d = document.createElement("details");
-  d.open = presets.open || false;
+  d.open = presets.open ?? true;
   d.innerHTML =
     '<summary>Starting faces <small>20 presets</small></summary><div class="tabs"><button>Female</button><button>Male</button></div><p>Sets face, skin and body frame. Keeps your hair, clothes and size.</p>';
   d.ontoggle = () => {
@@ -578,7 +559,7 @@ function description(parent) {
   const box = document.createElement("div");
   box.className = "prompt";
   box.innerHTML =
-    '<label for="brief">Describe your character</label><textarea id="brief" rows="3" placeholder="Tall white male, 260 lbs, short blond hair parted to the side, 52 years old, Dutch heritage"></textarea><button>Apply description</button><p role="status"></p>';
+    '<textarea aria-label="Describe your character" id="brief" rows="3" placeholder="Try “52 years old, tall, short blond hair, green eyes”"></textarea><button>Apply description</button><p role="status"></p>';
   const area = box.querySelector("textarea");
   area.value = description.text || "";
   area.oninput = () => (description.text = area.value);
@@ -666,51 +647,8 @@ function featurePicker(aside, fields, extra) {
     });
   });
   aside.append(wrap);
-  const adjust = document.createElement("button");
-  adjust.className = "adjust";
-  adjust.textContent = "Adjust sliders ↓";
-  adjust.onclick = () => {
-    wrap.open = false;
-    aside.scrollTop = 0;
-  };
-  wrap.querySelector("summary").after(adjust);
-  aside.insertAdjacentHTML("beforeend", "<h3>Fine-tune</h3>");
 }
-const subgroups = {
-  Outfit: ["Outfit", "Lingerie", "Wardrobe", "Shoes"],
-  Body: [
-    "Body",
-    "Shoulders",
-    "Abdomen",
-    "Distribution",
-    "Breasts",
-    "Glutes",
-    "Pelvis",
-  ],
-  Hair: ["Hair", "Facial hair", "Body hair", "Pubic hair"],
-};
-const parentTab = () =>
-  Object.keys(subgroups).find((k) => subgroups[k].includes(tab)) || tab;
 function extraPanel(aside, fields) {
-  const row = subgroups[parentTab()];
-  if (!row) return;
-  const tabs = document.createElement("div");
-  tabs.className = "tabs parts";
-  for (let k of row) {
-    const b = document.createElement("button");
-    b.textContent =
-      k === "Glutes"
-        ? "Backside"
-        : k === "Body"
-          ? "Build"
-          : k === "Hair"
-            ? "Head hair"
-            : k;
-    b.classList.toggle("active", tab === k);
-    b.onclick = () => openTab(k);
-    tabs.append(b);
-  }
-  aside.append(tabs);
   if (tab === "Facial hair") {
     gallery(
       aside,
@@ -770,17 +708,8 @@ function panel() {
   );
   const prevTab = $("aside").dataset.tab;
   $("aside").dataset.tab = tab;
-  const oldPicker = $(".picker");
-  const collapsed = oldPicker?.dataset.feature === tab && !oldPicker.open;
-  const fineOpen =
-    $("aside > details:last-child")?.open &&
-    $("nav .active")?.textContent === tab;
-
-  document
-    .querySelectorAll("nav button")
-    .forEach((b) =>
-      b.classList.toggle("active", b.textContent === parentTab()),
-    );
+  navigate(tab);
+  const fineOpen = prevTab === tab && $("aside details.fine")?.open;
   let aside = $("aside"),
     fields = (sections[tab] || groups[tab]?.slice(1) || []).map(field),
     menu = menus[tab] || {};
@@ -794,7 +723,14 @@ function panel() {
         : 4;
   aside.innerHTML =
     "<h2>" +
-    (tab === "Glutes" ? "Backside" : tab) +
+    ({
+      Face: "Face shape",
+      Glutes: "Backside",
+      Hair: "Head hair",
+      Skin: "Skin tone",
+      Body: "Build",
+      Outfit: "Complete looks",
+    }[tab] ?? tab) +
     '<button title="Reset ' +
     tab +
     '"><i data-lucide="rotate-ccw"></i></button></h2>';
@@ -853,14 +789,15 @@ function panel() {
       fold.open = true;
       fold.scrollIntoView({ block: "start" });
     }
-    basicPanel(kit, data, inspectChest);
+    const layers = kit.section("Base layers");
+    basicPanel(ui(layers, { change, remember, sync }), data, inspectChest);
     const active =
       data.outfit === noClothing &&
       data.shoes === "none" &&
       !data.accessories.length &&
       data.earrings === "none";
     const button = kit.button(
-      aside,
+      layers,
       "No clothing",
       () => change(() => equip(data, "outfit", noClothing)),
       active,
@@ -873,7 +810,8 @@ function panel() {
     );
     if (data.outfit === noClothing) {
       const previous = history.findLast((entry) => entry.outfit !== noClothing);
-      const note = kit.el(aside, "div", null, "outfitNote");
+      layers.open = true;
+      const note = kit.el(layers, "div", null, "outfitNote");
       kit.button(note, "Edit areolas", inspectChest);
       if (previous)
         kit.button(note, "Restore outfit", () =>
@@ -901,15 +839,16 @@ function panel() {
   if (tab === "Lingerie") boutique(kit, data, panel);
   if (tab === "Shoes") shoePanel(kit, data);
   if (tab === "Face") {
-    aside.append(reference.picker);
-    description(aside);
-    presets(aside);
-    heritagePanel(ui(aside, { change, remember, sync }), data, portraits);
+    const start = kit.el(aside, "div", null, "faceStarts");
+    const starter = ui(start, { change, remember, sync });
+    description(starter.section("Describe your character"));
+    heritagePanel(starter, data, portraits);
+    presets(start);
   }
   if (tab === "Face") {
     aside.insertAdjacentHTML(
       "beforeend",
-      "<h3>Face shape</h3><section></section><h3>Proportions</h3>",
+      '<section class="faceShapes"></section><h3>Proportions</h3>',
     );
     shapes.forEach((s, i) => {
       let b = document.createElement("button");
@@ -936,7 +875,7 @@ function panel() {
       )
         b.className = "chosen";
       b.onclick = () => change(() => shape(i));
-      $("section").append(b);
+      aside.querySelector(".faceShapes").append(b);
     });
   }
   if (tab === "Breasts" || tab === "Glutes")
@@ -946,7 +885,6 @@ function panel() {
     );
   if (recipes[tab]) {
     featurePicker(aside, fields, extra);
-    if (collapsed) $(".picker").open = false;
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
@@ -954,7 +892,7 @@ function panel() {
         const styles = kit.el(aside, "details", null, "picker cutPicker");
         const header = kit.el(styles, "summary", "Starting cut");
         kit.el(header, "small", itemName(data.hair));
-        styles.open = data.hair === "none";
+        styles.open = true;
         salonPicker(styles, data.hair, pickCut);
         kit.el(styles, "h3", "Classic cuts");
         gallery(
@@ -1007,7 +945,7 @@ function panel() {
       select = document.createElement("select");
     label.textContent = name;
     label.append(select);
-    if (k === "hairTint") aside.querySelector(".parts").after(label);
+    if (k === "hairTint") aside.querySelector(".cutPicker").after(label);
     else aside.append(label);
     for (let v of options)
       select.add(
@@ -1027,6 +965,7 @@ function panel() {
     select.onchange = () => change(() => (data[k] = select.value));
   }
   let details = document.createElement("details");
+  details.className = "fine";
   details.open = !!fineOpen;
   details.innerHTML = "<summary>Fine details</summary>";
   function slider(f, i, container) {
@@ -1147,9 +1086,60 @@ function panel() {
   }
   if (tab === "Skin") skinPanel(kit, data);
   if (tab === "Makeup") makeupPanel(kit, data);
+  // Keep browsing and adjustment in the same editor. Hidden panes retain
+  // their live controls, so switching panes never modifies the character.
+  const start = aside.querySelector(".faceStarts,.picker");
+  if (start) {
+    mode ??=
+      tab === "Face" || (tab === "Hair" && data.hair !== "none")
+        ? "adjust"
+        : "presets";
+    const toggle = kit.el(aside, "div", null, "modes");
+    const heading = aside.querySelector("h2");
+    heading.after(toggle);
+    if (start.matches("details")) {
+      start.open = true;
+      start.querySelector("summary").hidden = true;
+    }
+    const applyMode = (next) => {
+      mode = next;
+      for (const node of aside.children) {
+        if (node === heading || node === toggle) continue;
+        node.hidden = node === start ? next !== "presets" : next === "presets";
+      }
+      for (const b of toggle.children)
+        b.setAttribute("aria-pressed", b.dataset.mode === next);
+    };
+    for (const [id, name, icon] of [
+      ["presets", tab === "Hair" ? "Styles" : "Presets", "layout-grid"],
+      ["adjust", "Adjust", "sliders-horizontal"],
+    ]) {
+      const b = kit.button(toggle, name, () => {
+        applyMode(id);
+        aside.scrollTop = 0;
+        $("#inspector").scrollTop = 0;
+      });
+      b.dataset.mode = id;
+      b.insertAdjacentHTML("afterbegin", '<i data-lucide="' + icon + '"></i>');
+    }
+    if (tab === "Hair") {
+      const current = kit.button(aside, itemName(data.hair), () =>
+        toggle.firstElementChild.click(),
+      );
+      current.className = "currentCut";
+      const thumb = document.createElement("img");
+      thumb.alt = "";
+      thumb.src = "/thumbs/" + data.hair + ".webp";
+      current.prepend(thumb);
+      kit.el(current, "small", "Change");
+      start.after(current);
+    }
+    applyMode(mode);
+  }
   if (prevTab === tab)
     for (const e of aside.querySelectorAll(".fold"))
       e.open = openFolds.get(e.firstChild.textContent) ?? e.open;
+  preciseValues(aside);
   createIcons({ icons });
   previews(hero, data);
 }
@@ -1252,16 +1242,16 @@ function move(index) {
   panel();
   $("aside").scrollTop = 0;
   const mode = steps[step][3];
-  if (mode !== "head") reference.hide(true);
-  if (!reference.visible) refresh.focus(mode);
+  refresh.focus(mode);
 }
 function finish() {
   step = -1;
   saveGuide();
   tab = "Face";
+  mode = null;
   panel();
   $("aside").scrollTop = 0;
-  if (!reference.visible) refresh.focus("head");
+  refresh.focus("head");
 }
 async function galleryPortrait(entry, liveOnly) {
   if (hero && hero.portraitKey === JSON.stringify(entry.data))
@@ -1307,7 +1297,7 @@ function switchCharacter(file, restoring = false) {
   const entry = file && unpack(file, base);
   if (!creations.beforeSwitch()) return false;
   previous = restoring ? null : draft();
-  reference.clear();
+
   creations.select(file?.id ?? file?.galleryId);
   Object.assign(data, entry ? entry.data : structuredClone(base));
   data.age = Math.min(1, Math.max(ageValue(18), data.age));
@@ -1344,6 +1334,7 @@ function guided() {
   const [level, key, question] = steps[step],
     last = step === steps.length - 1;
   const aside = $("aside");
+  $("#recover").hidden = !previous;
   const hint =
     {
       Frame: "Pick a starting point. Every feature and outfit stays available.",
@@ -1371,9 +1362,9 @@ function guided() {
     $(".tracker").append(badge);
   });
   const pick = $("#pick");
-  if (key === "Face") pick.before(reference.picker);
+
   $("#back").disabled = !step;
-  $("#next").disabled = reference.working;
+
   $("#back").onclick = () => move(step - 1);
   $("#next").onclick = () => (last ? finish() : move(step + 1));
   $("#free").onclick = finish;
@@ -1592,11 +1583,27 @@ function guided() {
   createIcons({ icons });
 }
 
-try {
-  const saved = JSON.parse(localStorage.formaGuide);
-  if (steps[saved.step] || saved.step === -1) step = saved.step;
-  previous = saved.previous || null;
-} catch {}
+previous = session.previous;
+// A private, local bookmark can request an existing creation by name.
+// Use the gallery switch path so any other open draft is saved first.
+function openBookmark() {
+  const requested = new URLSearchParams(location.hash.slice(1))
+    .get("open")
+    ?.trim();
+  if (requested) {
+    window.history.replaceState(null, "", location.pathname + location.search);
+    if ($("#title").value.trim().toLowerCase() === requested.toLowerCase())
+      finish();
+    else {
+      const match = session.latest(requested);
+      if (match) switchCharacter(match);
+      else $("#library").click();
+    }
+  }
+}
+window.addEventListener("hashchange", openBookmark);
+openBookmark();
+if (session.recovered) saveGuide();
 panel();
 if (step >= 0) refresh.focus(steps[step][3]);
 sync();

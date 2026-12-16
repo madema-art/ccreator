@@ -21,7 +21,7 @@ with ZipFile(here / "studio.zip", "w", compression=ZIP_DEFLATED, compresslevel=6
     # Whitelist app paths so local files and downloads cannot enter the bundle.
     for directory in ["assets", "thumbs"]:
         for path in sorted((dist / directory).rglob("*")):
-            if path.is_file():
+            if path.is_file() and not path.is_relative_to(dist / "assets/face"):
                 out.write(path, path.relative_to(dist))
     html = (dist / "index.html").read_text(encoding="utf-8")
     html = html.replace("data:,", "/forma.ico").replace("</body>", f'<script src="/desktop.js" data-build="{build}"></script></body>')

@@ -3,11 +3,11 @@ Release windows-@SHORT@
 App source https://github.com/madema-art/ccreator/commit/@REV@
 
 Windows 10 or 11 x64 with Windows PowerShell 5.1 and a WebGL 2 browser.
-The app, character assets, fonts and face model are included. No Node.js,
+The app, character assets and fonts are included. No Node.js,
 Go, Python, Git or online preview service is required.
 
 1. Close existing FORMA tabs. Give the previous local launcher up to two
-   minutes to exit. For a spare backup, use Characters > Download on any
+   minutes to exit. For a spare backup, use Gallery > Download on any
    important characters before closing the old version.
 2. Extract the complete ZIP into a new folder. Run Install.bat under the
    same Windows account you used before. Administrator rights are unnecessary.

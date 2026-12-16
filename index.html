@@ -1,73 +1,186 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  /><link rel="icon" href="data:," /><title>Forma • Character Studio</title
-  ><link rel="stylesheet" href="/style.css" /><link
-    rel="stylesheet"
-    href="/studio.css"
-  />
-  <link rel="stylesheet" href="/gallery.css" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>FORMA · Character Studio</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/studio.css" />
+    <link rel="stylesheet" href="/gallery.css" />
+    <link rel="stylesheet" href="/atelier.css" />
+  </head>
   <body>
-    <header>
+    <header id="top">
       <strong
-        ><svg
-          width="31"
-          height="31"
-          viewBox="0 0 32 32"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
+        ><svg viewBox="0 0 34 36" fill="currentColor" aria-hidden="true">
           <path
-            d="M16 2 30 10 30 22 16 30 2 22 2 10Z M2 10 16 18 30 10M16 18V30M9 14 23 6M9 14v12"
+            d="M1 30 15 4h18l-3 5H18L6 32H1ZM10 32l10-19h9l-2.8 5h-3.5l-7.4 14Z"
           /></svg
         >FORMA</strong
-      ><input
-        id="title"
-        value="Avery Morgan"
-        aria-label="Character name"
-        maxlength="36"
-      /><i data-lucide="pencil"></i>
+      >
+      <button id="library" title="View all creations" aria-label="Gallery">
+        <i data-lucide="layout-grid"></i>Gallery
+      </button>
+      <button id="new" title="New character" aria-label="New character">
+        <i data-lucide="plus"></i>New
+      </button>
+      <div id="identity">
+        <div>
+          <input
+            id="title"
+            value="Avery Morgan"
+            aria-label="Character name"
+            maxlength="36"
+          /><button
+            id="rename"
+            aria-label="Rename character"
+            title="Rename character"
+          >
+            <i data-lucide="pencil"></i>
+          </button>
+        </div>
+        <small id="draftStatus"></small>
+      </div>
       <div class="tracker"></div>
-      <span></span
-      ><button
+      <div class="spacer"></div>
+      <button
         id="save"
         title="Save current character"
         aria-label="Save current character"
       >
         <i data-lucide="save"></i>Save
       </button>
-      <button id="library" title="View all creations" aria-label="Gallery">
-        <i data-lucide="images"></i>Gallery</button
-      ><button id="new">+ New</button
-      ><button id="recover" title="Restore previous character">Restore</button
-      ><button id="undo" title="Undo"><i data-lucide="undo-2"></i></button
-      ><button id="redo" title="Redo"><i data-lucide="redo-2"></i></button
-      ><button id="random"><i data-lucide="dices"></i>Randomize</button
-      ><button id="export" disabled>
+      <button id="export" disabled title="Export GLB" aria-label="Export GLB">
         <i data-lucide="download"></i>Export GLB
       </button>
     </header>
-    <nav></nav>
-    <main>
+    <nav aria-label="Edit character"></nav>
+    <main aria-label="3D studio">
       <div id="modelView"></div>
-      <div id="viewLabel"><b></b> Studio preview</div>
-      <div id="status" role="status">Building character…</div>
-      <footer>
-        <i data-lucide="mouse-pointer-2"></i>Drag to orbit · Right-drag to pan ·
-        Scroll to zoom · Double-click to focus
-      </footer>
-      <div id="tools">
-        <button id="plus" title="Zoom in">+</button
-        ><button id="minus" title="Zoom out">−</button
-        ><button id="home" title="Fit character">
-          <i data-lucide="scan"></i>
+      <div id="historyTools" class="glass">
+        <button id="undo" title="Undo (Ctrl Z)" aria-label="Undo">
+          <i data-lucide="undo-2"></i>
+        </button>
+        <button id="redo" title="Redo (Ctrl Shift Z)" aria-label="Redo">
+          <i data-lucide="redo-2"></i>
+        </button>
+        <button id="random" title="Randomize character" aria-label="Randomize">
+          <i data-lucide="dices"></i>
+        </button>
+        <button
+          id="recover"
+          title="Restore previous character"
+          aria-label="Restore previous character"
+          hidden
+        >
+          <i data-lucide="history"></i>Restore
         </button>
       </div>
+      <div id="backdrop" class="glass" aria-label="Studio backdrop">
+        <button
+          data-tone="slate"
+          title="Slate backdrop"
+          aria-label="Slate backdrop"
+        ></button>
+        <button
+          data-tone="sand"
+          title="Sand backdrop"
+          aria-label="Sand backdrop"
+        ></button>
+        <button
+          data-tone="night"
+          title="Midnight backdrop"
+          aria-label="Midnight backdrop"
+        ></button>
+      </div>
+      <div id="status" role="status">Building character…</div>
+      <div id="tools" class="glass">
+        <button id="turnLeft" title="Rotate left" aria-label="Rotate left">
+          <i data-lucide="rotate-ccw"></i>
+        </button>
+        <button id="turnRight" title="Rotate right" aria-label="Rotate right">
+          <i data-lucide="rotate-cw"></i>
+        </button>
+        <b></b>
+        <button id="minus" title="Zoom out" aria-label="Zoom out">
+          <i data-lucide="minus"></i>
+        </button>
+        <button id="home" title="Fit character" aria-label="Fit character">
+          <i data-lucide="scan"></i>
+        </button>
+        <button id="plus" title="Zoom in" aria-label="Zoom in">
+          <i data-lucide="plus"></i>
+        </button>
+        <b></b>
+        <button id="portrait" title="Focus face" aria-label="Focus face">
+          <i data-lucide="scan-face"></i>
+        </button>
+      </div>
+      <button
+        id="help"
+        class="glass"
+        title="Studio controls"
+        aria-label="Studio controls"
+      >
+        <i data-lucide="circle-help"></i>
+      </button>
     </main>
-    <aside></aside>
+    <div id="inspector">
+      <div id="switcher">
+        <div class="heading">
+          <h1></h1>
+          <button id="find" title="Find a control (Ctrl K)">
+            <i data-lucide="search"></i>Find a control <kbd>/</kbd>
+          </button>
+        </div>
+        <div id="regions"></div>
+      </div>
+      <aside aria-label="Character controls"></aside>
+    </div>
+    <dialog id="finder" aria-label="Find a control">
+      <label
+        ><i data-lucide="search"></i
+        ><input
+          type="search"
+          placeholder="Search features and sliders…"
+          aria-label="Search features and sliders"
+          autocomplete="off" /><button data-close aria-label="Close search">
+          <i data-lucide="x"></i></button
+      ></label>
+      <div class="results"></div>
+    </dialog>
+    <dialog id="helpBox" aria-label="Studio controls">
+      <h2>
+        Studio controls<button data-close aria-label="Close help">
+          <i data-lucide="x"></i>
+        </button>
+      </h2>
+      <dl>
+        <dt>Select a feature</dt>
+        <dd>Click the character</dd>
+        <dt>Focus on a detail</dt>
+        <dd>Double-click it</dd>
+        <dt>Orbit / pan</dt>
+        <dd>Drag / right-drag</dd>
+        <dt>Zoom</dt>
+        <dd>Scroll or pinch</dd>
+        <dt>Set an exact value</dt>
+        <dd>Click its number</dd>
+        <dt>Reset a slider</dt>
+        <dd>Double-click its track</dd>
+        <dt>Find a control</dt>
+        <dd>/ or Ctrl K</dd>
+        <dt>Undo / redo</dt>
+        <dd>Ctrl Z / Ctrl Shift Z</dd>
+        <dt>Save to gallery</dt>
+        <dd>Ctrl S</dd>
+      </dl>
+      <p>
+        Your working draft stays in this browser. Save adds the character to
+        your gallery. Use Gallery → Download for a backup.
+      </p>
+    </dialog>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

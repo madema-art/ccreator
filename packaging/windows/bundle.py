@@ -18,7 +18,7 @@ with ZipFile("studio.zip") as z:
     assert "assets/index-" in z.read("index.html").decode()
     assert all(a.startswith(("thumbs/","assets/")) or a in ("desktop.js","index.html","credits.txt","forma.ico") for a in z.namelist())
     assert not any(a.endswith((".forma.json",".env",".glb")) for a in z.namelist())
-    (root/"Licenses.txt").write_bytes(b'\n\n'.join(z.read(x) for x in ('credits.txt','assets/face/NOTICE.txt','assets/face/LICENSE.txt')))
+    (root/"Licenses.txt").write_bytes(z.read('credits.txt'))
     print("Embedded files",len(z.namelist()))
 rev=os.environ["GITHUB_SHA"].encode()
 exe=root/"FORMA.exe"

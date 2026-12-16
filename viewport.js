@@ -58,6 +58,17 @@ export function viewport({
     );
   }
   document.querySelector("#home").onclick = fit;
+  for (const [id, sign] of [
+    ["turnLeft", -1],
+    ["turnRight", 1],
+  ])
+    document.getElementById(id).onclick = () => {
+      const offset = camera.position
+        .clone()
+        .sub(orbit.target)
+        .applyAxisAngle(new T.Vector3(0, 1, 0), (sign * Math.PI) / 6);
+      frame(orbit.target, offset, orbit.getDistance());
+    };
   for (const [id, factor] of [
     ["plus", 0.8],
     ["minus", 1.25],
@@ -188,15 +199,6 @@ export function viewport({
         new T.Vector3(0, 0, 1),
         h * 1.03 * Math.max(1, 0.82 / camera.aspect),
       );
-    if (mode === "reference") {
-      // Read the split view immediately, before the next ResizeObserver callback.
-      const aspect = stage.clientWidth / stage.clientHeight;
-      return frame(
-        new T.Vector3(0, h + current().scene.position.y - 0.139, 0),
-        new T.Vector3(0, 0, 1),
-        0.82 * Math.max(1, 0.64 / aspect),
-      );
-    }
     if (mode === "head")
       return frame(
         new T.Vector3(0, h + current().scene.position.y - 0.149, 0),

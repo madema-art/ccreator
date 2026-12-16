@@ -148,12 +148,6 @@ for (const part of ["triangle", "string"]) {
 }
 if (worker !== original) writeFileSync(file, worker);
 
-// Keep portrait processing available offline, including in the Windows bundle.
-cpSync("models", "public/assets/face", { recursive: true });
-cpSync("node_modules/@mediapipe/tasks-vision/wasm", "public/assets/face", {
-  recursive: true,
-});
-
 // Register one-sided adjustments alongside the original mirrored morphs.
 import { sideSliders } from "./face-controls.js";
 const catalogFile = "public/assets/catalog.json";

@@ -1,0 +1,426 @@
+import {
+  LayoutGrid,
+  Plus,
+  Minus,
+  History,
+  RotateCw,
+  Search,
+  CircleHelp,
+  X,
+  SlidersHorizontal,
+} from "lucide";
+import { groups } from "./features.js";
+import { sections } from "./shaping.js";
+import { detailGroups } from "./face-controls.js";
+import { fineFields } from "./mesh-hair.js";
+import { pelvisFields } from "./stance.js";
+import { regions } from "./controls.js";
+import { details, cosmetics } from "./surface.js";
+import { anatomy } from "./tissue.js";
+
+export const tools = {
+  LayoutGrid,
+  Plus,
+  Minus,
+  History,
+  RotateCw,
+  Search,
+  CircleHelp,
+  X,
+  SlidersHorizontal,
+};
+const categories = [
+  [
+    "Face",
+    "scan-face",
+    [
+      "Face",
+      "Eyes",
+      "Brows",
+      "Nose",
+      "Mouth",
+      "Ears",
+      "Cheeks",
+      "Jaw",
+      "Forehead",
+    ],
+  ],
+  [
+    "Body",
+    "person-standing",
+    [
+      "Body",
+      "Shoulders",
+      "Distribution",
+      "Abdomen",
+      "Breasts",
+      "Glutes",
+      "Pelvis",
+    ],
+  ],
+  ["Hair", "waves", ["Hair", "Facial hair", "Body hair", "Pubic hair"]],
+  ["Skin", "droplet", ["Skin", "Makeup"]],
+  ["Outfit", "shirt", ["Outfit", "Wardrobe", "Lingerie", "Shoes", "Jewelry"]],
+];
+const label = (k) =>
+  ({
+    Face: "Shape",
+    Body: "Build",
+    Glutes: "Backside",
+    Hair: "Head hair",
+    Skin: "Skin tone",
+    Outfit: "Looks",
+  })[k] ?? k;
+const $ = (s) => document.querySelector(s);
+
+export function toolIndex() {
+  const items = [];
+  for (const [category, , tabs] of categories)
+    for (const tab of tabs) {
+      const path = category + " / " + label(tab);
+      const fields = groups[tab]?.slice(1) || [];
+      const base = sections[tab] || fields;
+      const add = (title, action, aliases = "") =>
+        items.push({
+          tab,
+          title,
+          path,
+          action,
+          words: (title + " " + path + " " + aliases).toLowerCase(),
+        });
+      add(
+        label(tab),
+        "page",
+        {
+          Glutes: "butt buttocks glutes seat",
+          Abdomen: "belly stomach",
+          Pelvis: "mons pubic mound gusset",
+          Distribution: "fat thighs legs arms",
+          Nose: "nostrils",
+          Mouth: "lips",
+          Hair: "haircut hairstyle fringe",
+          Outfit: "clothing clothes",
+          Jewelry: "accessories",
+          Lingerie: "stockings bras underwear",
+          Jaw: "chin neck",
+          "Facial hair": "beard mustache",
+          Makeup: "cosmetics lashes lipstick",
+          Breasts: "chest",
+        }[tab],
+      );
+      const names = [
+        ...base.map((d) => d[0]),
+        ...Object.values(detailGroups(tab, fields))
+          .flat()
+          .map((d) => d[0]),
+        ...regions(tab).flatMap((k) => Object.keys(anatomy[k])),
+        ...(fineFields[tab] || []),
+        ...({
+          Pelvis: [
+            ...pelvisFields,
+            "Stance width",
+            "Gusset width",
+            "Edit mound",
+            "Inspect fit",
+          ],
+          Hair: [
+            "Bangs",
+            "Bangs length",
+            "Bangs width",
+            "Bangs sweep",
+            "Part opening",
+            "Overall length",
+            "Crown length",
+            "Left side length",
+            "Right side length",
+            "Back length",
+            "Volume",
+            "Wave depth",
+            "Wave frequency",
+            "Highlights",
+            "Flyaways",
+            "Root depth",
+            "Hair tint",
+            "Custom color",
+          ],
+          "Pubic hair": [
+            "Position",
+            "Density",
+            "Perineum coverage",
+            "Hair color",
+          ],
+          Skin: [
+            "Skin color",
+            "Hue",
+            "Texture",
+            ...Object.values(details).flat(),
+          ],
+          Eyes: ["Iris color"],
+          Brows: ["Brow grooming"],
+          Makeup: [
+            "Lash style",
+            "Overall intensity",
+            ...Object.values(cosmetics).flatMap((o) => Object.keys(o)),
+          ],
+          Outfit: ["No clothing", "Restore outfit"],
+          Shoes: ["Barefoot"],
+          Breasts: ["Focus chest", "Areola"],
+        }[tab] || []),
+      ];
+      for (const n of new Set(names)) add(n, "focus");
+      if (tab === "Face") {
+        add("Starting faces", "presets", "templates presets");
+        add("Describe your character", "describe", "text description");
+        add("Facial heritage", "blend", "blend");
+      }
+      if (tab === "Hair") add("Starting cut", "presets", "styles");
+    }
+  return items;
+}
+export function setupTools(openTab, focus) {
+  const picker = $("#finder"),
+    search = $("#finder input"),
+    results = $("#finder .results");
+  const all = toolIndex();
+  for (const [category, icon, [first]] of categories) {
+    const b = document.createElement("button");
+    b.innerHTML = '<i data-lucide="' + icon + '"></i>' + category;
+    b.onclick = () => openTab(first);
+    $("nav").append(b);
+  }
+  let current;
+  function navigation(tab) {
+    const [cat, , tabs] = categories.find(([, , keys]) => keys.includes(tab));
+    if (current !== cat) {
+      current = cat;
+      $("#switcher h1").textContent = cat;
+      const region = $("#regions");
+      region.replaceChildren();
+      region.dataset.category = cat;
+      for (const key of tabs) {
+        const b = document.createElement("button");
+        b.dataset.tab = key;
+        b.textContent = label(key);
+        b.onclick = () => openTab(key);
+        region.append(b);
+      }
+      for (const b of document.querySelectorAll("nav button")) {
+        const active = b.textContent === cat;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active);
+      }
+    }
+    for (const b of document.querySelectorAll("#regions button"))
+      b.setAttribute("aria-pressed", b.dataset.tab === tab);
+  }
+  const backdrop = (tone) => {
+    const buttons = [...document.querySelectorAll("[data-tone]")];
+    if (!buttons.some((b) => b.dataset.tone === tone)) tone = "slate";
+    $("main").dataset.studio = tone;
+    for (const b of buttons)
+      b.setAttribute("aria-pressed", b.dataset.tone === tone);
+  };
+  try {
+    backdrop(localStorage.formaBackdrop);
+  } catch {
+    backdrop();
+  }
+  for (const b of document.querySelectorAll("[data-tone]"))
+    b.onclick = () => {
+      backdrop(b.dataset.tone);
+      try {
+        localStorage.formaBackdrop = b.dataset.tone;
+      } catch {}
+    };
+  $("#portrait").onclick = () => focus("head");
+  $("#help").onclick = () => $("#helpBox").showModal();
+  for (const d of [picker, $("#helpBox")]) {
+    d.querySelector("[data-close]").onclick = () => d.close();
+    d.addEventListener("click", (e) => {
+      if (e.target !== d) return;
+      const r = d.getBoundingClientRect();
+      if (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      )
+        d.close();
+    });
+  }
+  function go({ tab, title, action }) {
+    picker.close();
+    openTab(tab, action);
+    const panel = $("aside");
+    if (action === "page" || (action === "presets" && tab === "Hair")) return;
+    const find = (selector, check) =>
+      [...panel.querySelectorAll(selector)].find(check);
+    const eq = (s) => s?.trim().toLowerCase() === title.toLowerCase();
+    let target =
+      find("[aria-label]", (e) => eq(e.getAttribute("aria-label"))) ||
+      find("label", (e) => eq(e.firstChild?.textContent))?.querySelector(
+        "select,input",
+      ) ||
+      find(
+        "summary,button",
+        (e) =>
+          eq(e.textContent) ||
+          (e.matches("summary") &&
+            e.textContent.toLowerCase().includes(title.toLowerCase())),
+      );
+    if (action === "describe") target = $("#brief");
+    if (!target || target.closest("[hidden]")) {
+      if (
+        tab === "Hair" &&
+        panel.querySelector(".bangs") &&
+        /Bangs|Part opening/.test(title)
+      )
+        panel.querySelector(".bangs input").focus();
+      const hint = document.createElement("p");
+      hint.className = "findHint";
+      hint.textContent =
+        tab === "Hair" && /Bangs|Part opening/.test(title)
+          ? "Select a cut and turn on Bangs to see these controls."
+          : "Choose a compatible style to see this option.";
+      panel.prepend(hint);
+      return;
+    }
+    for (let e = target; e && e !== panel; e = e.parentElement)
+      if (e.matches("details")) e.open = true;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+    target.classList.add("found");
+    setTimeout(() => target.classList.remove("found"), 1600);
+  }
+  function draw() {
+    const q = search.value.toLowerCase().trim(),
+      tokens = q.split(/\s+/);
+    const score = (i) =>
+      Number(i.title.toLowerCase() === q) * 20 +
+      Number(i.title.toLowerCase().startsWith(q)) * 6 +
+      Number(i.action === "page") * 2;
+    const matches = q
+      ? all
+          .filter((i) => tokens.every((t) => i.words.includes(t)))
+          .sort((a, b) => score(b) - score(a))
+      : all.filter((i) => i.action === "page");
+    results.replaceChildren();
+    for (const item of matches) {
+      const b = document.createElement("button");
+      b.textContent = item.title;
+      const path = document.createElement("small");
+      path.textContent = item.path;
+      b.append(path);
+      b.onclick = () => go(item);
+      results.append(b);
+    }
+    if (!matches.length)
+      results.textContent =
+        "No matching controls. Try a feature like eyes or hair.";
+    results.scrollTop = 0;
+  }
+  search.oninput = draw;
+  picker.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      picker.close();
+      return;
+    }
+    if (e.key === "Enter" && e.target === search) {
+      e.preventDefault();
+      results.firstElementChild?.click();
+    }
+    if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    if (e.target === search) results.firstElementChild?.focus();
+    else if (results.contains(e.target))
+      (e.key === "ArrowUp"
+        ? e.target.previousElementSibling || search
+        : e.target.nextElementSibling
+      )?.focus();
+  };
+  $("#find").onclick = () => {
+    search.value = "";
+    draw();
+    picker.showModal();
+    search.focus();
+  };
+  document.addEventListener("keydown", (e) => {
+    if (
+      $("dialog[open]") ||
+      e.altKey ||
+      e.target.matches("textarea,select,input:not([type=range])")
+    )
+      return;
+    const key = e.key.toLowerCase(),
+      mod = e.metaKey || e.ctrlKey;
+    if (
+      !document.body.classList.contains("guided") &&
+      (key === "/" || (mod && key === "k"))
+    ) {
+      e.preventDefault();
+      $("#find").click();
+    } else if (mod && ["z", "y", "s"].includes(key)) {
+      e.preventDefault();
+      $(
+        key === "s" ? "#save" : key === "y" || e.shiftKey ? "#redo" : "#undo",
+      ).click();
+    }
+  });
+  return navigation;
+}
+
+// Editing the readout takes the same path as dragging the slider. Commit
+// once, so one undo restores the starting value even after several keystrokes.
+export function preciseValues(panel) {
+  for (const out of panel.querySelectorAll("label > output")) {
+    const range = out.parentElement.nextElementSibling;
+    if (
+      out.parentElement.querySelector("input") ||
+      !range?.matches("input[type=range]")
+    )
+      continue;
+    const title = range.getAttribute("aria-label");
+    out.tabIndex = 0;
+    out.setAttribute("role", "button");
+    out.setAttribute("aria-label", "Set " + title + " value");
+    out.title = "Type a value";
+    out.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        out.click();
+      }
+    };
+    out.onclick = (e) => {
+      e.preventDefault();
+      const n = document.createElement("input");
+      n.type = "number";
+      n.min = range.min || 0;
+      n.max = range.max || 100;
+      n.value = range.value;
+      n.setAttribute("aria-label", title + " value");
+      n.className = "precise";
+      let cancel = false;
+      n.onkeydown = (key) => {
+        if (["Escape", "Enter"].includes(key.key)) {
+          key.preventDefault();
+          cancel = key.key === "Escape";
+          n.blur();
+          out.focus();
+        }
+      };
+      n.onblur = () => {
+        n.replaceWith(out);
+        if (cancel || !Number.isFinite(n.valueAsNumber)) return;
+        const old = range.value;
+        range.value = n.value;
+        if (old === range.value) return;
+        for (const name of ["input", "change"])
+          range.dispatchEvent(new Event(name, { bubbles: true }));
+      };
+      out.replaceWith(n);
+      n.focus();
+      n.select();
+    };
+  }
+}

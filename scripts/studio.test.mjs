@@ -31,6 +31,7 @@ try {
   await p.goto("http://localhost:3000");
   await p.click("#free");
   await ready();
+  await press("Presets");
   await p.locator('summary:text("Facial heritage")').click();
   await press("Sofia");
   await p.getByRole("slider", { name: "Blend portraits" }).fill("36");
@@ -43,7 +44,7 @@ try {
   await press("Natural variation");
   await ready();
   await shot("variation");
-  await nav("Makeup");
+  await press("Makeup");
   await press("Old Hollywood");
   await ready();
   await p.waitForSelector(".makeupGrid img[src]");
@@ -70,7 +71,7 @@ try {
   await press("Show");
   await ready();
   await shot("wardrobeUI");
-  await nav("Jewelry");
+  await press("Jewelry");
   await press("Big hoops");
   await press("Gold necklace");
   await ready();

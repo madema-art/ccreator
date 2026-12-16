@@ -1455,3 +1455,68 @@ test("regional volume is localized and defaults preserve the existing shape", ()
     assert.equal(f(0.1, 0.09), 0);
   }
 });
+
+import { restoreSession } from "./session.js";
+import { toolIndex } from "./studio-tools.js";
+
+test("a working draft takes precedence over the last gallery save, including after updates", () => {
+  const old = { ...preset(initial, "Marin"), id: "marin", saved: 110 };
+  const working = {
+    ...preset({ ...initial, height: 0.73 }, "Marin"),
+    galleryId: "marin",
+  };
+  const local = {
+    forma: working,
+    formaGuide: { step: -1 },
+    formaLibrary: [old],
+  };
+  const state = restoreSession(initial, [], unpack, {
+    getItem: (k) => JSON.stringify(local[k]),
+  });
+  assert.equal(state.file.data.height, 0.73);
+  assert.equal(state.file.galleryId, "marin");
+  assert.equal(state.step, -1);
+  assert.equal(state.latest("MARIN").data.height, 0.5);
+});
+test("draft recovery skips broken entries, preserves gallery identity and respects guided progress", () => {
+  const recent = { ...preset(initial, "Kei"), id: "latest", saved: 200 };
+  const local = {
+    formaGuide: { step: 1 },
+    formaLibrary: [
+      { ...recent, saved: 100, id: "old" },
+      recent,
+      { ...recent, saved: 300, version: 123 },
+    ],
+  };
+  const restore = () =>
+    restoreSession(initial, [true, true], unpack, {
+      getItem: (k) => JSON.stringify(local[k]),
+    });
+  assert.equal(restore().file.galleryId, "latest");
+  assert.equal(restore().step, -1);
+  assert.equal(restore().latest(" Kei ").galleryId, "latest");
+  assert.equal(restore().latest("unknown"), null);
+  local.forma = preset(initial, "Work in progress");
+  assert.equal(restore().step, 1);
+  assert.equal(
+    restoreSession(initial, [], unpack, { getItem: () => "{broken" }).file,
+    null,
+  );
+});
+test("find includes every region, individual controls and deep refinements", () => {
+  const index = toolIndex();
+  assert.equal(index.filter((i) => i.action === "page").length, 27);
+  for (const [tab, title] of [
+    ["Pelvis", "Lower mound fullness"],
+    ["Nose", "Nostril flare"],
+    ["Eyes", "Left · Outer corner"],
+    ["Hair", "Back length"],
+    ["Skin", "Pores"],
+    ["Makeup", "Mascara"],
+  ])
+    assert(
+      index.some(
+        (i) => i.tab === tab && i.title === title && i.action === "focus",
+      ),
+    );
+});

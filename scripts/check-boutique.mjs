@@ -27,7 +27,7 @@ try {
   const ready = () => p.waitForSelector("#export:enabled");
   const click = async (s) => p.locator(s).first().click();
   const part = async (name) =>
-    p.locator(".parts button").filter({ hasText: name }).first().click();
+    p.locator("#regions button").filter({ hasText: name }).first().click();
   const capture = async (name) => {
     await p.waitForTimeout(150);
     await p
@@ -46,7 +46,7 @@ try {
   await capture("details");
   await p.fill('[aria-label="Opacity"]', "59");
   await p.fill('[aria-label="Push-up lift"]', "75");
-  await p.selectOption("aside select", "Satin");
+  await p.selectOption("aside select:visible", "Satin");
   await p.fill('[aria-label="Trim color"]', "#e9bca1");
   await p.getByRole("button", { name: "Garnet", exact: true }).click();
   await ready();
@@ -59,7 +59,7 @@ try {
   await part("Shoes");
   await wear("Block");
   await p.fill('[aria-label="Heel height"]', "9");
-  await p.selectOption("aside select", "patent");
+  await p.selectOption("aside select:visible", "patent");
   await p.getByRole("button", { name: "Garnet", exact: true }).click();
   await capture("shoes");
   await ready();
