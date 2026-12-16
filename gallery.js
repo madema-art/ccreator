@@ -41,7 +41,7 @@ export function collectionStore(storage) {
 }
 
 const cacheKey = (entry) =>
-  "/forma-portraits/" + encodeURIComponent(entry.id) + "-" + entry.saved;
+  "/forma-portraits/hair-2/" + encodeURIComponent(entry.id) + "-" + entry.saved;
 async function cached(entry, blob) {
   try {
     const db = await caches.open("forma-portraits-v1");

@@ -1,14 +1,39 @@
-export const salon = {
-  salonWaves: "Riviera waves",
-  salonLob: "Glass lob",
-  salonSpiral: "Corkscrew curls",
-  salonBob: "French bob",
-  salonKnot: "Top knot",
-  salonBraid: "Dutch plaits",
-  salonPony: "High pony",
-  salonPuffs: "Twin puffs",
-  salonCrop: "Feather crop",
-  salonRoll: "Pompadour",
-  salonCloud: "Coil halo",
-  salonLong: "Silk layers",
+// Keep the original Classic 5 ID so older characters use the new groom.
+export const classicFive = "culturalibre_hair_05";
+export const salonGroups = {
+  "Short & swept": {
+    [classicFive]: "Classic 5",
+    salonSpike: "Classic 5 · Spiky",
+    salonCrop: "Feather crop",
+    salonRoll: "Pompadour",
+    salonQuiff: "Windblown quiff",
+    salonCoils: "Close coils",
+  },
+  "Bobs & layers": {
+    salonBob: "French bob",
+    salonLob: "Glass lob",
+    salonCurtain: "Curtain lob",
+    salonShag: "Wolf shag",
+    salonRipple: "Wavy bob",
+    salonLong: "Silk layers",
+  },
+  "Waves & curls": {
+    salonWaves: "Riviera waves",
+    salonSpiral: "Corkscrew curls",
+    salonCloud: "Coil halo",
+    salonRinglets: "Curly fringe",
+    salonMermaid: "Mermaid waves",
+    salonCrimp: "Crimped lengths",
+  },
+  "Braids & updos": {
+    salonBraid: "Dutch plaits",
+    salonKnot: "Top knot",
+    salonPony: "High pony",
+    salonPuffs: "Twin puffs",
+    salonChignon: "Low chignon",
+    salonTails: "Twin tails",
+    salonPlait: "Rope braid",
+    salonPuff: "Crown puff",
+  },
 };
+export const salon = Object.assign({}, ...Object.values(salonGroups));

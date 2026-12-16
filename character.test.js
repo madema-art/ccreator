@@ -641,11 +641,47 @@ test("linked nipple placement mirrors the mesh, preserves relief and resets exac
 });
 
 import { Bone, Group, Vector3 } from "three";
-import { salon } from "./salon.js";
+import { salon, classicFive, salonGroups } from "./salon.js";
+import { strandMesh } from "./hair-fibers.js";
+import { pixie } from "./pixie.js";
 import { stanceRig } from "./stance.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { briefCut, fittedBrief, removeExportPanels } from "./fit.js";
 import { textiles } from "./intimates.js";
+
+test("Classic 5 keeps its saved ID and sits next to its spiky variant", () => {
+  assert.equal(classicFive, "culturalibre_hair_05");
+  assert(catalog.hair.some((h) => h.id === classicFive));
+  const ids = Object.values(salonGroups).flatMap((group) => Object.keys(group));
+  assert.deepEqual(ids.slice(0, 2), [classicFive, "salonSpike"]);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("Spike height lifts the crown, keeping strand geometry and export attributes valid", () => {
+  function crown(spikes) {
+    const { lock, finish } = strandMesh({
+      x: 0,
+      z: 0,
+      top: 1,
+      w: 1,
+      h: 1,
+      d: 1,
+    });
+    let seed = 191;
+    const rand = () =>
+      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    pixie({ lock, rand, lift: 0.16, reach: 1, spikes }, true);
+    const mesh = finish();
+    for (const attr of ["position", "normal", "uv", "color"]) {
+      assert.equal(mesh.attributes[attr].count, mesh.attributes.position.count);
+      assert(mesh.attributes[attr].array.every(Number.isFinite));
+    }
+    assert(mesh.index.array.every((i) => i < mesh.attributes.position.count));
+    mesh.computeBoundingBox();
+    return mesh.boundingBox.max.y;
+  }
+  assert(crown(1) > crown(0) + 0.05);
+});
 
 test("Salon and fitting fields round-trip without reaching Ara", () => {
   const base = {
@@ -663,7 +699,14 @@ test("Salon and fitting fields round-trip without reaching Ara", () => {
       hair,
       stance: 0.83,
       gusset: 0.66,
-      hairDesign: { length: 0.6, volume: 0.1, highlights: 0.9 },
+      hairDesign: {
+        length: 0.6,
+        volume: 0.1,
+        highlights: 0.9,
+        roots: 0.35,
+        texture: 0.7,
+        spikes: 0.8,
+      },
     };
     assert.deepEqual(unpack(preset(edited, "Studio"), base).data, edited);
     const model = buildParams(edited, catalog);

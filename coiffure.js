@@ -1,5 +1,7 @@
+import { fibers, strandMesh } from "./hair-fibers.js";
 import * as T from "three";
-import { salon } from "./salon.js";
+import { pixie } from "./pixie.js";
+import { salon, classicFive } from "./salon.js";
 const { sin, cos, PI } = Math,
   turn = PI * 2;
 const V = (...args) => new T.Vector3(...args);
@@ -38,107 +40,47 @@ function scalp(scene) {
   };
 }
 
-function fibers() {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 128;
-  const ctx = c.getContext("2d"),
-    img = ctx.createImageData(256, 128);
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 256; x++) {
-      const a = (turn * x) / 256 + 0.016 * sin(y / 20 + x * 0.08);
-      const v =
-        205 +
-        21 * sin(11 * a) +
-        15 * sin(27 * a) +
-        23 * sin(51 * a) +
-        17 * sin(87 * a) +
-        8 * sin(4 * a + y * 0.06);
-      const i = 4 * (y * 256 + x);
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-      img.data[i + 3] = 255;
-    }
-  ctx.putImageData(img, 0, 0);
-  const tex = new T.CanvasTexture(c);
-  tex.flipY = false;
-  tex.colorSpace = T.SRGBColorSpace;
-  return tex;
-}
-
-// Every lock is a tapered sweep. Transport its frame along the curve so
-// highlights and fine strands follow the curl without twisting at bends.
 export function coiffure(hero, data) {
   if (!Object.hasOwn(salon, data.hair)) return;
   const head = scalp(hero.scene);
   if (!head) return;
-  const style = data.hair.slice(5);
-  const {
-    length = 0.5,
-    volume = 0.5,
-    highlights = 0.5,
-  } = data.hairDesign ?? {};
+  const style = data.hair === classicFive ? "Pixie" : data.hair.slice(5);
+  const { length = 0.5, volume = 0.5, spikes = 0.5 } = data.hairDesign ?? {};
   const lift = 0.04 + 0.24 * volume,
     reach = 0.64 + 0.72 * length;
-  const xyz = [],
-    uv = [],
-    rgb = [],
-    tri = [];
+  const { lock, finish } = strandMesh(head, data.hairDesign);
   let seed = 191;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  function lock(points, radius, steps = 22, sides = 8, tip = 0.025) {
-    const path = new T.CatmullRomCurve3(points).getPoints(steps);
-    const shade = 0.69 + rand() * 0.28,
-      light = rand() > 0.77 ? highlights * 0.85 : 0;
-    const phase = rand() * turn;
-    let n = V(0, 0, 1);
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const tangent = path[Math.min(steps, i + 1)]
-        .clone()
-        .sub(path[Math.max(0, i - 1)])
-        .normalize();
-      n.addScaledVector(tangent, -tangent.dot(n));
-      if (n.lengthSq() < 0.001) n = V(1, 0, 0).cross(tangent);
-      n.normalize();
-      const b = V().crossVectors(tangent, n);
-      const r =
-        radius * (0.47 + 0.53 * Math.min(1, t * 6)) * (1 - (1 - tip) * t ** 4);
-      const tone = (0.57 + 0.43 * Math.min(1, t * 3)) * shade + light * t;
-      for (let j = 0; j <= sides; j++) {
-        const a = (turn * j) / sides + phase;
-        const q = path[i]
-          .clone()
-          .addScaledVector(n, r * cos(a))
-          .addScaledVector(b, r * sin(a));
-        const k = xyz.length / 3;
-        xyz.push(
-          head.x + q.x * head.w,
-          head.top + (q.y - 1) * head.h,
-          head.z + q.z * head.d,
-        );
-        uv.push(j / sides, t);
-        const v = Math.min(1, tone * (0.94 + 0.06 * cos(3 * a)));
-        rgb.push(v, v, v);
-        if (i && j)
-          tri.push(k - sides - 2, k - sides - 1, k, k - sides - 2, k, k - 1);
-      }
-    }
-  }
   // A close, interleaved underlayer follows the natural temple and nape.
-  const short = ["Crop", "Roll"].includes(style);
-  const gathered = ["Knot", "Pony", "Puffs", "Braid"].includes(style);
+  const short = ["Crop", "Roll", "Quiff"].includes(style);
+  const gathered = [
+    "Knot",
+    "Pony",
+    "Puffs",
+    "Braid",
+    "Chignon",
+    "Tails",
+    "Plait",
+    "Puff",
+  ].includes(style);
+  const coiled = ["Cloud", "Puffs", "Puff", "Coils"].includes(style);
   for (let i = 0; i < 72; i++) {
     const a = (i * turn) / 72,
       front = Math.max(0, cos(a)),
       back = Math.max(0, -cos(a));
-    const edge = 1.6 - 0.66 * front + 0.59 * back + 0.07 * sin(5 * a);
+    const edge =
+      1.61 -
+      0.65 * front +
+      0.62 * back +
+      0.05 * sin(5 * a) +
+      0.055 * sin(37 * a);
     const guide = [];
     for (let k = 0; k <= 8; k++) {
       const t = k / 8,
         theta = edge * t;
       const phi = a + 0.36 * (1 - t);
-      const inward = 1.018 - 0.142 * t ** 11;
+      const inward = (style === "Braid" ? 1.084 : 1.055) - 0.121 * t ** 11;
       guide.push(
         V(
           inward * sin(phi) * sin(theta),
@@ -147,15 +89,31 @@ export function coiffure(hero, data) {
         ),
       );
     }
-    lock(guide, 0.084, 14, 6, 0.22);
+    lock(guide, 0.09, 14, 6, 0.1);
   }
-  if (!short && !gathered && style !== "Cloud") {
+  if (style === "Pixie" || style === "Spike")
+    pixie({ lock, rand, lift, reach, spikes }, style === "Spike");
+  else if (!short && !gathered && !coiled) {
     const bob = style === "Bob",
-      curly = style === "Spiral",
-      waves = style === "Waves";
+      curly = ["Spiral", "Ringlets"].includes(style),
+      waves = ["Waves", "Shag", "Ripple", "Mermaid"].includes(style);
+    const shag = style === "Shag",
+      crimp = style === "Crimp",
+      mermaid = style === "Mermaid";
     const fall =
-      { Bob: 1.19, Lob: 1.86, Long: 3.2, Spiral: 2.28, Waves: 2.78 }[style] *
-      reach;
+      {
+        Bob: 1.19,
+        Lob: 1.86,
+        Long: 3.2,
+        Spiral: 2.28,
+        Waves: 2.78,
+        Curtain: 1.87,
+        Shag: 2.46,
+        Ripple: 1.24,
+        Ringlets: 1.58,
+        Mermaid: 3.5,
+        Crimp: 2.95,
+      }[style] * reach;
     for (const s of [-1, 1])
       for (let j = 0; j < 38; j++) {
         const u = j / 37,
@@ -163,8 +121,17 @@ export function coiffure(hero, data) {
         const x = s * sin(angle),
           z = cos(angle);
         const height = 1 + lift * 0.7 + rand() * 0.052,
-          deep = fall * (0.78 + 0.23 * u + 0.13 * rand());
-        const sweep = waves || style === "Long" ? -0.31 : 0;
+          deep =
+            fall *
+            (shag
+              ? 0.24 + 0.54 * u + 0.34 * rand()
+              : 0.78 + 0.23 * u + 0.13 * rand());
+        const sweep =
+          style === "Ripple"
+            ? 0.32
+            : style === "Waves" || style === "Long"
+              ? -0.31
+              : 0;
         const guide = [];
         const part = 0.81 - u * 1.65;
         const start = V(
@@ -191,11 +158,30 @@ export function coiffure(hero, data) {
         for (let i = 1; i <= 28; i++) {
           const t = i / 28,
             amp = Math.min(1, t * 6);
-          const bend = curly
-            ? phase + t * turn * 4
-            : t * 8.4 + u * 6 + phase * 0.18;
-          const wave = amp * (curly ? 0.137 : waves ? 0.13 : 0.039);
-          const flare = 1.08 + lift + 0.18 * t - (bob ? 0.28 * t * t : 0);
+          const bend = crimp
+            ? t * turn * 9 + u * 1.6
+            : mermaid
+              ? t * turn * 2.8 + u * 2 + phase * 0.1
+              : curly
+                ? phase + t * turn * 4
+                : t * 8.4 + u * 6 + phase * 0.18;
+          const wave =
+            amp *
+            (crimp
+              ? 0.068
+              : mermaid
+                ? 0.175
+                : curly
+                  ? 0.137
+                  : waves
+                    ? 0.13
+                    : 0.039);
+          const flare =
+            1.08 +
+            lift +
+            0.18 * t -
+            (bob ? 0.28 * t * t : 0) +
+            (shag ? 0.23 * t * t : 0);
           guide.push(
             V(
               x * flare + s * wave * sin(bend),
@@ -204,7 +190,11 @@ export function coiffure(hero, data) {
             ),
           );
         }
-        lock(guide, curly ? 0.092 : 0.119, curly ? 50 : 32);
+        lock(
+          guide,
+          curly ? 0.092 : 0.119,
+          crimp ? 66 : curly || mermaid ? 50 : 32,
+        );
         if (j % 2 === 0)
           lock(
             guide.map((p, i) =>
@@ -215,6 +205,38 @@ export function coiffure(hero, data) {
             5,
           );
       }
+    if (style === "Curtain" || shag || style === "Ringlets") {
+      for (const side of [-1, 1])
+        for (let j = 0; j < 16; j++) {
+          const t = j / 15;
+          const drop = (shag ? 0.17 : 0.35) + t * (shag ? 0.7 : 1.06) * reach;
+          const path = [
+            V(0, 0.91, 0.23),
+            V(side * 0.26, 1 + lift, 0.61),
+            V(side * (0.33 + 0.34 * t), 0.75, 0.93 - 0.24 * t),
+          ];
+          for (let k = 1; k <= 14; k++) {
+            const a = k / 14,
+              curl = style === "Ringlets" ? a * 0.12 : 0;
+            path.push(
+              V(
+                side *
+                  (0.33 +
+                    0.34 * t +
+                    a * (0.62 * t + 0.28) +
+                    curl * sin(a * 15)),
+                0.75 - a * (0.55 + drop),
+                0.93 -
+                  0.24 * t +
+                  0.18 * sin(a * PI) -
+                  0.37 * t * a +
+                  curl * cos(a * 15),
+              ),
+            );
+          }
+          lock(path, 0.078, 26);
+        }
+    }
     if (bob)
       for (let i = 0; i < 22; i++) {
         const x = (i / 21 - 0.5) * 1.59;
@@ -235,16 +257,24 @@ export function coiffure(hero, data) {
       const a = (j * turn) / 48,
         x = sin(a),
         z = cos(a);
-      const y = 0.1 + 0.37 * Math.max(0, z) - 0.64 * Math.max(0, -z);
+      const y =
+        0.1 +
+        0.37 * Math.max(0, z) -
+        0.64 * Math.max(0, -z) +
+        0.045 * sin(17 * a);
       const side = x < 0 ? -1 : 1;
       let end = V(0, 0.83, -0.72);
+      if (style === "Chignon") end = V(0, -0.46, -0.96);
+      if (style === "Tails") end = V(side * 0.89, 0.53, -0.55);
+      if (style === "Plait") end = V(0, 0.2, -1.02);
+      if (style === "Puff") end = V(0, 1, -0.22);
       if (style === "Knot") end = V(0, 1, -0.32);
       if (style === "Puffs") end = V(side * 0.79, 0.86, -0.41);
       if (style === "Braid") end = V(side * 0.86, -0.31, -0.56);
       const root = V(x, y, z).normalize().multiplyScalar(0.88);
       const path = [
         root,
-        V(x, y + 0.16, z)
+        V(x, y + 0.16 + 0.072 * cos(11 * a), z)
           .normalize()
           .multiplyScalar(1.028 + rand() * 0.018),
       ];
@@ -279,26 +309,104 @@ export function coiffure(hero, data) {
       for (let i = 0; i < 26; i++) {
         const x = i / 13 - 1;
         const roll = style === "Roll";
-        const path = roll
-          ? [
-              V(x * 0.75, 0.48, 0.66),
-              V(x * 0.77, 0.82 - 0.18 * x * x, 0.89 - 0.27 * x * x),
-              V(x * 0.71 + 0.14, 1.11 + lift * reach - 0.21 * x * x, 0.49),
-              V(x * 0.65 + 0.26, 1.02 - 0.19 * x * x, -0.35),
-              V(x * 0.56 + 0.33, 0.47, -0.77),
-            ]
-          : [
-              V(x * 0.61, 1, -0.4),
-              V(x * 0.73, 1.02 + lift - 0.19 * x * x, 0.28),
-              V(x * 0.67 - 0.23, 0.71, 0.8 - 0.18 * x * x),
-              V(
-                x * 0.61 - 0.44,
-                0.37 + rand() * 0.15 - 0.15 * reach,
-                0.91 + 0.19 * x - 0.22 * x * x,
-              ),
-            ];
+        const path =
+          style === "Quiff"
+            ? [
+                V(x * 0.71, 0.49, 0.66),
+                V(x * 0.75, 0.82, 0.84 - 0.3 * x * x),
+                V(
+                  x * 0.8 - 0.14,
+                  1.23 + lift - 0.31 * x * x,
+                  0.83 - 0.28 * x * x,
+                ),
+                V(x * 0.66 - 0.4, 1.31 + lift - 0.26 * x * x, 0.35),
+                V(
+                  x * 0.55 - 0.6,
+                  1 + lift + rand() * 0.16,
+                  0.14 - 0.68 * reach * rand(),
+                ),
+              ]
+            : roll
+              ? [
+                  V(x * 0.75, 0.48, 0.66),
+                  V(x * 0.77, 0.82 - 0.18 * x * x, 0.89 - 0.27 * x * x),
+                  V(x * 0.71 + 0.14, 1.11 + lift * reach - 0.21 * x * x, 0.49),
+                  V(x * 0.65 + 0.26, 1.02 - 0.19 * x * x, -0.35),
+                  V(x * 0.56 + 0.33, 0.47, -0.77),
+                ]
+              : [
+                  V(x * 0.61, 1, -0.4),
+                  V(x * 0.73, 1.02 + lift - 0.19 * x * x, 0.28),
+                  V(x * 0.67 - 0.23, 0.71, 0.8 - 0.18 * x * x),
+                  V(
+                    x * 0.61 - 0.44,
+                    0.37 + rand() * 0.15 - 0.15 * reach,
+                    0.91 + 0.19 * x - 0.22 * x * x,
+                  ),
+                ];
         lock(path, 0.126, 22);
       }
+    if (style === "Chignon") {
+      for (let j = 0; j < 32; j++) {
+        const a = (turn * j) / 32,
+          path = [];
+        for (let k = 0; k <= 24; k++) {
+          const t = k / 24,
+            angle = turn * t + 0.47 * a,
+            r = (0.34 + 0.1 * cos(a + turn * t)) * reach;
+          path.push(
+            V(
+              r * 1.25 * cos(angle),
+              -0.46 + r * sin(angle),
+              -1.05 - lift - 0.18 * sin(a + turn * t),
+            ),
+          );
+        }
+        lock(path, 0.117, 32);
+      }
+    }
+    if (style === "Tails") {
+      for (const s of [-1, 1])
+        for (let i = 0; i < 22; i++) {
+          const a = (turn * i) / 22;
+          lock(
+            [
+              V(s * 0.9, 0.55, -0.55),
+              V(s * 1.27, 0.8 + lift + 0.19 * cos(a), -0.64 + 0.12 * sin(a)),
+              V(s * (1.48 + 0.22 * cos(a)), 0.16, -0.51 + 0.27 * sin(a)),
+              V(
+                s * (1.37 + 0.24 * cos(a)),
+                -0.91 * reach,
+                -0.38 + 0.27 * sin(a),
+              ),
+              V(
+                s * (1.29 + 0.24 * cos(a)),
+                -(1.91 + 0.33 * rand()) * reach,
+                0.47 + 0.27 * sin(a),
+              ),
+            ],
+            0.105,
+            28,
+          );
+        }
+    }
+    if (style === "Plait") {
+      for (let j = 0; j < 3; j++) {
+        const path = [];
+        for (let k = 0; k <= 75; k++) {
+          const t = k / 75,
+            a = t * turn * 5 + (turn * j) / 3;
+          path.push(
+            V(
+              (0.2 - 0.08 * t) * sin(a) + 0.42 * t * t,
+              0.17 - t * reach * 3.57,
+              -1.06 - 0.25 * sin(t * PI) + 0.14 * cos(2 * a) - 0.41 * t,
+            ),
+          );
+        }
+        lock(path, 0.158, 85, 10, 0.28);
+      }
+    }
     if (style === "Pony")
       for (let i = 0; i < 32; i++) {
         const a = (i * turn) / 32;
@@ -349,15 +457,28 @@ export function coiffure(hero, data) {
           lock(path, 0.154, 72, 10);
         }
   }
-  if (style === "Cloud" || style === "Puffs") {
-    const twin = style === "Puffs";
+  if (coiled) {
+    const twin = style === "Puffs",
+      single = style === "Puff",
+      close = style === "Coils";
     for (let j = 0; j < (twin ? 160 : 210); j++) {
       const a = turn * j * 0.618,
         b = Math.acos(1 - 2 * rand());
       const normal = V(sin(b) * cos(a), cos(b), sin(b) * sin(a));
-      if (!twin && normal.y < -0.04 && normal.z > -0.3) continue;
-      const r = (twin ? 0.39 : 1.02) + lift + 0.12 * rand();
-      const center = twin ? V(j % 2 ? 1 : -1, 0.95, -0.32) : V(0, 0.09, 0);
+      if (
+        !twin &&
+        !single &&
+        normal.y < 0.52 * Math.max(0, normal.z) - 0.49 * Math.max(0, -normal.z)
+      )
+        continue;
+      const r = close
+        ? 1.06 + lift * 0.54 + 0.08 * rand()
+        : (single ? 0.53 : twin ? 0.39 : 1.02) + lift + 0.12 * rand();
+      const center = single
+        ? V(0, 1.21, -0.28)
+        : twin
+          ? V(j % 2 ? 1 : -1, 0.95, -0.32)
+          : V(0, 0.09, 0);
       const path = [];
       for (let i = 0; i <= 18; i++) {
         const t = i / 18;
@@ -365,30 +486,29 @@ export function coiffure(hero, data) {
           center
             .clone()
             .addScaledVector(normal, r * (0.39 + 0.64 * t))
-            .add(V(0.09 * sin(t * 17), 0.1 * cos(t * 17), 0.09 * sin(t * 14))),
+            .add(
+              V(
+                0.09 * sin(t * 17 + a),
+                0.1 * cos(t * 17 + a),
+                0.09 * sin(t * 14),
+              ).multiplyScalar(close ? 0.53 : 1),
+            ),
         );
       }
-      lock(path, 0.16 * reach, 24, 6);
+      lock(path, (close ? 0.123 : 0.16) * (0.72 + 0.28 * reach), 24, 6);
     }
   }
-  const geo = new T.BufferGeometry();
-  for (const [key, values, n] of [
-    ["position", xyz, 3],
-    ["color", rgb, 3],
-    ["uv", uv, 2],
-  ])
-    geo.setAttribute(key, new T.Float32BufferAttribute(values, n));
-  geo.setIndex(tri);
-  geo.computeVertexNormals();
+  const geo = finish();
   const color =
     data.hairTint && data.hairTint !== "#ffffff" ? data.hairTint : "#9a6038";
   const material = new T.MeshStandardMaterial({
     name: "Hair",
-    color,
+    color: new T.Color(color).offsetHSL(0, -0.1, 0),
     vertexColors: true,
     map: fibers(),
-    roughness: 0.59,
-    side: T.DoubleSide,
+    roughness: 0.62,
+    alphaTest: 0.38,
+    side: T.FrontSide,
   });
   hero.salon = new T.Mesh(geo, material);
   hero.salon.name = salon[data.hair];

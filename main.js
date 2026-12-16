@@ -12,7 +12,7 @@ import {
   Gem,
 } from "lucide";
 import { basicPanel, boutique, shoePanel, editPiece } from "./boutique.js";
-import { salon } from "./salon.js";
+import { salon, salonGroups } from "./salon.js";
 import { coiffure } from "./coiffure.js";
 import { cuts } from "./garments.js";
 import { wardrobePanel, jewelryPanel } from "./closet.js";
@@ -334,7 +334,9 @@ const menus = {
       [
         ...Object.keys(salon),
         "none",
-        ...catalog.hair.map((x) => x.id),
+        ...catalog.hair
+          .map((x) => x.id)
+          .filter((id) => !Object.hasOwn(salon, id)),
         ...cuts,
       ],
     ],
@@ -505,6 +507,19 @@ function gallery(parent, items, selected, pick) {
     grid.append(b);
   }
   parent.append(grid);
+}
+function salonPicker(parent, selected, pick) {
+  for (const [label, group] of Object.entries(salonGroups)) {
+    const heading = document.createElement("h3");
+    heading.textContent = label;
+    parent.append(heading);
+    gallery(
+      parent,
+      Object.entries(group).map(([id, name]) => ({ id, name })),
+      selected,
+      pick,
+    );
+  }
 }
 function presets(parent) {
   collection ??= data.gender >= 0.5 ? 1 : 0;
@@ -923,16 +938,13 @@ function panel() {
             ["length", "Length"],
             ["volume", "Volume"],
             ["highlights", "Highlights"],
+            ["roots", "Root depth"],
+            ["texture", "Flyaways"],
+            ...(data.hair === "salonSpike" ? [["spikes", "Spike height"]] : []),
           ])
             kit.control(design, data.hairDesign, key, title);
         }
-        kit.el(aside, "h3", "Salon");
-        gallery(
-          aside,
-          Object.entries(salon).map(([id, name]) => ({ id, name })),
-          data.hair,
-          (id) => change(() => equip(data, k, id)),
-        );
+        salonPicker(aside, data.hair, (id) => change(() => equip(data, k, id)));
         options = options.filter((id) => !Object.hasOwn(salon, id));
         name = "Classic cuts";
       }
@@ -1516,6 +1528,15 @@ function guided() {
         b.onclick = () => choose(id);
         pick.append(b);
       }
+    } else if (key === "Hair") {
+      salonPicker(pick, selected, choose);
+      pick.insertAdjacentHTML("beforeend", "<h3>Classic cuts</h3>");
+      gallery(
+        pick,
+        list.filter(({ id }) => !Object.hasOwn(salon, id)),
+        selected,
+        choose,
+      );
     } else gallery(pick, list, selected, choose);
     dice.onclick = () => {
       const rest = list.filter((o) => o.id !== selected);
