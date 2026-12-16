@@ -1,3 +1,4 @@
+import { clips, sequence } from "./pole-moves.js";
 import { Vector2, Vector3, MathUtils } from "three";
 
 // Frequency (Hz), response to acceleration, maximum travel in body heights.
@@ -208,6 +209,23 @@ export function simulation(data, options, mode) {
     velocity: new Vector3(),
     output: new Vector3(),
   }));
+  const clip = clips[mode];
+  const build = MathUtils.smoothstep(weight, 0.72, 1.8);
+  const yAxis = new Vector3(0, 1, 0);
+  let sample;
+  function at(time, target) {
+    sample = sequence(mode, time / clip.duration, build);
+    target
+      .fromArray(sample.hip)
+      .multiplyScalar(height)
+      .applyAxisAngle(yAxis, sample.turn);
+  }
+  function prime(time) {
+    at(time - step, previous);
+    at(time, root);
+    velocity.subVectors(root, previous).multiplyScalar(1 / step);
+  }
+  if (clip) prime(0);
   let elapsed = 0,
     tick = 0,
     air = 0;
@@ -216,6 +234,26 @@ export function simulation(data, options, mode) {
     pose,
     split,
     apron,
+    get sample() {
+      return sample;
+    },
+    get phase() {
+      return clip ? ((tick * step) / clip.duration) % 1 : 0;
+    },
+    seek(fraction) {
+      if (!clip) return;
+      // Integrate a short pre-roll, so the paused secondary motion at a
+      // frame is independent of the direction of the previous seek.
+      const target = Math.round((fraction * clip.duration) / step);
+      tick = target - 120;
+      elapsed = tick * step;
+      prime(elapsed);
+      for (const spring of springs) {
+        spring.velocity.setScalar(0);
+        spring.offset.setScalar(0);
+      }
+      this.advance((120 * step * 100) / options.speed);
+    },
     get impact() {
       return impact;
     },
@@ -246,10 +284,16 @@ export function simulation(data, options, mode) {
             (100 * (options.depth / 100 - pose.depth) - 20 * pose.depthSpeed);
           pose.depth += step * pose.depthSpeed;
           dance(time, height, stance, root, pose);
-        } else air = drive(mode, time, height, stance, root);
+        } else if (clip) at(time, root);
+        else air = drive(mode, time, height, stance, root);
         delta.subVectors(root, previous).multiplyScalar(1 / step);
         acceleration.subVectors(delta, velocity).multiplyScalar(1 / step);
         velocity.copy(delta);
+        if (clip)
+          acceleration
+            .applyAxisAngle(yAxis, -sample.turn)
+            .applyAxisAngle(new Vector3(0, 0, 1), -sample.roll)
+            .applyAxisAngle(yAxis, -sample.yaw);
         if (pair) impact = Math.max(impact, pair.step(time, acceleration));
         for (const s of springs) {
           const damping = 2 * s.omega * (0.44 - (0.35 * options.settle) / 100);

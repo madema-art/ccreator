@@ -108,7 +108,7 @@
         class="glass"
         aria-expanded="false"
         aria-controls="motionPanel"
-        title="Preview jiggle physics"
+        title="Preview movements and jiggle physics"
         disabled
       >
         <i data-lucide="activity"></i>Motion
@@ -163,6 +163,28 @@
         <button id="motionClose" title="Return to editor (Esc)">
           <i data-lucide="x"></i>Done
         </button>
+      </div>
+      <div id="motionCategory" role="group" aria-label="Motion library">
+        <button id="studioMoves" aria-pressed="true">Studio</button>
+        <button id="poleMoves" aria-pressed="false">
+          Pole <span>24</span>
+        </button>
+      </div>
+      <div id="poleLibrary" hidden>
+        <div id="poleTabs" role="group" aria-label="Pole movement group"></div>
+        <div id="poleCards" role="group" aria-label="Pole movements"></div>
+        <div class="clipLine">
+          <b id="clipName"></b><span id="clipTime"></span>
+        </div>
+        <input
+          type="range"
+          id="poleSeek"
+          aria-label="Movement timeline"
+          min="0"
+          max="1000"
+          value="0"
+        />
+        <button id="poleSpin" aria-pressed="true">Rotate around pole</button>
       </div>
       <div id="motions" role="group" aria-label="Movement">
         <button aria-pressed="true">Bounce</button>

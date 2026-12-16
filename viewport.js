@@ -44,6 +44,11 @@ export function viewport({
     render();
   }
   function fit() {
+    if (
+      !document.getElementById("motionPanel").hidden &&
+      !document.getElementById("poleLibrary").hidden
+    )
+      return refresh.focus("pole");
     const h = current()?.height || 1.7;
     frame(
       new T.Vector3(0, h * 0.5, 0),
@@ -175,6 +180,16 @@ export function viewport({
     }
     const h = current().height;
     if (mode === "body") return fit();
+    if (mode === "pole") {
+      const flag =
+        document.getElementById("clipName").textContent === "Side flag";
+      const hSpan = Math.max(1.4, (flag ? 1.52 : 1.7) / camera.aspect);
+      return frame(
+        new T.Vector3((flag ? 0.37 : 0.04) * h, 0.57 * h, 0),
+        new T.Vector3(0.31, 0.055, 1),
+        h * hSpan * 2.27,
+      );
+    }
     if (mode === "dance")
       return frame(
         new T.Vector3(0, h * 0.42, 0),

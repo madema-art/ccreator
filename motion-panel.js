@@ -1,3 +1,7 @@
+import { MathUtils } from "three";
+import { clips } from "./pole-moves.js";
+import { poleStage } from "./pole-rig.js";
+import { poleCards } from "./pole-cards.js";
 import { defaults, regions, simulation } from "./motion-physics.js";
 import { motionRig } from "./motion-rig.js";
 import { motionSurface } from "./motion-surface.js";
@@ -43,7 +47,32 @@ export function motionPanel({ current, data, refresh, renderer }) {
     play = $("#playMotion"),
     sound = $("#impactSound"),
     contact = $("#seatContact");
-  let audio, originalStance, indicator;
+  let audio, originalStance, indicator, removeStage;
+  let studio = "Bounce",
+    pole = "Step around",
+    spin = true;
+  const cards = poleCards(choose),
+    seek = $("#poleSeek");
+  function timeline(fraction) {
+    seek.value = Math.round(fraction * 1000);
+    seek.style.setProperty("--x", fraction * 100 + "%");
+    const length = clips[mode].duration;
+    $("#clipTime").textContent =
+      (fraction * length).toFixed(1) + " / " + length.toFixed(1) + " s";
+  }
+  seek.oninput = () => {
+    playback(false);
+    active.seek(seek.valueAsNumber / 1000);
+    render();
+    timeline(seek.valueAsNumber / 1000);
+  };
+  $("#poleSpin").onclick = () => {
+    spin = !spin;
+    $("#poleSpin").setAttribute("aria-pressed", spin);
+    render();
+  };
+  $("#studioMoves").onclick = () => choose(studio);
+  $("#poleMoves").onclick = () => choose(pole);
   sound.disabled = !window.AudioContext;
   sound.onchange = () => {
     if (sound.checked) {
@@ -61,7 +90,10 @@ export function motionPanel({ current, data, refresh, renderer }) {
     last;
   function render(seconds = 0) {
     active.advance(seconds);
-    rig.apply(active);
+    if (clips[mode]) {
+      rig.apply(active.sample, spin);
+      if (running) timeline(active.phase);
+    } else rig.apply(active);
     surface.setMotion(active);
     if (active.impact) {
       contact.classList.add("hit");
@@ -74,7 +106,10 @@ export function motionPanel({ current, data, refresh, renderer }) {
   }
   function animate(now) {
     if (!running) return;
-    const dt = last === undefined ? 0 : Math.min(0.08, (now - last) / 1000);
+    const dt =
+      last === undefined
+        ? 0
+        : Math.min(clips[mode] ? 0.25 : 0.08, (now - last) / 1000);
     last = now;
     render(dt);
     frame = requestAnimationFrame(animate);
@@ -90,12 +125,39 @@ export function motionPanel({ current, data, refresh, renderer }) {
   function restart(on) {
     const hero = current();
     const dance = mode === "Deep twerk";
-    const stance = dance ? Math.max(0.42, originalStance) : originalStance;
+    const clip = clips[mode];
+    const stance = clip
+      ? 0
+      : dance
+        ? Math.max(0.42, originalStance)
+        : originalStance;
     // Recapture the planted ankle targets when the preview widens the stance.
     // No edits to the underlying character or exported rig.
     rig?.reset();
     hero.pose(stance);
-    rig = motionRig(hero);
+    rig = motionRig(hero, !!clip);
+    if (clip) removeStage ??= poleStage(hero);
+    else {
+      removeStage?.();
+      removeStage = null;
+    }
+    $("#motions").hidden = !!clip;
+    $("#poleLibrary").hidden = !clip;
+    $("#studioMoves").setAttribute("aria-pressed", !clip);
+    $("#poleMoves").setAttribute("aria-pressed", !!clip);
+    cards(
+      clip?.group,
+      mode,
+      rig,
+      hero,
+      MathUtils.smoothstep(data.weight, 0.72, 1.8),
+    );
+    if (clip) {
+      $("#clipName").textContent = mode;
+      $("#poleSpin").hidden =
+        clip.group === "Steps" && !["Step around", "Pivot turn"].includes(mode);
+      timeline(0);
+    }
     active = simulation(
       { ...data, stance, height: hero.height },
       options,
@@ -112,7 +174,10 @@ export function motionPanel({ current, data, refresh, renderer }) {
     if (panel.hidden) return;
     playback(false);
     rig.reset();
+    removeStage?.();
+    removeStage = null;
     current().pose(originalStance);
+    cards(null);
     clearTimeout(indicator);
     audio?.close();
     audio = null;
@@ -136,8 +201,8 @@ export function motionPanel({ current, data, refresh, renderer }) {
     panel.hidden = false;
     $("#inspector").hidden = true;
     toggle.setAttribute("aria-expanded", "true");
-    refresh.focus(mode === "Deep twerk" ? "dance" : "body");
     restart(true);
+    refresh.focus(view(mode));
     play.focus({ preventScroll: true });
   };
   $("#motionClose").onclick = () => {
@@ -153,18 +218,22 @@ export function motionPanel({ current, data, refresh, renderer }) {
   });
   play.onclick = () => playback(!running);
   $("#rewindMotion").onclick = () => restart(false);
+  function view(name) {
+    return clips[name] ? "pole" : name === "Deep twerk" ? "dance" : "body";
+  }
+  function choose(next) {
+    const previous = mode;
+    mode = next;
+    if (clips[next]) pole = next;
+    else studio = next;
+    for (const b of $("#motions").children)
+      b.setAttribute("aria-pressed", b.textContent === mode);
+    restart(true);
+    if (view(previous) !== view(mode) || [previous, mode].includes("Side flag"))
+      refresh.focus(view(mode));
+  }
   for (const button of document.querySelectorAll("#motions button"))
-    button.onclick = () => {
-      const previous = mode;
-      mode = button.textContent;
-      if (mode !== previous) {
-        if (mode === "Deep twerk") refresh.focus("dance");
-        else if (previous === "Deep twerk") refresh.focus("body");
-      }
-      for (const b of button.parentNode.children)
-        b.setAttribute("aria-pressed", String(b === button));
-      restart(true);
-    };
+    button.onclick = () => choose(button.textContent);
   const resets = [];
   function slider(parent, name, label, min, max) {
     const wrap = document.createElement("label");

@@ -130,3 +130,20 @@ The earlier sliders controlled general proportions, jowls, eye opening and indiv
 Skin lines and tapered brow hairs are generated on the deforming skin atlas. No reference portrait is projected onto the head. Eyewear, earrings and necklaces are fitted to landmarks and surface samples. Unusual head shapes, high collars or extreme poses can still need fit adjustments. The fits do not simulate cloth collisions.
 
 Run `node --test character.test.js face-geometry.test.js` and `npm run build`. Check a saved character from the front, three-quarter and profile views, then repeat with a neutral expression, different hair and makeup off. For GLB verification, check the skin target counts and default smile weights, glasses, earring and chain meshes, and reopen the saved character. Verify the Gallery backup before and after reloading.
+
+## Pole movement library
+
+Open **Motion → Pole** and select a group. Each card shows the current character's skeleton in a representative pose. Selecting a card plays its loop immediately. Switch back to **Studio** for Bounce, Sway, Hop or Deep twerk.
+
+| Group | Movements |
+| --- | --- |
+| Steps | Step around, Side lunge, Fan kick, Body wave, Arabesque, Pivot turn |
+| Spins | Fireman spin, Chair spin, Stag spin, Sunwheel, Carousel, Pencil spin |
+| Holds | Basic climb, Pole sit, Jasmine, Split sit, Figure four, Side flag |
+| Inverts | Inverted crucifix, Outside leg hang, Extended butterfly, Inverted V, Bow and arrow, Inverted stag |
+
+- **Pause** stops the action. Drag the timeline to inspect a pose. Use **Play** to resume there or **Rewind** to return to the start.
+- Turn off **Rotate around pole** to study limb motion from a fixed side. Drag in the viewport to orbit, scroll to zoom and use **Fit character** to reset the view.
+- Playback speed and regional physics sliders apply to the new loops. **Done** or **Esc** restores the original stance and camera. The pole, pose and motion are preview-only. The saved character and GLB keep their original pose.
+
+The loops use height-relative paths, measured arm and leg lengths, joint targets and procedural secondary motion. Hand contacts approximate the palm with a wrist extension. The rig has no individual finger bones or full-body collision solver. Clipping can occur with bulky clothing, unusual proportions or extreme poses. These are animation references, not physical training instructions.

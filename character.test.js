@@ -2205,3 +2205,115 @@ test("Backup is independent and unrelated profiles are skipped", async () => {
   };
   assert.equal(await upgradePortrait(storage, () => true), false);
 });
+
+import { clips, collections, sequence } from "./pole-moves.js";
+import { poleStage } from "./pole-rig.js";
+
+test("Pole library contains distinct loops with continuous endpoints and seekable secondary motion", () => {
+  const names = Object.values(collections).flat();
+  assert.equal(new Set(names).size, 24);
+  assert.equal(
+    new Set(names.map((name) => JSON.stringify(sequence(name, 0.32)))).size,
+    24,
+  );
+  for (const mode of names) {
+    const state = simulation(
+      { height: 1.72, weight: 1.7 },
+      motionDefaults,
+      mode,
+    );
+    state.seek(0.39);
+    const offsets = state.offsets.map((v) => v.clone());
+    state.seek(0.98);
+    state.seek(0.39);
+    offsets.forEach((v, i) =>
+      assert(v.distanceTo(state.offsets[i]) < 1e-6, mode),
+    );
+    assert(Math.abs(state.phase - 0.39) < 0.001);
+    state.seek(0);
+    const start = state.root.clone();
+    state.advance(clips[mode].duration);
+    assert(start.distanceTo(state.root) < 1e-6, mode);
+  }
+});
+
+test("Pole grips, foot plants, looping transforms and reset at two scales", () => {
+  for (const scale of [0.92, 1.27]) {
+    const scene = new Group(),
+      stage = new Scene();
+    stage.add(scene);
+    function add(name, parent, x, y, z) {
+      const b = new Bone();
+      b.name = name;
+      b.position.set(x, y, z).multiplyScalar(scale);
+      parent.add(b);
+      return b;
+    }
+    const hips = add("Hips", scene, 0, 0.818, 0.028);
+    const spine = add("Spine", hips, 0, 0.07, -0.045);
+    const mid = add("Spine1", spine, 0, 0.06, 0.018);
+    const chest = add("Spine2", mid, 0, 0.087, 0.003);
+    const neck = add("Neck", chest, 0, 0.277, 0.034);
+    add("Head", neck, 0, 0.097, 0.033);
+    for (const [side, k] of [
+      ["Right", -1],
+      ["Left", 1],
+    ]) {
+      const thigh = add(side + "UpLeg", hips, k * 0.111, -0.016, -0.008);
+      const knee = add(side + "Leg", thigh, k * 0.016, -0.352, 0.028);
+      add(side + "Foot", knee, k * 0.056, -0.377, -0.026);
+      const arm = add(side + "Arm", chest, k * 0.182, 0.19, 0.05);
+      const elbow = add(side + "ForeArm", arm, k * 0.156, -0.155, 0.014);
+      add(side + "Hand", elbow, k * 0.112, -0.111, 0.144);
+    }
+    const hero = { scene, height: 1.546 * scale },
+      rig = motionRig(hero, true);
+    const release = poleStage(hero);
+    assert.equal(stage.children.length, 2);
+    const joints = [...rig.legs, ...rig.arms].flatMap((k) => [k.a, k.b, k.c]);
+    for (const mode of Object.keys(clips)) {
+      let start, prior;
+      for (let n = 0; n <= 120; n++) {
+        const p = sequence(mode, n / 120, scale > 1 ? 1 : 0);
+        rig.apply(p);
+        const targets = joints.map((b) => b.getWorldPosition(new Vector3()));
+        if (n === 0) start = targets;
+        if (n === 120)
+          targets.forEach((v, i) =>
+            assert(v.distanceTo(start[i]) < 1e-6, mode),
+          );
+        if (prior)
+          targets.forEach((v, i) =>
+            assert(
+              v.distanceTo(prior[i]) < 0.105 * hero.height,
+              mode + " " + joints[i].name + " " + n,
+            ),
+          );
+        prior = targets;
+        for (let i = 0; i < 2; i++) {
+          if (typeof p.arms[i] === "number") {
+            const v = rig.arms[i].tip();
+            assert(
+              Math.hypot(v.x, v.z) < 0.014 * hero.height,
+              mode + " palm " + i + " " + n,
+            );
+          }
+          if (p.legs[i].floor)
+            assert(
+              Math.abs(
+                rig.legs[i].tip().y -
+                  rig.legs[i].sole -
+                  p.legs[i].floor[1] * hero.height,
+              ) < 1e-5,
+              mode,
+            );
+        }
+      }
+    }
+    rig.reset();
+    release();
+    assert.equal(stage.children.length, 1);
+    assert.equal(scene.position.length(), 0);
+    scene.traverse((o) => assert.equal(o.quaternion.w, 1));
+  }
+});

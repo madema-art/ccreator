@@ -1628,3 +1628,132 @@ body.lighting :is(#inspector, #motionPanel) {
 #inspector .gallery.jewelCards {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+/* Motion library */
+#motionCategory,
+#poleTabs {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  background: #0f1418;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+#motionCategory button,
+#motionPanel #poleTabs button {
+  flex: 1;
+  padding: 8px 1px;
+}
+#motionCategory span {
+  font-size: 11px;
+  opacity: 0.78;
+  margin-left: 4px;
+}
+#motionPanel #poleTabs {
+  background: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+#motionPanel #poleTabs button {
+  font-size: 12px;
+}
+#motionPanel #motions[hidden] {
+  display: none;
+}
+#motionPanel #motionCategory [aria-pressed="true"],
+#motionPanel #poleLibrary [aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px #43645f;
+}
+#poleCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#motionPanel #poleCards button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--well);
+  padding: 4px 2px 6px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  white-space: normal;
+  line-height: 1.25;
+  gap: 3px;
+  color: #c0cdd4;
+}
+#motionPanel #poleCards button:hover {
+  border-color: #7daaa0;
+}
+#motionPanel #poleCards svg {
+  width: 100%;
+  height: clamp(46px, 7vh, 68px);
+}
+#poleLibrary .clipLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 17px 0 0;
+  font-size: 14px;
+}
+#clipTime {
+  font-size: 12px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+#motionPanel #poleSeek {
+  margin: 12px 0 14px;
+  width: 100%;
+}
+#motionPanel #poleSpin {
+  font-size: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+}
+#motionPanel #poleSpin::before {
+  content: "○";
+  margin-right: 6px;
+}
+#motionPanel #poleSpin[aria-pressed="true"]::before {
+  content: "●";
+}
+@media (max-width: 800px), (max-height: 760px) {
+  #motionPanel #poleCards svg {
+    height: 38px;
+  }
+  #motionPanel #poleLibrary .clipLine {
+    margin-top: 9px;
+  }
+  #motionPanel #poleCards button {
+    font-size: 10px;
+  }
+  #motionPanel #motionCategory {
+    margin-bottom: 4px;
+  }
+}
+#motionPanel #clipName {
+  font-size: 14px;
+  letter-spacing: normal;
+}
+#motionPanel #clipTime {
+  white-space: nowrap;
+}
+#motionPanel #poleLibrary button,
+#motionPanel #motionCategory button {
+  transition: none;
+}
+@media (max-width: 800px) {
+  #motionPanel #poleLibrary .clipLine {
+    margin-top: 6px;
+  }
+  #motionPanel #poleSeek {
+    margin: 8px 0;
+  }
+  #motionPanel #poleSpin {
+    padding: 4px 9px;
+  }
+}

@@ -1,3 +1,4 @@
+import { poleRig } from "./pole-rig.js";
 import { Vector3, Quaternion, Euler } from "three";
 
 const position = (bone) => bone.getWorldPosition(new Vector3());
@@ -86,7 +87,7 @@ function leg(root, side) {
   };
 }
 
-export function motionRig(hero) {
+export function motionRig(hero, pole = false) {
   const root = hero.scene,
     origin = root.position.clone();
   const legs = ["Left", "Right"].map((s) => leg(root, s)).filter(Boolean);
@@ -126,6 +127,17 @@ export function motionRig(hero) {
       parent.add(mesh);
       local.decompose(mesh.position, mesh.quaternion, mesh.scale);
     });
+  }
+  if (pole) {
+    const rig = poleRig(hero);
+    return {
+      ...rig,
+      reset() {
+        rig.reset();
+        for (const restore of accessories) restore();
+        root.updateMatrixWorld(true);
+      },
+    };
   }
   function bend(index, x, y, z) {
     const item = chain[index];
