@@ -1,3 +1,4 @@
+import { patchVertex } from "./grooming.js";
 import { refinePelvis } from "./contour.js";
 import { tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
@@ -104,6 +105,7 @@ export async function bodyHair(hero, settings) {
     bitmap,
     overlay: canvas,
     samples,
+    hairPatch: [],
     canvas: canvas.cloneNode(),
   };
   hero.atlas.canvas.width = w;
@@ -193,6 +195,18 @@ export async function bodyHair(hero, settings) {
           continue;
       }
       const z = center(2);
+      if (
+        x < 0.071 &&
+        Math.abs(y - hip) < 0.079 &&
+        z > 0.012 &&
+        armWeight(a) + armWeight(b) + armWeight(c) < 0.5
+      ) {
+        hero.atlas.hairPatch.push(
+          [a, b, c].map((index) =>
+            patchVertex(index, pos, uv, hero.height, hip),
+          ),
+        );
+      }
       if (y < 0.83 && y > 0.02 && i % 6 === 0) {
         const zone =
           y < 0.32 && y > 0.25

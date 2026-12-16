@@ -23,6 +23,7 @@ import {
   noClothing,
   restoreOutfit,
 } from "./wardrobe.js";
+import { groomingPanel } from "./grooming.js";
 import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
 import { skinPanel, makeupPanel } from "./palette.js";
@@ -675,7 +676,7 @@ const subgroups = {
     "Glutes",
     "Pelvis",
   ],
-  Hair: ["Hair", "Facial hair", "Body hair"],
+  Hair: ["Hair", "Facial hair", "Body hair", "Pubic hair"],
 };
 const parentTab = () =>
   Object.keys(subgroups).find((k) => subgroups[k].includes(tab)) || tab;
@@ -793,6 +794,7 @@ function panel() {
         delete data.layers.finishes;
       }
       if (tab === "Hair") data.hairDesign = {};
+      if (tab === "Pubic hair") delete data.surface.pubicHair;
       if (tab === "Shoes") data.shoeStyle = {};
       if (tab === "Wardrobe" || tab === "Outfit") {
         data.layers = {};
@@ -1079,7 +1081,13 @@ function panel() {
       history.findLast((item) => item.outfit !== noClothing),
       () => refresh.focus("chest"),
     );
-  if (tab === "Pelvis") pelvisPanel(kit, data, refresh.focus);
+  if (tab === "Pubic hair") groomingPanel(kit, data, refresh.focus);
+  if (tab === "Pelvis") {
+    kit.button(aside, "Edit pubic hair", () =>
+      openTab("Pubic hair"),
+    ).className = "basepick";
+    pelvisPanel(kit, data, refresh.focus);
+  }
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") jewelryPanel(kit, data);
   if (tab === "Wardrobe")

@@ -764,3 +764,14 @@ aside label {
   font-size: 12px;
   padding: 5px 8px;
 }
+
+aside canvas.hairSample {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: radial-gradient(ellipse, #bcb5ab, #88837f);
+  cursor: default;
+  touch-action: auto;
+}

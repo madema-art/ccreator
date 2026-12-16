@@ -1,3 +1,4 @@
+import { paintGroom } from "./grooming.js";
 import { skinDetail } from "./skin-detail.js";
 import { paintAreolas } from "./areola.js";
 // Fixed MakeHuman UV atlas. Coordinates below are local to the rotated face island.
@@ -481,6 +482,7 @@ export function paintSurface(hero, settings) {
       settings.surface.areola,
       settings.gender,
     );
+  paintGroom(ctx, hero.atlas.hairPatch, settings.surface.pubicHair);
   ctx.drawImage(overlay, 0, 0, w, h);
   if (hero.atlas.knit) ctx.drawImage(hero.atlas.knit, 0, 0);
   material.color.set(tone ? "#ffffff" : settings.skinTint);

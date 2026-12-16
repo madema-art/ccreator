@@ -1,3 +1,4 @@
+import { validGroom } from "./grooming.js";
 import { defaults as areolaDefaults } from "./areola.js";
 import { pieces, textiles, heels } from "./intimates.js";
 export const preset = (data, title) => ({
@@ -50,7 +51,9 @@ export function unpack(file, base) {
       throw Error("Invalid portrait selection");
   }
   if (copy.surface) {
-    const { details, paint, tone, lipTone } = copy.surface;
+    const { details, paint, tone, lipTone, pubicHair } = copy.surface;
+    if (pubicHair !== undefined && !validGroom(pubicHair))
+      throw Error("Invalid pubic hair settings");
     if (
       (tone != null && !hex(tone)) ||
       (lipTone != null && !hex(lipTone)) ||

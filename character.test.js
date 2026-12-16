@@ -1140,3 +1140,79 @@ test("heel and sole vertices follow their own foot without changing the exported
   for (const { geometry } of parts.slice(2))
     assert.equal(geometry.attributes.skinIndex, original);
 });
+
+import { paintGroom, cuts as grooms } from "./grooming.js";
+test("pubic hair settings round trip independently and old saves stay unchanged", () => {
+  const base = { ...initial, surface: {} };
+  assert.deepEqual(unpack(preset(initial, "Before"), base).data, base);
+  for (const style of Object.keys(grooms)) {
+    const data = {
+      ...base,
+      surface: {
+        pubicHair: {
+          style,
+          density: 0.84,
+          width: 0.4,
+          curl: 0.3,
+          length: 0.52,
+          position: 0.42,
+          color: "#413222",
+        },
+      },
+    };
+    assert.deepEqual(unpack(preset(data, "Groomed"), base).data, data);
+    assert(!("surface" in buildParams(data, catalog)));
+  }
+  for (const invalid of [
+    { style: "anything" },
+    { style: "Full", width: 1.2 },
+    { style: "Strip", color: "red" },
+    { style: "Trimmed", length: -1 },
+  ]) {
+    assert.throws(() =>
+      unpack(
+        preset({ ...base, surface: { pubicHair: invalid } }, "Invalid"),
+        base,
+      ),
+    );
+  }
+});
+test("groom samples are stable between edits and limited to the chosen area", () => {
+  const a = [-0.06, 0.04, 0, 0],
+    b = [0.06, 0.04, 1, 0],
+    c = [0.06, -0.07, 1, 1],
+    d = [-0.06, -0.07, 0, 1];
+  const sample = (
+    style,
+    settings = {},
+    triangles = [
+      [a, b, c],
+      [a, c, d],
+    ],
+  ) => {
+    const strokes = [];
+    const ctx = {
+      canvas: { width: 300, height: 275 },
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo(x, y) {
+        strokes.push([x, y]);
+      },
+      bezierCurveTo(...points) {
+        assert(points.every(Number.isFinite));
+      },
+      stroke() {},
+    };
+    paintGroom(ctx, triangles, { style, ...settings });
+    return strokes;
+  };
+  assert.equal(sample("None").length, 0);
+  assert.equal(sample("Full", { density: 0 }).length, 0);
+  assert.equal(sample("Full", {}, [[a, a, b]]).length, 0);
+  const full = sample("Full");
+  assert(full.length > sample("Natural").length);
+  assert(full.length > sample("Strip").length);
+  assert.deepEqual(sample("Full", { color: "#eeeeee", curl: 0.2 }), full);
+  assert(full.every(([x, y]) => x > 0 && x < 300 && y > 0 && y < 275));
+});
