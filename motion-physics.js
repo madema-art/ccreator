@@ -17,6 +17,7 @@ export const defaults = {
   strength: 115,
   settle: 52,
   speed: 100,
+  depth: 90,
   ...Object.fromEntries(regions.map(([name]) => [name, 100])),
 };
 
@@ -24,6 +25,111 @@ const step = 1 / 180;
 function pulse(time, start, length) {
   const f = (time - start) / length;
   return f <= 0 || f >= 1 ? 0 : Math.sin(Math.PI * f) ** 2;
+}
+
+// Eight beats at 112 BPM. Settle into the squat once, accent the downbeats
+// and add two quicker isolations in the second half of the phrase.
+function dance(time, height, stance, root, pose) {
+  const beat = time * (112 / 60);
+  const down = MathUtils.smootherstep(beat, 0, 1.2);
+  const phase = 2 * Math.PI * (beat - 1.2);
+  const double = pulse((beat - 1.2) % 8, 4, 3);
+  const hit =
+    Math.cos(phase) +
+    double * (0.58 * Math.cos(2 * phase) - 0.42 * Math.cos(phase));
+  const roll = Math.sin(phase / 2);
+  const tilt = Math.sin(phase + 0.35) + 0.34 * double * Math.sin(phase * 2);
+  // Leave space between the abdomen and the thighs at the low point.
+  const depth = pose.depth,
+    clearance = pose.clearance;
+  pose.turnout = down * (0.49 + clearance * 0.46);
+  pose.down = down;
+  pose.pitch = down * ((0.47 - clearance * 0.115) * depth + 0.1 + 0.235 * tilt);
+  pose.roll = down * 0.093 * roll;
+  pose.yaw = down * 0.127 * Math.cos(phase / 2);
+  pose.lean =
+    down *
+    (0.29 + (0.49 - clearance * 0.245) * depth + 0.038 * Math.sin(phase - 0.4));
+  const drop =
+    (0.196 - stance * 0.046 - clearance * 0.015) * depth +
+    0.022 * hit +
+    0.011 * Math.cos(phase / 4);
+  root
+    .set(
+      0.031 * roll,
+      -drop,
+      -(0.139 - 0.024 * clearance) * depth - 0.017 * tilt,
+    )
+    .multiplyScalar(height * down);
+}
+
+// The two sides share the Backside spring for translation. Integrate the
+// difference mode separately so roll, yaw and compression can move them
+// in opposite directions. Gap is a shape-based estimate in body heights.
+function seatPair(data, height, mass, softness, options, pose) {
+  const size = data.modifiers?.["buttocks/buttocks-volume"] ?? 0;
+  const fullness = MathUtils.clamp(
+    0.17 +
+      0.46 * mass +
+      0.29 * size +
+      0.23 * ((data.projection ?? 0.5) - 0.5) +
+      0.2 * ((data.roundness ?? 0.5) - 0.5),
+    0,
+    1,
+  );
+  const gap = height * (0.022 - 0.0175 * fullness);
+  const span = height * (0.044 + 0.033 * fullness);
+  const omega = 2 * Math.PI * (3.95 - 1.45 * fullness);
+  const offset = new Vector3(),
+    velocity = new Vector3(),
+    force = new Vector3();
+  let roll = 0,
+    yaw = 0,
+    rollSpeed = 0,
+    yawSpeed = 0;
+  let lastContact = -1;
+  function gain() {
+    return (softness * options.strength * options.Backside) / 10000;
+  }
+  return {
+    step(time, acceleration) {
+      const dr = (pose.roll - roll) / step,
+        dy = (pose.yaw - yaw) / step;
+      // Load spreads tissue on landing. On recoil the center gap closes.
+      force.set(
+        (0.1 + 0.18 * fullness) * (acceleration.y - 0.32 * acceleration.z),
+        (-span * (dr - rollSpeed)) / step,
+        (span * (dy - yawSpeed)) / step,
+      );
+      roll = pose.roll;
+      yaw = pose.yaw;
+      rollSpeed = dr;
+      yawSpeed = dy;
+      const damping = 2 * omega * (0.46 - 0.0034 * options.settle);
+      velocity
+        .addScaledVector(force, step)
+        .addScaledVector(offset, -step * omega ** 2)
+        .multiplyScalar(1 / (1 + damping * step));
+      offset.addScaledVector(velocity, step);
+      const scale = gain();
+      if (offset.x * scale > -gap || !scale) return 0;
+      // Resolve only the inward component. The shared center of mass
+      // continues along its path and the outer tissue can still oscillate.
+      const speed = (-velocity.x * scale) / height;
+      offset.x = -gap / scale;
+      if (velocity.x < 0) velocity.x *= -0.32;
+      if (speed < 0.055 || time - lastContact < 0.16) return 0;
+      lastContact = time;
+      return Math.min(1, speed / 0.27);
+    },
+    sample(out) {
+      const limit = height * 0.018;
+      out.copy(offset).multiplyScalar(gain());
+      out.x = MathUtils.clamp(out.x, -gap, limit);
+      out.y = limit * Math.tanh(out.y / limit);
+      out.z = limit * Math.tanh(out.z / limit);
+    },
+  };
 }
 
 // Grounded knee bends, a lateral weight transfer, and a two-foot jump.
@@ -66,13 +172,27 @@ export function drive(mode, time, height, stance, root) {
   return air;
 }
 
-export function simulation(
-  { height, weight = 0.5, muscle = 0.5, stance = 0 },
-  options,
-  mode,
-) {
+export function simulation(data, options, mode) {
+  const { height, weight = 0.5, muscle = 0.5, stance = 0 } = data;
   const mass = MathUtils.clamp(weight / 1.8, 0, 1);
   const softness = (0.69 + 0.94 * mass) * (1.1 - 0.25 * muscle);
+  const pose =
+    mode === "Deep twerk"
+      ? {
+          down: 0,
+          roll: 0,
+          yaw: 0,
+          lean: 0,
+          pitch: 0,
+          clearance: MathUtils.smoothstep(weight, 0.88, 1.65),
+          turnout: 0,
+          depth: options.depth / 100,
+          depthSpeed: 0,
+        }
+      : null;
+  const split = new Vector3();
+  const pair = pose && seatPair(data, height, mass, softness, options, pose);
+  let impact = 0;
   const root = new Vector3(),
     previous = new Vector3(),
     velocity = new Vector3();
@@ -92,19 +212,43 @@ export function simulation(
     air = 0;
   return {
     root,
+    pose,
+    split,
+    get impact() {
+      return impact;
+    },
     offsets: springs.map((s) => s.output),
     get air() {
       return air;
     },
     // Advance at a fixed rate, even when rendering slowly or in slow motion.
     advance(seconds) {
+      impact = 0;
+      if (pose && seconds === 0 && pose.depth !== options.depth / 100) {
+        // Scrubbing the depth while paused should move the skeleton immediately.
+        // Rebase the previous sample at the same depth to avoid a kick on resume.
+        pose.depth = options.depth / 100;
+        pose.depthSpeed = 0;
+        dance(Math.max(0, tick - 1) * step, height, stance, previous, pose);
+        dance(tick * step, height, stance, root, pose);
+        velocity.subVectors(root, previous).multiplyScalar(1 / step);
+      }
       elapsed += (seconds * options.speed) / 100;
       while ((tick + 1) * step <= elapsed + 1e-10) {
         previous.copy(root);
-        air = drive(mode, ++tick * step, height, stance, root);
+        const time = ++tick * step;
+        if (pose) {
+          // Smooth live depth edits so dragging the slider is not an impact.
+          pose.depthSpeed +=
+            step *
+            (100 * (options.depth / 100 - pose.depth) - 20 * pose.depthSpeed);
+          pose.depth += step * pose.depthSpeed;
+          dance(time, height, stance, root, pose);
+        } else air = drive(mode, time, height, stance, root);
         delta.subVectors(root, previous).multiplyScalar(1 / step);
         acceleration.subVectors(delta, velocity).multiplyScalar(1 / step);
         velocity.copy(delta);
+        if (pair) impact = Math.max(impact, pair.step(time, acceleration));
         for (const s of springs) {
           const damping = 2 * s.omega * (0.44 - (0.35 * options.settle) / 100);
           s.velocity
@@ -114,6 +258,7 @@ export function simulation(
           s.offset.addScaledVector(s.velocity, step);
         }
       }
+      pair?.sample(split);
       for (const s of springs) {
         const gain = (softness * options.strength * options[s.name]) / 10000;
         const length = s.offset.length();

@@ -1605,7 +1605,7 @@ import { motionRig } from "./motion-rig.js";
 import { motionSurface } from "./motion-surface.js";
 
 test("motion stays in sync across frame rates and slow playback", () => {
-  for (const mode of ["Bounce", "Hop", "Sway"]) {
+  for (const mode of ["Bounce", "Hop", "Sway", "Deep twerk"]) {
     const play = (fps, speed) => {
       const state = simulation(
         { height: 1.7, weight: 1.6 },
@@ -1613,7 +1613,7 @@ test("motion stays in sync across frame rates and slow playback", () => {
         mode,
       );
       for (let i = 0; i < (fps * 100) / speed; i++) state.advance(1 / fps);
-      return [state.root, ...state.offsets];
+      return [state.root, state.pose, state.split, ...state.offsets];
     };
     assert.deepEqual(play(30, 100), play(120, 100));
     assert.deepEqual(play(30, 100), play(30, 50));
@@ -1685,7 +1685,7 @@ test("motion keeps both feet planted through stance changes and restores the neu
     const targets = feet.map(world),
       origin = hero.scene.position.clone();
     const rig = motionRig(hero);
-    for (const mode of ["Sway", "Bounce", "Hop"]) {
+    for (const mode of ["Sway", "Bounce", "Hop", "Deep twerk"]) {
       const state = simulation(
         { height: hero.height, stance },
         motionDefaults,
@@ -1841,4 +1841,85 @@ test("moving a shadow light updates the depth map while color changes and fixed 
     scene.children.find((o) => o.isDirectionalLight && !o.castShadow).intensity,
     0,
   );
+});
+
+test("dance contacts depend on size and closing speed, and respect regional strength", () => {
+  const run = (volume, strength = 115, backside = 100, fps = 60) => {
+    const options = { ...motionDefaults, strength, Backside: backside };
+    const state = simulation(
+      {
+        height: 1.65,
+        weight: 1.55,
+        stance: 0.82,
+        modifiers: { "buttocks/buttocks-volume": volume },
+      },
+      options,
+      "Deep twerk",
+    );
+    const contacts = [];
+    for (let i = 0; i < fps * 9; i++) {
+      state.advance(1 / fps);
+      assert.equal(state.air, 0);
+      assert(state.split.length() < 0.054);
+      if (state.impact) contacts.push(state.impact);
+      state.advance(0);
+      assert.equal(state.impact, 0);
+    }
+    return { contacts, state };
+  };
+  const full = run(1.25);
+  assert(full.contacts.length > 5);
+  assert(Math.max(...full.contacts) > Math.min(...full.contacts));
+  assert.deepEqual(full.contacts, run(1.25, 115, 100, 30).contacts);
+  assert.equal(run(-0.8).contacts.length, 0);
+  for (const muted of [run(1.25, 0), run(1.25, 115, 0)]) {
+    assert.equal(muted.contacts.length, 0);
+    assert.equal(muted.state.split.length(), 0);
+    assert(muted.state.root.y < -0.15);
+  }
+});
+
+test("deep twerk isolates the pelvis, stabilizes the head and returns accessories to their original transforms", () => {
+  const scene = new Group();
+  function joint(name, parent, x, y, z) {
+    const b = new Bone();
+    b.name = name;
+    b.position.set(x, y, z);
+    parent.add(b);
+    return b;
+  }
+  const hips = joint("Hips", scene, 0, 0.818, 0.028);
+  const spine = joint("Spine", hips, 0, 0.07, -0.045);
+  const mid = joint("Spine1", spine, 0, 0.06, 0.018);
+  const chest = joint("Spine2", mid, 0, 0.087, 0.003);
+  const neck = joint("Neck", chest, 0, 0.277, 0.034);
+  const head = joint("Head", neck, 0, 0.097, 0.033);
+  const left = joint("LeftUpLeg", hips, 0.111, -0.016, -0.008);
+  const knee = joint("LeftLeg", left, 0.016, -0.352, 0.028);
+  const foot = joint("LeftFoot", knee, 0.056, -0.377, -0.026);
+  const arm = joint("LeftArm", chest, 0.182, 0.19, 0.05);
+  const elbow = joint("LeftForeArm", arm, 0.156, -0.155, 0.014);
+  joint("LeftHand", elbow, 0.112, -0.111, 0.144);
+  const salon = new Mesh(),
+    drape = new Mesh();
+  scene.add(salon, drape);
+  const origin = foot.getWorldPosition(new Vector3());
+  const rig = motionRig({ scene, height: 1.546, salon, drape });
+  const state = simulation({ height: 1.546 }, motionDefaults, "Deep twerk");
+  const samples = [];
+  for (let i = 0; i < 300; i++) {
+    state.advance(1 / 60);
+    rig.apply(state);
+    assert(origin.distanceTo(foot.getWorldPosition(new Vector3())) < 1e-6);
+    assert.equal(salon.parent, head);
+    assert.equal(drape.parent, spine);
+    if (i > 60) samples.push(hips.rotation.x);
+  }
+  assert(Math.max(...samples) - Math.min(...samples) > 0.4);
+  assert(head.getWorldDirection(new Vector3()).z > 0.93);
+  rig.reset();
+  assert.equal(salon.parent, scene);
+  assert.equal(drape.parent, scene);
+  scene.traverse((b) => assert.equal(b.quaternion.w, 1));
+  assert.deepEqual(foot.getWorldPosition(new Vector3()), origin);
 });

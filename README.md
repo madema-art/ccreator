@@ -35,6 +35,10 @@ Click a slider value to type it, double-click the slider to restore its default,
 
 Choose **Motion** at the lower left of the studio to start a looping bounce. Try **Sway** to see lateral movement or **Hop** to watch the landing. Orbit or zoom while it plays. Pause to inspect a pose and set **Strength** to zero to compare it with the underlying movement. **Rewind** returns to the start and pauses.
 
+Choose **Deep twerk** for an eight-beat dance at 112 BPM. The preview starts at a rear three-quarter angle and temporarily widens narrow stances. Drag to orbit. Adjust **Squat depth** and use **Adjust by region → Backside** to isolate the effect. Lower **Playback speed** to inspect the faster pulses.
+
+The **Contact** dot flashes on a strong impact. Turn on **Clap sound** to hear it. Two spring-driven sides compress and rebound according to size, shape and speed. Contact uses an estimated gap, so it can differ from the visible surface, particularly under loose clothing. Sound starts muted each time you open Motion.
+
 **Bounce duration** changes how long the movement takes to settle. Slow down **Playback speed** for a closer look. Open **Adjust by region** to tune eight areas independently. These controls simulate soft tissue with springs. Clothing follows the deformation, without separate cloth collision detection. Extreme shapes and settings can cause clipping.
 
 Choose **Done** or press **Esc** to restore the camera and stance. Motion settings last for this session. The preview leaves saved characters and the neutral GLB unchanged.

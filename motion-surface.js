@@ -1,10 +1,11 @@
-import { MeshDepthMaterial, RGBADepthPacking } from "three";
+import { MeshDepthMaterial, RGBADepthPacking, Vector3 } from "three";
 
 // Evaluate the same continuous displacement on skin, clothes and trims in
 // bind space before skinning. A smooth falloff pins the neck, joints and feet.
 const field = `
 uniform float bodyHeight;
 uniform vec3 inertia[8];
+uniform vec3 seatSplit;
 float band(float y, float a, float b, float c, float d) {
   return smoothstep(a,b,y)*(1.-smoothstep(c,d,y));
 }
@@ -30,6 +31,11 @@ vec3 tissueOffset(vec3 p) {
   float radial=clamp(q.z*13.,-1.,1.);
   shift.z-=.39*radial*shift.y;
   shift.x-=.26*clamp(q.x*10.,-1.,1.)*shift.y;
+  // Feather the difference mode across the midline and into the hip.
+  // Keep its lateral slope below one even at maximum compression.
+  float lobe = smoothstep(-.046,.046,q.x)*2.-1.;
+  shift+=seat*lobe*(1.-smoothstep(.109,.185,x))*
+    (1.-smoothstep(-.058,-.008,q.z))*seatSplit;
   return shift;
 }
 `;
@@ -79,6 +85,7 @@ export function motionSurface(hero, offsets) {
   const uniforms = {
     bodyHeight: { value: hero.height },
     inertia: { value: offsets },
+    seatSplit: { value: new Vector3() },
   };
   const materials = new Set(),
     restore = [];
@@ -101,8 +108,9 @@ export function motionSurface(hero, offsets) {
     }
   });
   return {
-    setOffsets(value) {
-      uniforms.inertia.value = value;
+    setMotion(state) {
+      uniforms.inertia.value = state.offsets;
+      uniforms.seatSplit.value = state.split;
     },
     dispose() {
       restore.forEach((fn) => fn());

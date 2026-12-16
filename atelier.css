@@ -1195,6 +1195,57 @@ body.guided #top .tracker {
 .transport button {
   flex: 1;
 }
+#motionPanel #motions button {
+  padding: 10px 3px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+#motions button:last-child {
+  flex: 1.45;
+}
+#danceControls {
+  padding: 20px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+#motionPanel .contactRow,
+#motionPanel .contactRow label,
+#seatContact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#motionPanel .contactRow {
+  justify-content: space-between;
+}
+#motionPanel .contactRow label {
+  cursor: pointer;
+}
+#motionPanel #impactSound {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gold);
+}
+#seatContact {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--soft);
+}
+#seatContact::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #526065;
+  border-radius: 50%;
+  transition:
+    background 100ms ease-out,
+    box-shadow 100ms ease-out;
+}
+#seatContact.hit::before {
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+  transition: none;
+}
 #motions button[aria-pressed="true"] {
   background: #243c3b;
   color: var(--gold);

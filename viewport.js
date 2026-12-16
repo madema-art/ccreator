@@ -175,6 +175,12 @@ export function viewport({
     }
     const h = current().height;
     if (mode === "body") return fit();
+    if (mode === "dance")
+      return frame(
+        new T.Vector3(0, h * 0.42, 0),
+        new T.Vector3(0.84, 0.12, -1),
+        h * 2.94 * Math.max(1, 0.76 / camera.aspect),
+      );
     if (mode === "underside")
       return frame(
         new T.Vector3(0, h * 0.442 + current().scene.position.y, h * 0.026),

@@ -168,6 +168,7 @@
         <button aria-pressed="true">Bounce</button>
         <button aria-pressed="false">Sway</button>
         <button aria-pressed="false">Hop</button>
+        <button aria-pressed="false">Deep twerk</button>
       </div>
       <div class="transport">
         <button id="playMotion">
@@ -177,6 +178,17 @@
         <button id="rewindMotion" title="Return to the starting pose">
           <i data-lucide="skip-back"></i>Rewind
         </button>
+      </div>
+      <div id="danceControls" hidden>
+        <div id="danceDepth"></div>
+        <div class="contactRow">
+          <label><input type="checkbox" id="impactSound" />Clap sound</label>
+          <span
+            id="seatContact"
+            title="Lights up when the two sides meet with enough force"
+            >Contact</span
+          >
+        </div>
       </div>
       <div class="motionTitle">
         Jiggle physics<button id="motionDefaults">Reset</button>

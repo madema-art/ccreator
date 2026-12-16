@@ -1,4 +1,4 @@
-import { Vector3, Quaternion } from "three";
+import { Vector3, Quaternion, Euler } from "three";
 
 const position = (bone) => bone.getWorldPosition(new Vector3());
 const rotation = (bone) => bone.getWorldQuaternion(new Quaternion());
@@ -42,7 +42,7 @@ function leg(root, side) {
         Math.sqrt(Math.max(0, (l1 + l2) ** 2 - dx * dx - dz * dz))
       );
     },
-    solve(lift) {
+    solve(lift, turnout) {
       const start = position(hip),
         end = c.clone();
       end.y += lift;
@@ -57,9 +57,11 @@ function leg(root, side) {
         1,
         Math.max(0, (bend - restBend) / (0.15 * (l1 + l2))),
       );
+      const toe = forward.clone();
+      toe.x += (side === "Left" ? 1 : -1) * turnout;
       const direction = pole
         .clone()
-        .lerp(forward, amount * amount * (3 - 2 * amount));
+        .lerp(toe.normalize(), amount * amount * (3 - 2 * amount));
       const mid = start
         .clone()
         .addScaledVector(dir, along)
@@ -88,24 +90,105 @@ export function motionRig(hero) {
   const root = hero.scene,
     origin = root.position.clone();
   const legs = ["Left", "Right"].map((s) => leg(root, s)).filter(Boolean);
+  // Use absolute rotations captured before playback. The pelvis leads each
+  // isolation, the lumbar chain absorbs it, and the head stays nearly level.
+  const chain = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"].map(
+    (name) => {
+      const bone = root.getObjectByName(name);
+      return (
+        bone && { bone, rest: rotation(bone), local: bone.quaternion.clone() }
+      );
+    },
+  );
+  const accessories = [];
+  for (const [mesh, joint] of [
+    [hero.salon, chain[5]],
+    [hero.drape, chain[1]],
+  ]) {
+    if (!mesh || !joint) continue;
+    const { parent } = mesh;
+    mesh.updateMatrix();
+    const local = mesh.matrix.clone();
+    joint.bone.attach(mesh);
+    accessories.push(() => {
+      parent.add(mesh);
+      local.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    });
+  }
+  function bend(index, x, y, z) {
+    const item = chain[index];
+    if (item)
+      setWorldRotation(
+        item.bone,
+        new Quaternion()
+          .setFromEuler(new Euler(x, y, z, "YXZ"))
+          .multiply(item.rest),
+      );
+  }
+  function torso({ pitch, lean, yaw, roll }) {
+    bend(0, pitch, yaw, roll);
+    bend(1, 0.53 * pitch + 0.47 * lean, yaw * 0.52, roll * 0.52);
+    bend(2, 0.18 * pitch + 0.82 * lean, 0, 0);
+    bend(3, lean, -yaw * 0.44, -roll * 0.45);
+    bend(4, lean * 0.64, -yaw * 0.31, -roll * 0.33);
+    bend(5, lean * 0.28, -yaw * 0.24, -roll * 0.18);
+  }
   const arms = ["LeftArm", "RightArm"]
     .map((s) => root.getObjectByName(s))
     .filter(Boolean)
-    .map((bone) => ({
-      bone,
-      rest: rotation(bone),
-      local: bone.quaternion.clone(),
-    }));
+    .map((bone) => {
+      const elbow = root.getObjectByName(bone.name.replace("Arm", "ForeArm"));
+      const hand = root.getObjectByName(bone.name.replace("Arm", "Hand"));
+      const arm = {
+        bone,
+        rest: rotation(bone),
+        local: bone.quaternion.clone(),
+      };
+      if (elbow && hand) {
+        const upper = position(elbow).sub(position(bone)).normalize();
+        const lower = position(hand).sub(position(elbow)).normalize();
+        arm.forearm = {
+          bone: elbow,
+          local: elbow.quaternion.clone(),
+          rest: rotation(elbow),
+        };
+        arm.balance = (pose, sign) => {
+          const point = (segment, from, x, y, z) => {
+            const aim = new Quaternion().setFromUnitVectors(
+              from,
+              new Vector3(x, y, z).normalize(),
+            );
+            setWorldRotation(
+              segment.bone,
+              new Quaternion().slerp(aim, pose.down).multiply(segment.rest),
+            );
+          };
+          // Reach forward for balance, leaving the elbows soft and clear
+          // of the knees even at the bottom of the squat.
+          point(
+            arm,
+            upper,
+            0.37 * sign,
+            -0.77 + 0.24 * pose.clearance,
+            0.5 + sign * pose.yaw,
+          );
+          point(arm.forearm, lower, -0.47 * sign, 0.09 + pose.roll * sign, 1);
+        };
+      }
+      return arm;
+    });
   return {
-    apply({ root: offset, air, offsets }) {
+    apply({ root: offset, air, offsets, pose }) {
       root.position.copy(origin).add(offset);
       root.position.y -= Math.max(
         0,
         ...legs.map((limb) => limb.correction(offset, air)),
       );
-      for (const limb of legs) limb.solve(air);
+      if (pose) torso(pose);
+      for (const limb of legs) limb.solve(air, pose?.turnout ?? 0);
       const drop = (air - offset.y) / hero.height;
-      arms.forEach(({ bone, rest }, i) => {
+      arms.forEach(({ bone, rest, balance }, i) => {
+        if (pose && balance) return balance(pose, i ? -1 : 1);
         const swing = ((offset.x + offsets[5].x) * 1.35) / hero.height;
         const raise =
           (drop * 2.3 + (offsets[5].y / hero.height) * 3) * (i ? -1 : 1);
@@ -120,7 +203,9 @@ export function motionRig(hero) {
     reset() {
       root.position.copy(origin);
       for (const limb of legs) limb.reset();
-      for (const arm of arms) arm.bone.quaternion.copy(arm.local);
+      for (const item of [...chain, ...arms, ...arms.map((a) => a.forearm)])
+        if (item) item.bone.quaternion.copy(item.local);
+      for (const restore of accessories) restore();
       root.updateMatrixWorld(true);
     },
   };

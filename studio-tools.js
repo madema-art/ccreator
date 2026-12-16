@@ -193,7 +193,7 @@ export function setupTools(openTab, focus) {
     title: "Motion",
     path: "Preview · Jiggle physics",
     words:
-      "motion animation bounce jiggle physics sway hop soft body fat speed settling",
+      "motion animation bounce jiggle physics sway hop deep twerk dance squat clap contact soft body fat speed settling",
     action: "motion",
   });
   for (const [category, icon, [first]] of categories) {
