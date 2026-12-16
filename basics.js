@@ -1,4 +1,4 @@
-import { selection } from "./intimates.js";
+import { nightie, selection } from "./intimates.js";
 import { looks, noClothing, outfitParts } from "./wardrobe.js";
 
 export const baseStyle = {
@@ -65,11 +65,17 @@ export function basicFit(settings, params) {
   const upper = params.top === "bikini_top" && top;
   const lower = params.bottom === "bikini_bottom" && bottom;
   const bare = settings.outfit === noClothing;
-  const removeTop = bare || !!settings.layers?.topless || !!upper;
+  const slip = nightie(settings, params);
+  const removeTop =
+    bare ||
+    !!settings.layers?.topless ||
+    !!upper ||
+    (!!slip && !selection(settings, "bra"));
   const sheer = upper?.opacity < 1 || lower?.opacity < 1;
   return {
     upper,
     removeTop,
+    removeBottom: !!slip && !selection(settings, "brief"),
     bare,
     matte: bare || !!settings.layers?.topless || sheer,
   };

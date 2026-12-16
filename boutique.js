@@ -119,6 +119,12 @@ export function boutique(ui, data, redraw) {
       true,
     );
     control(editor, finish, "opacity", "Opacity", item.opacity);
+    if (item.nightie)
+      el(
+        editor,
+        "p",
+        "Wear on its own for natural movement. Opacity adjusts the sheer fabric. The woven panels stay lined.",
+      );
     if (item.lift)
       control(editor, finish, "support", "Push-up lift", item.lift);
     if (["brief", "bra"].includes(department))
@@ -152,7 +158,8 @@ export function boutique(ui, data, redraw) {
         grid,
         p.id,
         p.name,
-        l.finishes?.[p.id]?.fabric ?? p.fabric,
+        (l.finishes?.[p.id]?.fabric ?? p.fabric) +
+          (p.nightie ? " · Wear alone" : ""),
         item === p,
         () => {
           change(() => wear(data, [p.id]));

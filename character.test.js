@@ -968,6 +968,60 @@ test("the micro set has independent finishes and a narrower cut than the minimal
     {},
   );
 });
+import { nightiePanel } from "./nightie.js";
+test("Blush nightie removes support and default underwear without changing the character", () => {
+  const base = {
+    ...initial,
+    weight: 1.58,
+    breastFirmness: 0.21,
+    outfit: "none",
+    layers: {},
+    shoes: "heels",
+  };
+  const data = structuredClone(base);
+  wear(data, ["lift", "thong", "doublebelt", "stay"]);
+  assert(buildParams(data, catalog).breastFirmness > base.breastFirmness);
+  wear(data, ["blushNightie"]);
+  assert.deepEqual(data.layers.lingerie, {
+    slip: "blushNightie",
+    hose: "stay",
+  });
+  const params = buildParams(data, catalog);
+  assert.equal(params.breastFirmness, base.breastFirmness);
+  assert.equal(params.shoes, "heels");
+  assert(!params.underwear);
+  assert.deepEqual(basePieces(data), {});
+  const fit = basicFit(data, params);
+  assert(fit.removeTop && fit.removeBottom && !fit.matte);
+  assert.equal(fittedBrief(data, params), undefined);
+  assert.equal(selection(data, "slip").fabric, "Chiffon");
+  data.layers.finishes = {
+    blushNightie: { color: "#ffccdd", opacity: 0, trim: "#ffeeff" },
+  };
+  assert.deepEqual(unpack(preset(data, "Blush"), base).data, data);
+  wear(data, ["lift", "string"]);
+  const layered = buildParams(data, catalog);
+  assert(layered.breastFirmness > base.breastFirmness);
+  assert(!basicFit(data, layered).removeTop);
+  assert.equal(fittedBrief(data, layered).id, "string");
+  data.layers.solo = "slip";
+  const solo = buildParams(data, catalog);
+  assert.equal(solo.breastFirmness, base.breastFirmness);
+  assert.equal(fittedBrief(data, solo), undefined);
+  delete data.layers.solo;
+  wear(data, ["mist"]);
+  assert.equal(selection(data, "bra").id, "lift");
+  assert.equal(fittedBrief(data, buildParams(data, catalog)).id, "string");
+});
+test("nightie shoulder straps cross the shoulder weights and leave the arms free", () => {
+  for (const z of [-0.06, 0.06]) {
+    assert(nightiePanel(0.072, 0.285, z, true).bind);
+    assert(!nightiePanel(0.152, 0.24, z, true));
+    assert.equal(nightiePanel(0.04, -0.03, z, false).lining, 1);
+    assert(!nightiePanel(0.04, -0.14, z, false));
+  }
+  assert.equal(nightiePanel(0.064, 0.19, 0.11, false).lining, 1);
+});
 test("a topless fitting restores upper layers and leaves the trousers, footwear and accessories alone", () => {
   const data = {
     ...initial,
@@ -1950,6 +2004,8 @@ test("deep twerk isolates the pelvis, stabilizes the head and returns accessorie
   joint("LeftHand", elbow, 0.112, -0.111, 0.144);
   const salon = new Mesh(),
     drape = new Mesh();
+  drape.morphTargetDictionary = { lap: 1 };
+  drape.morphTargetInfluences = [0.82, 0];
   scene.add(salon, drape);
   const origin = foot.getWorldPosition(new Vector3());
   const rig = motionRig({ scene, height: 1.546, salon, drape });
@@ -1961,6 +2017,10 @@ test("deep twerk isolates the pelvis, stabilizes the head and returns accessorie
     assert(origin.distanceTo(foot.getWorldPosition(new Vector3())) < 1e-6);
     assert.equal(salon.parent, head);
     assert.equal(drape.parent, spine);
+    assert.equal(
+      drape.morphTargetInfluences[1],
+      state.pose.down * state.pose.depth,
+    );
     if (i > 60) samples.push(hips.rotation.x);
   }
   assert(Math.max(...samples) - Math.min(...samples) > 0.4);
@@ -1968,6 +2028,7 @@ test("deep twerk isolates the pelvis, stabilizes the head and returns accessorie
   rig.reset();
   assert.equal(salon.parent, scene);
   assert.equal(drape.parent, scene);
+  assert.deepEqual(drape.morphTargetInfluences, [0.82, 0]);
   scene.traverse((b) => assert.equal(b.quaternion.w, 1));
   assert.deepEqual(foot.getWorldPosition(new Vector3()), origin);
 });

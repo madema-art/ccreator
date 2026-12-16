@@ -83,9 +83,11 @@ Choose **Topless** in **Outfit → Base layers** or **Body → Breasts** to temp
 
 **Outfit** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Larger builds get additional clearance around the waist and seat on supported separates. Tiled fabrics repeat as panels grow. Fitted briefs use the body surface, and babydoll hems follow the preview stance. Extreme settings can still stretch or intersect garments. Review the exported result in your target engine.
 
+**Outfit → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. Color, trim, fabric and opacity are editable. The fitted panels stay lined as you adjust the sheer fabric. The lace hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
+
 ### Try a matching set
 
-Choose from 20 sets and 69 pieces, including 20 styles of briefs. Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Boutique bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
+Choose from 20 sets and 70 pieces, including 20 styles of briefs. Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Boutique bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
 
 In **Outfit → Shoes**, choose a heel profile, then adjust its height, finish and color. The 2–10 cm slider sets a target rise. The ankle angle has a limit for small feet. Changing height also shifts the knees, pelvis and spine. Select **Barefoot** to return to the normal stance.
 

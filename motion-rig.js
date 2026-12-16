@@ -101,6 +101,14 @@ export function motionRig(hero) {
     },
   );
   const accessories = [];
+  const lap = hero.drape?.morphTargetDictionary?.lap;
+  if (lap !== undefined) {
+    const weights = hero.drape.morphTargetInfluences,
+      rest = weights[lap];
+    accessories.push(() => {
+      weights[lap] = rest;
+    });
+  }
   for (const [mesh, joint] of [
     [hero.salon, chain[5]],
     [hero.drape, chain[1]],
@@ -185,6 +193,10 @@ export function motionRig(hero) {
         ...legs.map((limb) => limb.correction(offset, air)),
       );
       if (pose) torso(pose);
+      if (lap !== undefined)
+        hero.drape.morphTargetInfluences[lap] = pose
+          ? pose.down * pose.depth
+          : 0;
       for (const limb of legs) limb.solve(air, pose?.turnout ?? 0);
       const drop = (air - offset.y) / hero.height;
       arms.forEach(({ bone, rest, balance }, i) => {

@@ -1,6 +1,6 @@
 import { customRegions } from "./mons.js";
 import { basePieces, basicBrief } from "./basics.js";
-import { selection } from "./intimates.js";
+import { nightie, selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
 
 // Fitted cuts follow the skinned surface, including the underside.
@@ -11,6 +11,7 @@ export function fittedBrief(data, params) {
   if (bottom) return basicBrief(bottom);
   const chosen = selection(data, "brief");
   if (chosen) return chosen;
+  if (nightie(data, params)) return;
   const slip = selection(data, "slip"),
     body = selection(data, "body");
   if (

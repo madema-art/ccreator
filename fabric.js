@@ -1,5 +1,6 @@
 import { briefCut } from "./fit.js";
-import { selection } from "./intimates.js";
+import { nightiePanel, waist } from "./nightie.js";
+import { nightie, selection } from "./intimates.js";
 
 const tau = 2 * Math.PI;
 const clamp = (n) => Math.max(0, Math.min(1, n));
@@ -71,12 +72,13 @@ export function knit(
   { idx, pos, fitted, uv, armWeight, hip, cup, brief: cut },
 ) {
   const pick = (slot) => dye(selection(settings, slot));
+  const slip = dye(nightie(settings, hero.params));
   const body = pick("body"),
     hose = pick("hose"),
     belt = pick("belt"),
     bra = hero.params.top === "bikini_top" && pick("bra"),
     brief = dye(cut);
-  if (!body && !hose && !belt && !bra && !brief) return;
+  if (!body && !hose && !belt && !bra && !brief && !slip) return;
   const { width: w, height: h } = hero.atlas.canvas;
   const layer = document.createElement("canvas");
   layer.width = w;
@@ -101,8 +103,13 @@ export function knit(
     }
   const width = settings.gusset ?? 0.5;
   let red, green, blue, alpha, u, v;
-  function paint(item, edge = false, pattern = item.fabric) {
-    const a = item.opacity * (edge ? 1 : clamp(weave(pattern, u, v)));
+  function paint(
+    item,
+    edge = false,
+    pattern = item.fabric,
+    opacity = item.opacity,
+  ) {
+    const a = opacity * (edge ? 1 : clamp(weave(pattern, u, v)));
     if (a <= 0) return;
     const c = edge ? item.edge : item.main;
     const sheen =
@@ -116,6 +123,16 @@ export function knit(
     red = (prev * red + a * c[0] * sheen) / alpha;
     green = (prev * green + a * c[1] * sheen) / alpha;
     blue = (prev * blue + a * c[2] * sheen) / alpha;
+  }
+  function sewNightie(side, t, z, arm) {
+    const panel = nightiePanel(side, t, z, arm);
+    if (!panel) return;
+    if (panel.bind) return paint(slip, true, "Satin", 0.95);
+    if (panel.lining) paint(slip, false, "Solid", panel.lining);
+    paint(slip, false, slip.fabric, slip.opacity * (t < waist ? 0.32 : 1));
+    if (panel.lace) {
+      paint(slip, true, "Lace", clamp(weave("Lace", u, v)) * 0.87);
+    }
   }
   function stitch(pixel, x, y, z, arm, X, Y, Z) {
     const t = y - hip,
@@ -156,7 +173,10 @@ export function knit(
             (arm && side > (body.cap ? 0.14 : 0.245)),
         );
     }
-    if (arm) return write(pixel);
+    if (arm) {
+      if (slip) sewNightie(side, t, z, arm);
+      return write(pixel);
+    }
     if (hose) {
       const limit = hose.full ? 0.066 : stocking;
       const band = limit - t;
@@ -230,6 +250,7 @@ export function knit(
           paint(belt, t < end + 0.011 || strap > 0.002, "Satin");
       }
     }
+    if (slip) sewNightie(side, t, z, arm);
     write(pixel);
   }
   function write(i) {
@@ -248,7 +269,7 @@ export function knit(
     const y = pos[3 * a + 1] / H;
     if (y > hip + 0.34 || (!body && !hose && y < hip - 0.31)) continue;
     const arm = armWeight(a) + armWeight(b) + armWeight(c) > 1.5;
-    if (arm && !body) continue;
+    if (arm && !body && !slip) continue;
     const x0 = uv[2 * a] * w - 0.5,
       y0 = uv[2 * a + 1] * h - 0.5,
       dx = uv[2 * b] * w - 0.5 - x0,

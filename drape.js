@@ -1,5 +1,6 @@
 import * as T from "three";
 import { selection } from "./intimates.js";
+import { waist } from "./nightie.js";
 import { dye, weave } from "./fabric.js";
 
 function cloth(item, repeats, length) {
@@ -12,17 +13,29 @@ function cloth(item, repeats, length) {
     for (let x = 0; x < 512; x++) {
       const u = (repeats * x) / 512,
         v = (length * y) / 512;
+      const scallop = item.nightie ? 6 * (1 - Math.cos(2 * Math.PI * u)) : 0;
       const edge =
-        y < 14 ||
+        (!item.nightie && y < 14) ||
         y > 506 ||
-        Math.abs(y - 475) < 2 ||
+        Math.abs(y - 475 + scallop) < 2 ||
         (item.split && (x < 3 || x > 508));
-      const lace = y > 475 && !edge;
+      const lace = y > 475 - scallop && !edge;
       const color = edge ? item.edge : item.main;
       const a = edge ? 1 : weave(lace ? "Lace" : item.fabric, u, v);
       const pixel = (y * 512 + x) * 4;
       for (let c = 0; c < 3; c++) img.data[pixel + c] = color[c];
-      img.data[pixel + 3] = 255 * a;
+      let density = 1;
+      if (item.nightie) {
+        // A double layer sweeps across the hip and thins toward the hem.
+        const bias = Math.sin((Math.PI * y) / 512) ** 2;
+        const seam = Math.min(1, y / 64);
+        density = edge
+          ? 0.94
+          : lace
+            ? 0.85
+            : item.opacity * (1 + 0.52 * bias) * seam;
+      }
+      img.data[pixel + 3] = 255 * a * density;
     }
   ctx.putImageData(img, 0, 0);
   const map = new T.CanvasTexture(canvas);
@@ -52,7 +65,7 @@ export function drape(hero, settings) {
     new TextDecoder().decode(bytes.subarray(20, start - 8)),
   );
   const hip = json.nodes.find((n) => n.name === "Hips").translation[1] / H;
-  const top = hip + 0.157,
+  const top = hip + (item.nightie ? waist : 0.157),
     base = hip - 0.52 + item.hem;
   const normals = Array.from({ length: 36 }, (_, i) => [
     Math.sin((turn * i) / 36),
@@ -119,10 +132,14 @@ export function drape(hero, settings) {
         if (dot > 0.1) r = Math.min(r, support[row][j] / dot);
       }
       const wave = Math.cos((item.folds ?? 18) * angle + 0.55 * v);
+      const pleat = item.nightie
+        ? 0.004 * Math.cos(32 * angle - 0.6 * v) * v * v
+        : 0;
       r +=
-        0.005 +
+        (item.nightie ? 0.002 : 0.005) +
         v * (item.flare ?? (item.id === "night" ? 0.019 : 0.048)) +
-        0.008 * wave * v;
+        0.008 * wave * v +
+        pleat;
       pos.push(
         H * x * r,
         H *
@@ -161,6 +178,37 @@ export function drape(hero, settings) {
     wide.setX(i, x + 0.47 * belowHip * Math.tanh(x / (0.079 * H)));
   }
   geo.morphAttributes.position = [wide];
+  if (item.nightie) {
+    // Let the free hem travel forward and rise at the sides with the knees.
+    // The waist stays anchored and the stance target remains independent.
+    const squat = geo.attributes.position.clone();
+    squat.name = "lap";
+    const ease = T.MathUtils.lerp(
+      0.078,
+      0.038,
+      T.MathUtils.smoothstep(settings.weight ?? 0.5, 0.6, 1.6),
+    );
+    for (let i = 0; i < squat.count; i++) {
+      const x = squat.getX(i),
+        y = squat.getY(i),
+        z = squat.getZ(i);
+      const fall = T.MathUtils.clamp((top - y / H) / (top - base), 0, 1);
+      const angle = Math.atan2(x, z);
+      const side = Math.sin(angle);
+      const front = Math.cos(angle);
+      const overThigh =
+        T.MathUtils.smoothstep(Math.abs(side), 0.12, 0.68) *
+        T.MathUtils.smoothstep(front, -0.36, 0.46);
+      const shift = H * fall * T.MathUtils.smoothstep(front, -0.65, 0.12);
+      squat.setXYZ(
+        i,
+        x + ease * shift * side,
+        y + (0.042 + 0.206 * overThigh + 0.07 * side ** 2) * shift,
+        z + (0.021 + 0.036 * front) * shift,
+      );
+    }
+    geo.morphAttributes.position.push(squat);
+  }
   geo.setIndex(triangles);
   geo.computeVertexNormals();
   let perimeter = 0;
@@ -172,7 +220,7 @@ export function drape(hero, settings) {
     name: item.name,
     map: cloth(item, Math.round(perimeter / 0.064), ((top - base) * H) / 0.064),
     transparent: true,
-    opacity: item.opacity,
+    opacity: item.nightie ? 1 : item.opacity,
     side: T.DoubleSide,
     roughness: item.fabric === "Satin" ? 0.29 : 0.74,
     depthWrite: false,

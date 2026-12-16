@@ -85,6 +85,7 @@ export async function bodyHair(hero, settings) {
   const lineBottom =
     openHem(hero.params.outfit) ||
     (!brief &&
+      !fit.removeBottom &&
       settings.outfit !== noClothing &&
       hero.params.bottom === "bikini_bottom" &&
       !json.materials.some((m) => m.name === "Bikini bottom"));
@@ -173,7 +174,7 @@ export async function bodyHair(hero, settings) {
     const originalPosition = pos.slice();
     hero.atlas.refit = () => {
       const surface =
-        (brief || settings.outfit === noClothing) &&
+        (brief || fit.removeBottom || settings.outfit === noClothing) &&
         refinePelvis(hero, settings, { idx, pos: originalPosition, hip });
       const fitted =
         surface &&
@@ -305,7 +306,7 @@ export async function bodyHair(hero, settings) {
       }
     }
   }
-  if (brief) {
+  if (brief || fit.removeBottom) {
     hero.atlas.fitted = true;
     removePanels(hero);
   }

@@ -101,7 +101,7 @@ export function toolIndex() {
           Hair: "haircut hairstyle fringe",
           Outfit: "clothing clothes",
           Jewelry: "accessories",
-          Lingerie: "stockings bras underwear",
+          Lingerie: "stockings bras underwear blush nightie babydolls",
           Jaw: "chin neck",
           "Facial hair": "beard mustache",
           Makeup: "cosmetics lashes lipstick",

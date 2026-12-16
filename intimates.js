@@ -295,6 +295,21 @@ group("belt", [
   ],
 ]);
 group("slip", [
+  [
+    "blushNightie",
+    "Blush nightie",
+    "Chiffon",
+    "Rose",
+    0.38,
+    {
+      nightie: true,
+      color: "#ffc3da",
+      trim: "#ffe3ed",
+      hem: 0.365,
+      flare: 0.026,
+      folds: 16,
+    },
+  ],
   ["mist", "Empire mini", "Chiffon", "Rose", 0.48, { hem: 0.41 }],
   ["bell", "Lace babydoll", "Lace", "Ivory", 0.68, { hem: 0.36 }],
   ["split", "Open front", "Chiffon", "Noir", 0.58, { hem: 0.34, split: true }],
@@ -395,6 +410,13 @@ export function wear(data, ids, replace = false) {
     delete l["hide" + slot];
     if (slot === "bra") delete l.hidetop;
     if (slot === "brief") delete l.hidebottom;
+    if (pieces[id].nightie) {
+      // The nightie supplies its own lining. Leave footwear and hosiery alone.
+      for (const under of ["bra", "brief", "body", "belt"])
+        delete chosen[under];
+      delete l.hidetop;
+      delete l.hidebottom;
+    }
     chosen[slot] = id;
     if (slot === "hose") delete chosen.body;
     if (slot === "body") delete chosen.hose;
@@ -404,8 +426,19 @@ export function wear(data, ids, replace = false) {
       if (slot !== "brief" && slot !== "belt") l.top = "bikini_top";
       if (slot !== "bra") l.bottom = "bikini_bottom";
       if (replace || slot === "slip") l.hidejacket = true;
+      if (pieces[chosen.slip]?.nightie) {
+        // dress() supplies temporary mesh templates for empty slots.
+        delete l.top;
+        delete l.bottom;
+      }
     }
   }
+}
+// A complete dress or a replacement top/bottom takes precedence over a slip.
+export function nightie(data, params) {
+  if (params.top !== "bikini_top" || params.bottom !== "bikini_bottom") return;
+  const slip = selection(data, "slip");
+  if (slip?.nightie) return slip;
 }
 export function heelStyle(data) {
   if (
