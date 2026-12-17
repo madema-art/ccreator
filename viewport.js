@@ -99,6 +99,7 @@ export function viewport({
   tip.hidden = true;
   stage.append(tip);
   let start, hover;
+  let cleanClicks = 0;
   function hide() {
     clearTimeout(hover);
     tip.hidden = true;
@@ -127,7 +128,7 @@ export function viewport({
   canvas.addEventListener("pointerdown", (e) => {
     hide();
     start =
-      e.isPrimary && e.button === 0 && !e.shiftKey && !e.ctrlKey
+      e.isPrimary && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey
         ? { x: e.clientX, y: e.clientY }
         : null;
   });
@@ -135,18 +136,28 @@ export function viewport({
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4)
       start = null;
   });
-  canvas.addEventListener("pointercancel", () => (start = null));
-  canvas.addEventListener("pointerup", (e) => {
-    if (dancing || !start) return;
+  canvas.addEventListener("pointercancel", () => {
     start = null;
-    const hit = hitAt(e);
-    const key = hit && identify(hit);
-    if (key) select(key);
+    cleanClicks = 0;
+  });
+  // A drag that ends near its origin can still count toward a native double-click.
+  canvas.addEventListener("pointerup", (e) => {
+    cleanClicks =
+      start &&
+      e.button === 0 &&
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 4
+        ? cleanClicks + 1
+        : 0;
+    start = null;
   });
   canvas.addEventListener("dblclick", (e) => {
+    if (cleanClicks < 2) return;
+    cleanClicks = 0;
     if (dancing) return refresh.frameDance();
     const hit = hitAt(e);
     if (!hit) return fit();
+    const key = identify(hit);
+    if (key) select(key);
     const dir = camera.position.clone().sub(orbit.target);
     const h = current().height;
     const head = hit.point.y > h + current().scene.position.y - 0.27;
