@@ -3298,3 +3298,109 @@ test("Floor poses use stance width and keep measured focus points in world space
     assert(span[1] > span[0]);
   }
 });
+
+import { pelvicContact, supportWeights } from "./pelvic-contact.js";
+
+function padSample(tissue, depth = 0.056, spread = 0, weight = 1.8, h = 1) {
+  const point = (s, y, z, t) => ({
+    p: new Vector3(s, y, z).multiplyScalar(h),
+    spread: s,
+    depth: t,
+    fade: 1,
+  });
+  const q = point(
+    spread,
+    0.401,
+    0.15 - (depth - 0.03) * (0.105 / 0.073),
+    depth,
+  );
+  const sample = [
+    point(0, 0.409, 0.15, 0.03),
+    point(0, 0.432, 0.11, 0.068),
+    point(0, 0.45, 0.045, 0.103),
+    point(0.046, 0.419, 0.1, 0.073),
+  ];
+  const shape = pelvicContact(
+    sample,
+    h,
+    { weight, tissue },
+    Math.max(0, weight - 0.8),
+  );
+  shape?.(q);
+  return q.p.divideScalar(h);
+}
+
+test("full pads round independently without stacking their peaks into a spike", () => {
+  for (const [name, t, other] of [
+    ["Mons fullness", 0.056, 0.089],
+    ["Lower mound fullness", 0.089, 0.056],
+  ]) {
+    const path = Array.from(
+      { length: 21 },
+      (_, i) => padSample({ [name]: i / 20 }, t).y,
+    );
+    for (let i = 1; i < path.length; i++) {
+      assert(path[i] < path[i - 1]);
+      assert(path[i - 1] - path[i] < 0.002);
+    }
+    const gain = path[0] - path.at(-1);
+    assert(gain > 0.01);
+    assert(
+      Math.abs(
+        padSample({ [name]: 1 }, other).y - padSample({ [name]: 0 }, other).y,
+      ) <
+        gain * 0.2,
+    );
+  }
+  const max = {
+    "Mons fullness": 1,
+    "Lower mound fullness": 1,
+    "Mons projection": 1,
+    "Lower mound projection": 1,
+  };
+  let prev = padSample(max, 0.036);
+  for (let k = 37; k <= 99; k++) {
+    const q = padSample(max, k / 1000);
+    assert(q.y > 0.37 && q.y < 0.42);
+    assert(q.z < prev.z && q.distanceTo(prev) < 0.004);
+    prev = q;
+  }
+});
+
+test("pelvic contact shares pressure across the shoulders and preserves boundaries", () => {
+  const full = { "Mons fullness": 1, "Mons width": 1, "Upper inner thighs": 1 };
+  const left = padSample(full, 0.056, -0.02);
+  const right = padSample(full, 0.056, 0.02);
+  assert(left.clone().setX(-left.x).distanceTo(right) < 1e-9);
+  assert(right.distanceTo(padSample(full, 0.056, 0.02, 1.8, 1.92)) < 1e-9);
+  assert(right.y > padSample(full).y);
+  assert(right.y < padSample({ ...full, "Mons width": 0 }, 0.056, 0.02).y);
+  assert(padSample(full).y > padSample({ ...full, "Upper inner thighs": 0 }).y);
+  assert.equal(padSample(full, 0.12).y, 0.401);
+  assert.equal(padSample(full, 0.056, 0.071).y, 0.401);
+  assert.equal(padSample(full, 0.056, 0, 0.55).y, 0.401);
+  assert.equal(pelvicContact([], 1, { weight: 1.8 }, 1), undefined);
+});
+
+test("the apron stays with the hips while the outer thigh keeps its leg weights", () => {
+  const joints = [0, 1, -1, 0, 0];
+  const sample = (spread) => {
+    const q = {
+      spread,
+      r: new Vector3(0, -0.04, 0.085),
+      weights: [
+        [1, 0.6],
+        [2, 0.2],
+        [3, 0.15],
+        [4, 0.05],
+      ],
+    };
+    supportWeights(q, joints, 0, 1);
+    assert(q.weights.length <= 4);
+    assert(Math.abs(q.weights.reduce((n, [, w]) => n + w, 0) - 1) < 1e-8);
+    return new Map(q.weights);
+  };
+  assert(Math.abs(sample(0).get(0) - 0.8) < 1e-6);
+  assert(sample(0.044).get(0) > 0 && sample(0.044).get(0) < 0.8);
+  assert.equal(sample(0.14).get(1), 0.6);
+});

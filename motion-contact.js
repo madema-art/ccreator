@@ -209,6 +209,10 @@ vec3 poseContact(vec3 p, inout vec3 n) {
   vec4 w=contactWeights;
   float trunk=clamp(1.-dot(w,vec4(1.)),0.,1.);
   vec3 shift=vec3(0.);
+  vec3 bindPoint=position/bodyHeight;
+  float pad=trunk*(1.-smoothstep(.027,.083,abs(bindPoint.x)))*
+    (1.-smoothstep(.04,.095,abs(bindPoint.y-.413)))*
+    smoothstep(.009,.049,bindPoint.z)*(1.-smoothstep(.11,.178,bindPoint.z));
   // Round the outside of the hinge and gather the compressed material
   // into two shoulders either side of a narrow crease on the inside.
   for(int i=0;i<7;i++){
@@ -217,6 +221,8 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     float owner=i<4?w[i]:(i<6?w[i-4]+trunk:trunk);
     vec3 d=(p-bendAt[i].xyz)/bendAt[i].w;
     float amp=owner*flex*(1.-smoothstep(.56,2.6,dot(d,d)));
+    // Do not imprint both hip creases across the middle of the pelvis.
+    if(i==4||i==5)amp*=1.-.88*pad;
     if(amp<=0.)continue;
     vec3 axis=bendAlong[i].xyz;
     vec3 dir=bendIn[i].xyz;
@@ -237,12 +243,11 @@ vec3 poseContact(vec3 p, inout vec3 n) {
   // A folded thigh supports the abdomen from below. Follow the pelvis
   // through rolls and inversions. Lift each side in proportion to how
   // much of the thigh is actually under this part of the overhang.
-  vec3 bindPoint=position/bodyHeight;
   float lip=trunk*smoothstep(.108,.188,bindPoint.z)*
     smoothstep(.31,.395,bindPoint.y)*(1.-smoothstep(.405,.702,bindPoint.y));
-  if(lip>.0){
+  if(lip>0.||pad>0.){
     vec3 forward=cross(pelvisAcross,pelvisUp);
-    float load=0.;
+    float load=0.,pressure=0.,squeeze=0.,folded=0.;
     for(int k=0;k<=2;k+=2){
       vec3 thigh=capsuleB[k].xyz-capsuleA[k].xyz;
       vec3 path=thigh/max(.0001,length(thigh));
@@ -250,10 +255,21 @@ vec3 poseContact(vec3 p, inout vec3 n) {
       float rise=smoothstep(-.83,.04,dot(path,pelvisUp));
       float lateral=dot(capsuleA[k].xyz+.36*thigh-p,pelvisAcross);
       float support=1.-smoothstep(.3,1.95,abs(lateral)/capsuleA[k].w);
-      load+=rise*reach*support;
+      float u=clamp(dot(p-capsuleA[k].xyz,path)/max(.0001,length(thigh)),0.,1.);
+      vec4 nearLeg=mix(capsuleA[k],capsuleB[k],u);
+      float gap=length(p-nearLeg.xyz)/max(.0001,nearLeg.w);
+      float contact=1.-smoothstep(.56,1.22,gap);
+      pressure+=contact;
+      folded+=rise*reach*contact;
+      squeeze+=contact*clamp(dot(nearLeg.xyz-p,pelvisAcross)/max(.0001,nearLeg.w),-1.,1.);
+      load+=rise*reach*support*(1.-smoothstep(.52,1.62,gap));
     }
-    float compression=min(load,1.)*lip;
-    shift+=bodyHeight*compression*(.133*pelvisUp+
+    // Redirect opposing thigh pressure into the free surface.
+    shift+=bodyHeight*pad*(.008*(1.-exp(-pressure))*(forward-.45*pelvisUp)
+      +.019*pelvisUp*(1.-exp(-folded))
+      -.009*pelvisAcross*squeeze/(1.+pressure));
+    float compression=(1.-exp(-1.6*load))*lip;
+    shift+=bodyHeight*compression*(.052*pelvisUp+
       .011*forward+.014*pelvisAcross*clamp(bindPoint.x*11.,-1.,1.));
   }
   p+=shift;

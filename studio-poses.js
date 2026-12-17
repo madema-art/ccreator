@@ -181,6 +181,8 @@ export function poseModel(hero, pose, data) {
   const reset = () => {
     surface.dispose();
     rig.reset();
+    hero.poseSkin?.(0);
+    hero.poseBrief?.(0);
     hero.pose(stance);
   };
   const origin = scene.position.clone();
@@ -192,6 +194,10 @@ export function poseModel(hero, pose, data) {
   try {
     pose.apply({ rig, h, scene, size, stance });
     scene.updateMatrixWorld(true);
+    // Resolve normals and cloth offsets across the spread hip joints.
+    scene.traverse((mesh) => mesh.skeleton?.update());
+    hero.poseSkin?.(1);
+    hero.poseBrief?.(1);
     // Sample the actual skinned silhouette, including thicker builds. Save
     // these points for re-framing after a resize or manual camera move.
     const points = [];

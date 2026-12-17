@@ -1,3 +1,4 @@
+import { pelvicContact, supportWeights } from "./pelvic-contact.js";
 import {
   coveredDetails,
   coveredProfile,
@@ -139,7 +140,7 @@ export function refinePelvis(hero, settings, source) {
       points.push(point);
       seams.set(key, point);
     }
-    if ((local || covered) && point.depth == null) {
+    if (point.depth == null) {
       const chart = monsVertex(tex.x, tex.y);
       if (chart) point.depth = -chart[1];
     }
@@ -235,6 +236,10 @@ export function refinePelvis(hero, settings, source) {
     }
     for (const v of points) if (v.next) v.p = v.next;
   }
+  const apron = hero.apron?.apronFit ?? 0;
+  const contact = pelvicContact(points, H, settings, apron);
+  const hips = mesh.skeleton.bones.findIndex((b) => b.name === "Hips");
+  for (const q of points) supportWeights(q, legs, hips, apron);
   const strength = (settings.tissue?.["Pelvic contour"] ?? 0.5) * 1.65;
   for (const v of points) {
     const { y, z } = v.r;
@@ -289,6 +294,23 @@ export function refinePelvis(hero, settings, source) {
       if (v.depth == null) continue;
       v.p.y -= H * v.fade * local(v.spread, v.depth);
     }
+  if (contact) {
+    for (const q of points) contact(q);
+    const patch = points.filter((q) => q.pressure && q.neighbors.size);
+    for (let step = 0; step < 8; step++) {
+      for (const q of patch) {
+        const avg = new T.Vector3();
+        for (const n of q.neighbors) avg.add(n.p);
+        q.next = q.p
+          .clone()
+          .lerp(
+            avg.divideScalar(q.neighbors.size),
+            0.46 * smooth(q.pressure / 0.45),
+          );
+      }
+      for (const q of patch) q.p = q.next;
+    }
+  }
   // Apply the covered contour once, after broad mound fitting. Do not
   // carve a second groove into the shared skin and suit vertices.
   const curve = moundLift(settings.tissue);
@@ -372,11 +394,11 @@ export function refinePelvis(hero, settings, source) {
             .normalize();
     g.position.setXYZ(i, q.p.x, q.p.y, q.p.z);
     g.normal.setXYZ(i, n.x, n.y, n.z);
-    if (i < position.count) continue;
-    g.uv.setXY(i, tex.x, tex.y);
-    for (let j = 0; j < q.weights.length; j++) {
-      g.skinIndex.setComponent(i, j, q.weights[j][0]);
-      g.skinWeight.setComponent(i, j, q.weights[j][1]);
+    if (i >= position.count) g.uv.setXY(i, tex.x, tex.y);
+    else if (!q.rebound) continue;
+    for (let j = 0; j < 4; j++) {
+      g.skinIndex.setComponent(i, j, q.weights[j]?.[0] ?? 0);
+      g.skinWeight.setComponent(i, j, q.weights[j]?.[1] ?? 0);
     }
   }
   geo.setIndex(index);
