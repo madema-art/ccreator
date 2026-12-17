@@ -91,6 +91,9 @@ export function basicFit(settings, params) {
     removeBottom:
       !!suit || soloBottom || (!!slip && !selection(settings, "brief")),
     bare,
-    matte: bare || hose || !!settings.layers?.topless || sheer,
+    // A pair of stockings isn't a request to replace the skin under a
+    // complete outfit. Exposed previews keep their diffuse art direction.
+    stockings: hose,
+    matte: bare || soloTop || !!settings.layers?.topless || sheer,
   };
 }

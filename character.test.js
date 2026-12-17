@@ -3650,3 +3650,129 @@ test("Appearance scales round trip and default to neutral for older files", () =
       assert.throws(() => unpack(preset({ [key]: value }, "Bad"), base));
   }
 });
+
+import { torsoFolds } from "./folds.js";
+test("Torso rolls sharpen with definition and taper across regions on larger builds", () => {
+  const fold = (depth, weight = 1.75) =>
+    torsoFolds({ tissue: { "Fold definition": depth } }, weight);
+  const at = (f, x, y, z, h = 1) => {
+    const d = [0, 0, 0];
+    f(x, y, z, h, d);
+    return d;
+  };
+  assert.equal(fold(0), undefined);
+  assert.equal(fold(0.5, 0.6), undefined);
+  assert(torsoFolds({ bellySize: 1 }, 0.7));
+  const soft = fold(0.25),
+    strong = fold(0.92);
+  const crease = at(strong, 0, 0.593, 0.09)[2];
+  assert(crease < at(soft, 0, 0.593, 0.09)[2] && crease < 0);
+  assert(at(strong, 0, 0.619, 0.09)[2] > 0);
+  assert(at(strong, 0, 0.572, 0.09)[2] > 0);
+  assert(at(strong, 0, 0.59, -0.07)[2] > 0);
+  assert(at(strong, 0.112, 0.702, 0)[0] < 0);
+  assert.deepEqual(at(strong, 0.25, 0.59, 0), [0, 0, 0]);
+  assert.deepEqual(at(strong, 0, 0.818, 0.11), [0, 0, 0]);
+  assert.deepEqual(at(strong, 0, 0.417, 0.11), [0, 0, 0]);
+  assert.equal(at(strong, 0, 0.593, 0.09, 2)[2], crease * 2);
+  for (let y = 0.51; y < 0.79; y += 0.002) {
+    const [a, , b] = at(strong, -0.1, y, 0.034),
+      [x, , z] = at(strong, 0.1, y, 0.034);
+    assert(Math.abs(a + x) < 1e-8 && Math.abs(b - z) < 1e-8);
+    assert(Math.abs(a) < 0.025 && Math.abs(b) < 0.025);
+  }
+});
+
+test("Vintage hosiery keeps shadows and respects changes in upper coverage", () => {
+  const data = { ...initial, weight: 1.54, outfit: "none", layers: {} };
+  const fit = () => basicFit(data, buildParams(data, catalog));
+  wear(data, ["vintage"]);
+  const renderer = { shadowMap: {} },
+    lights = studioLights(new Scene(), renderer);
+  lights(
+    { height: 1.76, atlas: { chest: [], fit: fit() }, scene: new Scene() },
+    0,
+  );
+  assert(renderer.shadowMap.enabled);
+  wear(data, ["softcup"]);
+  assert(!fit().matte && fit().stockings);
+  wear(data, ["hip"]);
+  assert(!fit().matte);
+  data.layers.hidebra = true;
+  assert(fit().matte);
+  delete data.layers.hidebra;
+  assert(!fit().matte);
+  setTopless(data, true);
+  assert(
+    basicFit(fittingSettings(data), buildParams(fittingSettings(data), catalog))
+      .matte,
+  );
+});
+
+import { paintAreolas } from "./areola.js";
+
+test("Pigment controls change the painted shape independently of position", () => {
+  function draw(options) {
+    const result = [];
+    let part;
+    const ctx = {
+      canvas: { width: 2048, height: 2048 },
+      save() {
+        part = { stops: [] };
+      },
+      restore() {
+        result.push(part);
+      },
+      scale(x, y) {
+        part.axes = [x, y];
+      },
+      translate(x, y) {
+        part.center = [x, y];
+      },
+      rotate(r) {
+        part.angle = r;
+      },
+      transform() {},
+      createRadialGradient() {
+        return { addColorStop: (r, c) => part.stops.push([r, c]) };
+      },
+      fillRect() {
+        part.alpha = this.globalAlpha;
+      },
+    };
+    const frames = [-1, 1].map((side) => ({
+      side,
+      x: 780 + 112 * side,
+      y: 619,
+      scaleX: 1,
+      scaleY: 1,
+      shear: 0,
+    }));
+    paintAreolas(ctx, frames, options);
+    return result;
+  }
+  const small = draw({ size: 0.15 }),
+    large = draw({
+      size: 0.9,
+      shape: 0.8,
+      angle: 0.8,
+      balance: 0.8,
+      strength: 0.91,
+      color: "#364675",
+      softness: 0.9,
+    });
+  assert.deepEqual(
+    large.map((a) => a.center),
+    small.map((a) => a.center),
+  );
+  assert(
+    large[0].axes[0] > small[0].axes[0] && large[0].axes[1] > large[0].axes[0],
+  );
+  assert(large[1].axes[0] > large[0].axes[0]);
+  assert.equal(large[0].angle, -large[1].angle);
+  assert.equal(large[0].stops[0][1], "#364675");
+  assert(large[0].stops[2][0] < small[0].stops[2][0]);
+  assert.equal(large[0].alpha, 0.91);
+  assert.deepEqual(draw({ size: 0 }), []);
+  assert.deepEqual(draw({ strength: 0 }), []);
+});

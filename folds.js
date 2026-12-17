@@ -8,6 +8,51 @@ const ease = (x) => {
 const bell = (x) => Math.exp(-x * x);
 // Rest-space height of the crease, relative to the hip joint.
 export const apronCrease = (u) => -0.031 + 0.031 * (u / 0.126) ** 2;
+// A compressed valley with displaced tissue above and below it. Keep
+// the release wider than the crease to avoid a stack of sharp ridges.
+// Coordinates are in standing heights, before stance and motion skinning.
+export function torsoFolds(shape, weight) {
+  const tissue = (name) => shape.tissue?.[name] ?? 0.5;
+  const mass = ease((weight - 0.74) / 1.04);
+  const depth = tissue("Fold definition");
+  const gain = (n) => ease(2 * n) * (0.62 + 0.76 * n);
+  const front =
+    gain(tissue("Abdominal folds")) *
+    Math.max(mass, 0.65 * ease(((shape.bellySize ?? 0.5) - 0.5) * 2));
+  const side = gain(tissue("Love handles")) * mass;
+  const back = gain(tissue("Lower back rolls")) * mass;
+  const upper = gain(tissue("Upper back rolls")) * mass;
+  const arm = gain(tissue("Underarm folds")) * mass;
+  if (!depth || !(front || side || back || upper || arm)) return;
+  const tight = 0.89 + 0.27 * depth;
+  const amount = depth * (2.5 - depth);
+  const roll = (d) =>
+    0.005 * bell((d - 0.025) / 0.02) +
+    0.0028 * bell((d + 0.021) / 0.021) -
+    0.008 * bell((d * tight) / 0.0105);
+  return (u, t, v, h, out) => {
+    const x = Math.abs(u);
+    if (t <= 0.508 || t >= 0.787 || x >= 0.18) return;
+    const mask =
+      ease((t - 0.508) / 0.046) *
+      ease((0.787 - t) / 0.045) *
+      ease((0.18 - x) / 0.05);
+    const f = ease((v - 0.018) / 0.061);
+    const b = ease((-v - 0.01) / 0.051);
+    const flank = ease((x - 0.043) / 0.05) * (1 - 0.76 * f - 0.55 * b);
+    const curve = 0.012 * (x / 0.108) ** 2;
+    const waist = t - 0.593 - curve;
+    const under = t - 0.702 + 0.008 * (v / 0.085) ** 2;
+    const a = front * f * roll(waist);
+    const rear =
+      b * (back * roll(t - 0.59 - 0.55 * curve) + upper * roll(under));
+    const lateral = flank * (side * roll(waist) + arm * roll(under));
+    const scale = h * amount * mask;
+    out[0] +=
+      scale * Math.sign(u) * (lateral + 0.32 * (a + rear) * ease(x / 0.09));
+    out[2] += scale * (a - rear + 0.36 * lateral * Math.tanh(v / 0.04));
+  };
+}
 export function thighFolds(shape, weight, seatSize) {
   const tissue = (k) => ((shape.tissue?.[k] ?? 0.5) - 0.5) * 2;
   const mass = clamp((weight - 0.68) / 1.12);
@@ -17,7 +62,7 @@ export function thighFolds(shape, weight, seatSize) {
     mass * (0.033 * (shape.pelvis - 0.57) + 0.032 * (shape.bellyDepth - 0.5));
   const apron = tissue("Abdominal apron");
   const overhang = tissue("Belly overhang");
-  const definition = 1 + 0.38 * tissue("Fold definition");
+  const definition = 1.1 + 0.47 * tissue("Fold definition");
   const softness = 1 + 0.18 * tissue("Gravity") - 0.14 * tissue("Firmness");
   const frontLoad = clamp(
     1.05 * ((shape.bellySize ?? 0.5) - 0.5) +
@@ -48,7 +93,7 @@ export function thighFolds(shape, weight, seatSize) {
       ease((v - 0.022) / 0.048);
     const core = bell((dist * definition) / 0.01);
     const penumbra = bell(dist / 0.031);
-    return load * (0.31 * core + 0.23 * penumbra) * definition ** 0.5;
+    return load * (0.395 * core + 0.215 * penumbra) * definition ** 0.5;
   };
   return {
     contact,
@@ -75,8 +120,8 @@ export function thighFolds(shape, weight, seatSize) {
         out[2] +=
           h *
           amount *
-          (0.003 * lip -
-            0.0035 * root +
+          (0.0045 * lip -
+            0.005 * root +
             0.005 * roll -
             0.035 * tuck * (0.8 + 0.2 * definition));
         // Drop the projecting lip farther than its root. Using the depth
@@ -113,7 +158,7 @@ export function thighFolds(shape, weight, seatSize) {
         const thigh = bell((d + 0.038) / 0.045);
         out[2] -= pad * (0.009 * cheek + 0.01 * thigh);
         out[1] -= pad * 0.006 * cheek * softness;
-        out[2] += h * amount * (0.012 * crease * definition - 0.007 * roll);
+        out[2] += h * amount * (0.013 * crease * definition - 0.0085 * roll);
         out[1] -= h * amount * (0.01 * roll * softness + 0.002 * crease);
       }
     },

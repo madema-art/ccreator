@@ -172,7 +172,7 @@ export function studioLights(scene, renderer) {
     previous = hero;
     pose = stance;
     hair = hero.salon;
-    shadows.enabled = !hero.atlas.chest;
+    shadows.enabled = !hero.atlas.chest || !!hero.atlas.fit?.stockings;
     for (const lamp of lamps) {
       const { light, softness } = lamp;
       light.target.position.y = hero.height * 0.5;

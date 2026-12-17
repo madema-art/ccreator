@@ -826,7 +826,10 @@ function panel() {
     '"><i data-lucide="rotate-ccw"></i></button></h2>';
   $("aside button").onclick = () =>
     change(() => {
-      if (tab === "Abdomen") data.bellySize = 0.5;
+      if (tab === "Abdomen") {
+        data.bellySize = 0.5;
+        delete data.tissue["Fold definition"];
+      }
       if (["Face", "Body", "Skin"].includes(tab)) data.aging = 0.5;
       if (tab === "Jewelry") {
         data.earrings = "none";
@@ -1191,6 +1194,8 @@ function panel() {
   if (tab === "Pelvis")
     pelvisPanel(kit, data, refresh.focus, () => openTab("Pubic hair"));
   if (tab !== "Brows" || !data.portrait.brows) fineHairPanel(tab, kit, data);
+  if (tab === "Abdomen")
+    kit.control(aside, data.tissue, "Fold definition", "Fold definition");
   anatomyPanel(tab, kit, data);
   if (tab === "Jewelry") {
     jewelryFit(kit, data);

@@ -4,7 +4,7 @@ import { chestFrames } from "./areola.js";
 
 // Flatten the body to a single pigment. The face occupies its own region of
 // Ara's 2048² UV layout, also used by the makeup brushes in surface.js.
-export async function matteAtlas(bitmap) {
+export async function matteAtlas(bitmap, stockings = false) {
   const canvas = document.createElement("canvas");
   const { width, height } = bitmap;
   canvas.width = width;
@@ -27,6 +27,18 @@ export async function matteAtlas(bitmap) {
   fill.addColorStop(1, "rgb(" + color + ")");
   ctx.fillStyle = fill;
   ctx.fillRect(0, 0, 2048, 2048);
+  if (stockings) {
+    // Keep the illustration diffuse, with soft tonal variation instead
+    // of a flat flood fill. Do not project a photograph onto the body.
+    const wash = ctx.createLinearGradient(0, 0, 0, 2048);
+    wash.addColorStop(0, "#ffdcc60b");
+    wash.addColorStop(0.24, "#ce77540e");
+    wash.addColorStop(0.42, "#ffdec11a");
+    wash.addColorStop(0.72, "#71473512");
+    wash.addColorStop(1, "#e9af8611");
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, 1470, 2048);
+  }
   bitmap.close();
   return createImageBitmap(canvas);
 }

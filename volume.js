@@ -4,7 +4,7 @@ import { portraitField } from "./portrait.js";
 import { deformation, refitRig } from "./tissue.js";
 import { openHem, clearSkirt, skirtNormals } from "./open-hem.js";
 import { bindBottom, copyFittedGarment } from "./bikini.js";
-import { thighFolds } from "./folds.js";
+import { thighFolds, torsoFolds } from "./folds.js";
 import { chestSupport, heelStyle, liquidSuit } from "./intimates.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
@@ -23,6 +23,7 @@ export function addVolume(hero, weight, settings = {}) {
   const chestExtra = Math.max(0, chestSize - 1) / 2;
   const seatExtra = Math.max(0, seatSize - 1) / 2;
   const flatten = Math.max(0, 1 - seatSize * 4);
+  const rolls = torsoFolds(shape, weight);
   const folds = thighFolds(shape, weight, seatSize);
   if (folds.apronFit) hero.apron = folds;
   if (
@@ -32,6 +33,7 @@ export function addVolume(hero, weight, settings = {}) {
     !lined &&
     !heel &&
     !folds.active &&
+    !rolls &&
     !tissue.active &&
     !chestExtra &&
     !seatExtra &&
@@ -227,6 +229,7 @@ export function addVolume(hero, weight, settings = {}) {
     sculpt?.(x, y, z, out, globe);
     if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);
+    rolls?.(u, t, v, h, out);
     if (folds.active) folds.apply(side, t, v, hipHeight, h, out);
     if (posture) {
       const [dy, dz] = posture(y);

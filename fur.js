@@ -100,7 +100,7 @@ export async function bodyHair(hero, settings) {
       type: image.mimeType,
     }),
   );
-  if (fit.matte) bitmap = await matteAtlas(bitmap);
+  if (fit.matte) bitmap = await matteAtlas(bitmap, fit.stockings);
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);

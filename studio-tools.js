@@ -112,8 +112,14 @@ export function toolIndex() {
           Breasts: "chest",
         }[tab],
       );
-      if (tab === "Abdomen")
+      if (tab === "Abdomen") {
         add("Belly size", "focus", "stomach size overall belly volume");
+        add(
+          "Fold definition",
+          "focus",
+          "crease depth roll definition belly fat rolls",
+        );
+      }
       if (tab === "Body")
         add(
           "Aging intensity",
@@ -202,7 +208,19 @@ export function toolIndex() {
             "Restore outfit",
           ],
           Shoes: ["Barefoot"],
-          Breasts: ["Focus chest", "Areola"],
+          Breasts: [
+            "Focus chest",
+            "Areolas",
+            "Areola size",
+            "Areola color",
+            "Shape · wide to tall",
+            "Angle",
+            "Size balance · left to right",
+            "Pigment strength",
+            "Edge softness",
+            "Both · inward to outward",
+            "Both · lower to higher",
+          ],
         }[tab] || []),
       ];
       if (tab === "Pelvis") add("Mons pubis", "focus", "pubic mound fat pad");
@@ -210,13 +228,23 @@ export function toolIndex() {
         // Distribution mirrors these fields. Send searches to the dedicated panel.
         if (
           (tab === "Distribution" || tab === "Abdomen") &&
-          n.startsWith("Mons ")
+          (n.startsWith("Mons ") || n === "Fold definition")
         )
           continue;
         let aliases =
           n === "Facial feature height"
             ? "move face up down vertical position eyes nose mouth"
             : "";
+        if (
+          tab === "Breasts" &&
+          n !== "Focus chest" &&
+          /areola|Pigment strength|Edge softness|Shape ·|Angle|Size balance|Both ·/i.test(
+            n,
+          )
+        )
+          aliases =
+            "areola areala areolas nipple " +
+            (n.startsWith("Both") ? "position" : "");
         if (n === "Vintage pantyhose")
           aliases =
             "old fashioned high waist tights hosiery stockings gusset nylon";

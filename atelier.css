@@ -1865,3 +1865,24 @@ body.lighting :is(#inspector, #motionPanel) {
     padding-block: 4px;
   }
 }
+
+#inspector .pigmentPair {
+  margin: 14px 0;
+  border-radius: 12px;
+  background: #202b31;
+  overflow: hidden;
+}
+#inspector .pigmentPair canvas {
+  position: static;
+  cursor: default;
+  touch-action: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#inspector .pigmentPair small {
+  display: block;
+  color: #c2d1d6;
+  padding: 8px 12px;
+  font-size: 12px;
+}

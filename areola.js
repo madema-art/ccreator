@@ -83,7 +83,9 @@ export function chestFrames({ position, uv }) {
   });
 }
 
-export function paintAreolas(ctx, frames, options, gender = 0) {
+// Use the same paint operation for the material and the two diagram
+// swatches in the editor. The swatches are independent of chest position.
+export function paintAreolas(ctx, frames, options, gender = 0, units) {
   const { size, shape, angle, strength, softness, balance, color } = {
     ...defaults,
     ...options,
@@ -91,29 +93,34 @@ export function paintAreolas(ctx, frames, options, gender = 0) {
   if (!strength || !size) return;
   for (const { x, y, side, scaleX, scaleY, shear } of frames) {
     ctx.save();
-    ctx.scale(ctx.canvas.width / 2048, ctx.canvas.height / 2048);
+    ctx.scale(
+      ctx.canvas.width / (units ?? 2048),
+      units ? ctx.canvas.width / units : ctx.canvas.height / 2048,
+    );
     ctx.translate(x, y);
     ctx.transform(scaleX, 0, shear, scaleY, 0, 0);
     ctx.rotate(side * (angle - 0.5) * Math.PI);
     const radius =
       40 *
-      size ** 0.8 *
+      size ** 0.98 *
+      1.15 *
       (1 + side * (balance - 0.5) * 0.65) *
       (1 - 0.32 * Math.min(1, Math.max(0, gender)));
-    const aspect = 1.65 ** (2 * shape - 1);
+    const aspect = 1.72 ** (2 * shape - 1);
     ctx.scale(radius / aspect, radius * aspect);
     // Automatic pigment blends with the current skin tone. A custom color
     // replaces that blend while retaining control of intensity and falloff.
     const pigment = color || "#ad5c65";
     ctx.globalCompositeOperation = color ? "source-over" : "multiply";
     ctx.globalAlpha = strength;
-    const edge = 0.96 - 0.72 * softness;
+    const edge = 0.98 - 0.75 * softness;
+    // At full strength the selected pigment reaches the chosen color.
+    // Edge softness controls the feather, independently of the radius.
     const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     gradient.addColorStop(0, pigment);
-    gradient.addColorStop(0.14, pigment + "f2");
-    gradient.addColorStop(0.23, pigment + "c6");
-    gradient.addColorStop(edge, pigment + "b8");
-    gradient.addColorStop((edge + 1) * 0.5, pigment + "68");
+    gradient.addColorStop(0.15, pigment);
+    gradient.addColorStop(edge, pigment + "e0");
+    gradient.addColorStop((edge + 1) * 0.5, pigment + "7a");
     gradient.addColorStop(1, pigment + "00");
     ctx.fillStyle = gradient;
     ctx.fillRect(-1, -1, 2, 2);

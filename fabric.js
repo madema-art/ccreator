@@ -132,16 +132,18 @@ export function knit(
     edge = false,
     pattern = item.fabric,
     opacity = item.opacity,
+    brightness = 1,
   ) {
     const a = opacity * (edge ? 1 : clamp(weave(pattern, u, v)));
     if (a <= 0) return;
     const c = edge ? item.edge : item.main;
     const sheen =
-      pattern === "Satin"
+      brightness *
+      (pattern === "Satin"
         ? 1 + 0.18 * Math.cos(4 * u)
         : pattern === "Velvet"
           ? 0.83
-          : 1;
+          : 1);
     const prev = alpha * (1 - a);
     alpha = a + prev;
     red = (prev * red + a * c[0] * sheen) / alpha;
@@ -249,6 +251,11 @@ export function knit(
           edging,
           "Solid",
           opacity * (grain + (1 - grain) * opacity),
+          // Thread contrast is separate from coverage so opaque nylon
+          // still has a weave and a clear panel leaves no tint behind.
+          edging
+            ? 0.93
+            : 1 + 0.28 * (grain - 0.9) + 0.026 * Math.sin(18 * u + 7 * v),
         );
       }
     }
