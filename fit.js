@@ -1,4 +1,4 @@
-import { customRegions } from "./mons.js";
+import { customRegions, moundLift } from "./mons.js";
 import { basePieces, basicBrief } from "./basics.js";
 import { liquidSuit, nightie, selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
@@ -17,6 +17,7 @@ export function fittedBrief(data, params) {
     body = selection(data, "body");
   if (
     !customRegions(data.tissue) &&
+    !moundLift(data.tissue) &&
     !slip &&
     !body &&
     data.weight <= 1 &&

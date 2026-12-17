@@ -2,6 +2,8 @@ import {
   coveredDetails,
   coveredProfile,
   monsPad,
+  moundLift,
+  pubicMound,
   moundProfile,
   monsVertex,
   regionalShape,
@@ -109,6 +111,11 @@ export function refinePelvis(hero, settings, source) {
     source.suit || source.coverage
       ? coveredProfile(settings.tissue, source.suit?.tension)
       : null;
+  const padShape = pubicMound(
+    settings.tissue,
+    settings.weight,
+    settings.gender,
+  );
   const detail = covered && coveredDetails(settings.tissue);
   const points = [],
     verts = [],
@@ -136,6 +143,8 @@ export function refinePelvis(hero, settings, source) {
       const chart = monsVertex(tex.x, tex.y);
       if (chart) point.depth = -chart[1];
     }
+    if (padShape)
+      point.upperPad = Math.max(point.upperPad ?? 0, padShape(tex.x, tex.y));
     point.pad = Math.max(
       point.pad ?? 0,
       monsPad(tex.x, tex.y, settings.tissue, settings.gender ?? 0),
@@ -257,6 +266,24 @@ export function refinePelvis(hero, settings, source) {
     for (const v of mound) v.offset = v.blended;
   }
   for (const v of mound) v.p.y -= v.offset;
+  if (padShape) {
+    const pad = points.filter((v) => v.upperPad > 0 && v.neighbors.size);
+    for (const v of pad) v.p.y -= H * v.upperPad;
+    // Fair the broad pad before applying fine corrections to the fitted cloth.
+    for (let pass = 0; pass < 4; pass++) {
+      for (const v of pad) {
+        const avg = new T.Vector3();
+        for (const n of v.neighbors) avg.add(n.p);
+        v.next = v.p
+          .clone()
+          .lerp(
+            avg.divideScalar(v.neighbors.size),
+            0.48 * smooth(v.upperPad / 0.009),
+          );
+      }
+      for (const v of pad) v.p = v.next;
+    }
+  }
   if (local)
     for (const v of points) {
       if (v.depth == null) continue;
@@ -264,6 +291,7 @@ export function refinePelvis(hero, settings, source) {
     }
   // Apply the covered contour once, after broad mound fitting. Do not
   // carve a second groove into the shared skin and suit vertices.
+  const curve = moundLift(settings.tissue);
   if (covered)
     for (const v of points) {
       if (v.depth == null || !v.fade) continue;
@@ -272,11 +300,15 @@ export function refinePelvis(hero, settings, source) {
       if (adjustment && source.coverage) adjustment *= source.coverage(v, span);
       if (!profile && !adjustment) continue;
       const d = H * v.fade * ((profile?.lift ?? 0) + adjustment);
+      const tip = v.depth < 0.1 ? H * v.fade * adjustment * curve : 0;
       const front = 1 - smooth((v.depth - 0.042) / 0.051);
       // Turn the displacement toward the back as the seat rises.
       const rear = smooth((v.depth - 0.121) / 0.016);
       v.p.y -= d * (1 - 0.5 * front - 0.35 * rear);
       v.p.z += d * (front - 0.7 * rear);
+      // Turn the close-fitting panel down along the pad at high fullness.
+      v.p.y -= tip * 0.5 * front;
+      v.p.z -= tip * (front + 0.28);
       v.contourShade = v.fade * (profile?.shade ?? 0);
     }
   const edge = new T.Vector3(),
@@ -309,11 +341,18 @@ export function refinePelvis(hero, settings, source) {
     );
     mesh.material.vertexColors = true;
   }
+  let nearest = 64,
+    anchor = -1;
   const region = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const v = verts[i];
     if (!v) continue;
     const { point: q, tex } = v;
+    const distance = (tex.x * 2048 - 779.33) ** 2 + (tex.y * 2048 - 1216) ** 2;
+    if (distance < nearest) {
+      nearest = distance;
+      anchor = i;
+    }
     if (patches) {
       const { x, y, z } = q.r;
       patches[i] =
@@ -375,6 +414,10 @@ export function refinePelvis(hero, settings, source) {
   const panels =
     source.suit &&
     splitSuit(mesh, H, blendWeights, source.suit.cut, source.suit.feet);
+  // Resolve the landmark after skinning so stance and heels move the focus too.
+  if (anchor >= 0)
+    hero.moundTarget = () =>
+      mesh.localToWorld(mesh.getVertexPosition(anchor, new T.Vector3()));
   hero.refinedSkin = geo;
   if (hero.atlas.fitted)
     hero.poseSkin = poseNormals(

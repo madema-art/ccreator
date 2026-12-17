@@ -211,6 +211,13 @@ export function viewport({
         new T.Vector3(0.84, 0.12, -1),
         h * 2.94 * Math.max(1, 0.76 / camera.aspect),
       );
+    if (mode === "mound")
+      return frame(
+        current().moundTarget?.() ??
+          new T.Vector3(0, h * 0.44 + current().scene.position.y, 0.085 * h),
+        new T.Vector3(0.13, -2.8, 0.84),
+        h * 0.58 * Math.max(1, 1.12 / camera.aspect),
+      );
     if (mode === "underside")
       return frame(
         new T.Vector3(0, h * 0.442 + current().scene.position.y, h * 0.026),

@@ -45,6 +45,26 @@ export function monsPad(u, v, tissue, gender) {
   );
 }
 
+// The upper pad sits on the slope between the apron fold and lower mound.
+// A depth-based hollow fill alone misses this slope on low-projection builds.
+// Add broad volume in atlas space, after fitting the underside, so contact
+// with the apron cannot flatten it. Leave midpoint and older saves neutral.
+export const moundLift = (tissue) =>
+  clamp(2 * (tissue?.["Mons fullness"] ?? 0.5) - 1);
+export function pubicMound(tissue, weight = 0.5, gender = 0) {
+  const fullness = moundLift(tissue);
+  if (!fullness) return;
+  const width = tissue?.["Mons width"] ?? 0.5;
+  const radius = 42 + 43 * width;
+  const mass = clamp((weight - 0.55) / 1.15);
+  const volume = fullness * (0.014 + 0.019 * mass) * (1 - 0.65 * gender);
+  return (u, v) => {
+    const x = (u * 2048 - midline) / radius;
+    const y = (v * 2048 - 1205) / 44;
+    return volume * clamp(1 - x * x - y * y) ** 2;
+  };
+}
+
 // Fit a rounded underside to the actual depth of the deformed pelvis.
 // The front and rear of the pad straddle a UV seam, so measure the anchors
 // on the chart once and sculpt in continuous body coordinates afterwards.
@@ -167,17 +187,34 @@ export function coveredDetails(tissue) {
       // Size changes the local peak. Coverage spreads it toward the upper edge.
       // Keep one closed fabric surface and preserve the old fit at midpoint.
       if (size || hood) {
-        const peak = (r) => envelope(u / r, (v - 0.19) / r);
-        const neutral = peak(0.61);
-        const scaled = (1 + 0.62 * size) * peak(0.61 + 0.16 * size);
-        const cover = envelope(u / 1.03, (v + 0.27) / 0.85);
+        // At minimum width, retain enough samples across the cloth to
+        // describe both adjustments. The underlay remains continuous.
+        const a = x / (radius * (1.62 + 0.16 * width));
+        const b = (depth - location) / (reach * (1.22 + 0.13 * length));
+        const peak = (r) => envelope(a / r, (b - 0.19) / r);
+        const neutral = peak(0.69);
+        const scaled = (1 + 0.72 * size) * peak(0.69 + 0.18 * size);
+        const cover = envelope(a / 1.04, (b + 0.28) / 0.83);
         change +=
-          0.54 * (scaled - neutral) + 0.42 * hood * (cover - 0.88 * scaled);
+          1.85 * (scaled - neutral) + 1.34 * hood * (cover - 0.94 * scaled);
       }
-      return scale * amount * change;
+      // Ease into a limit when all strength controls are raised together.
+      const lift = scale * amount * change;
+      if (Math.abs(lift) <= 0.009) return lift;
+      return (
+        Math.sign(lift) *
+        (0.009 + 0.003 * Math.tanh((Math.abs(lift) - 0.009) / 0.003))
+      );
     };
   }
-  const front = region(tissueRegions.Clitoris, 0.054, 0.009, 0.01, 0.0022);
+  // Keep the small adjustments below the crest of a full upper pad.
+  const front = region(
+    tissueRegions.Clitoris,
+    0.054 + 0.012 * moundLift(tissue),
+    0.009,
+    0.01,
+    0.0022,
+  );
   const rear = region(tissueRegions.Anus, 0.135, 0.008, 0.008, -0.0019);
   if (!front && !rear) return;
   return (x, depth) => (depth < 0.1 ? front : rear)?.(x, depth) ?? 0;

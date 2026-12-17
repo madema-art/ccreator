@@ -133,6 +133,7 @@ export function toolIndex() {
             "Stance width",
             "Gusset width",
             "Edit mound",
+            "Rounded mound",
             "Inspect fit",
           ],
           Hair: [
@@ -189,7 +190,7 @@ export function toolIndex() {
           Breasts: ["Focus chest", "Areola"],
         }[tab] || []),
       ];
-      if (tab === "Pelvis") add("Mons pubis", "focus", "pubic mound");
+      if (tab === "Pelvis") add("Mons pubis", "focus", "pubic mound fat pad");
       for (const n of new Set(names)) {
         // Distribution mirrors these fields. Send searches to the dedicated panel.
         if (tab === "Distribution" && n.startsWith("Mons ")) continue;
@@ -332,7 +333,7 @@ export function setupTools(openTab, focus) {
         "summary,button,h3[tabindex]",
         (e) =>
           eq(e.textContent) ||
-          (e.matches("summary") &&
+          (e.matches("summary,h3[tabindex]") &&
             e.textContent.toLowerCase().includes(title.toLowerCase())),
       );
     if (action === "describe") target = $("#brief");

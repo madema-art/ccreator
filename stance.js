@@ -118,21 +118,30 @@ export function pelvisPanel(
 ) {
   const actions = el(root, "div", null, "chips");
   button(actions, "Edit mound", () => {
-    focus((data.stance ?? 0) >= 0.5 ? "underside" : "pelvis");
+    focus("mound");
     fullness.focus({ preventScroll: true });
     heading.scrollIntoView({ block: "nearest" });
   });
+  button(actions, "Rounded mound", () =>
+    change(() =>
+      Object.assign(data.tissue, {
+        "Mons fullness": 0.9,
+        "Mons width": 0.8,
+        "Mons projection": 0.75,
+      }),
+    ),
+  );
   button(actions, "Edit pubic hair", editHair);
-  const heading = el(root, "h3", "Mons pubis");
+  const heading = el(root, "h3", "Pubic mound (mons pubis)");
   heading.id = "pubic-mound";
   heading.tabIndex = -1;
-  const [fullness] = pelvisSections["Mons pubis"].map((k) =>
-    control(root, data.tissue, k, k),
-  );
   el(
     root,
     "p",
-    "Choose Minimal brief below to inspect the fit. At 50, each region keeps its original shape.",
+    "The fat pad below the belly fold. Fullness adds volume, width spreads it sideways and projection brings it forward.",
+  );
+  const [fullness] = pelvisSections["Mons pubis"].map((k) =>
+    control(root, data.tissue, k, k),
   );
   for (const [title, fields] of Object.entries(tissueRegions)) {
     const box = section(title);

@@ -1266,7 +1266,7 @@ test("heel and sole vertices follow their own foot without changing the exported
     assert.equal(geometry.attributes.skinIndex, original);
 });
 
-import { monsVertex, monsPad, moundProfile } from "./mons.js";
+import { monsVertex, monsPad, moundProfile, pubicMound } from "./mons.js";
 import { moundFit, paintGroom, cuts as grooms } from "./grooming.js";
 test("pubic hair settings round trip independently and old saves stay unchanged", () => {
   const base = { ...initial, surface: {} };
@@ -1407,6 +1407,45 @@ test("the mound has its own relief independent of the abdominal surface and hair
   assert.equal(at(779, 1224, { "Belly overhang": 1 }), at(779, 1224));
 });
 
+test("high pubic fullness rounds the upper pad even at low projection", () => {
+  const tissue = {
+    "Mons fullness": 0.95,
+    "Mons width": 0.8,
+    "Mons projection": 0.16,
+  };
+  const shape = pubicMound(tissue, 1.59, 0);
+  const at = (x, y) => shape((779.33 + x) / 2048, y / 2048);
+  assert(at(0, 1205) > 0.024);
+  assert(at(0, 1205) > at(25, 1205));
+  assert.equal(at(30, 1205), at(-30, 1205));
+  assert.equal(at(0, 1160), 0);
+  assert.equal(at(0, 1250), 0);
+  assert.equal(at(86, 1205), 0);
+  assert.equal(pubicMound({}), undefined);
+  const small = pubicMound(tissue, 0.5, 0);
+  assert(small(779.33 / 2048, 1205 / 2048) < at(0, 1205));
+  assert(fittedBrief({ weight: 0.5, tissue }, { bottom: "bikini_bottom" }));
+  const wide = pubicMound({ ...tissue, "Mons width": 1 }, 1.59);
+  assert(wide(840 / 2048, 1205 / 2048) > at(840 - 779.33, 1205));
+});
+test("narrow fit keeps size and coverage distinct below a full upper pad", () => {
+  const fit = (size, hood, strength = 0.5) =>
+    coveredDetails({
+      "Clitoris width": 0,
+      "Clitoris prominence": 1,
+      "Clitoral glans size": size,
+      "Clitoral hood coverage": hood,
+      "Mons fullness": 0.95,
+      "Pelvic contour": strength,
+    });
+  const high = fit(1, 0);
+  assert(high(0, 0.067) - fit(0, 0)(0, 0.067) > 0.004);
+  assert(high(0, 0.067) - fit(1, 1)(0, 0.067) > 0.004);
+  assert(high(0.007, 0.067) > fit(0, 1)(0.007, 0.067));
+  assert.equal(high(0, 0.135), 0);
+  for (let i = 0; i <= 100; i++)
+    assert(Math.abs(fit(1, 0, 1)(0, i / 1000)) <= 0.012);
+});
 test("the largest female groom stays on the mound at every Position", () => {
   const fit = moundFit({
     ...defaults,
