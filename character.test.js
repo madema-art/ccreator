@@ -3938,3 +3938,117 @@ test("composited brief, gusset and nightie lose all pigment when clear", (t) => 
   d.layers.finishes.blushNightie.opacity = 1;
   assert.equal(sample(0.072, 0.785, 0.04), 255);
 });
+
+import { dyeIris, dyeBrow, irises } from "./face-color.js";
+import { paintArch } from "./portrait-detail.js";
+import { editFacialHair } from "./mesh-hair.js";
+import { resetPortrait } from "./portrait-panel.js";
+
+test("face search takes each adjustment straight to its editing area", () => {
+  const index = toolIndex();
+  for (const [tab, titles] of Object.entries({
+    Jaw: ["Chin height", "Jowl sag", "Jowl fullness"],
+    Brows: ["Eyebrow spacing", "Eyebrow color"],
+    Eyes: ["Eye color"],
+  }))
+    for (const title of titles) {
+      const matches = index.filter((i) => i.title === title);
+      assert.deepEqual(
+        matches.map((i) => i.tab),
+        [tab],
+        title,
+      );
+      if (title.startsWith("Jowl "))
+        assert(matches[0].words.includes("jowels"));
+    }
+});
+test("save and reset custom brow settings independently of eye color", () => {
+  const base = {
+    ...initial,
+    weight: 0.6,
+    eyes: "blue",
+    portrait: {},
+    tissue: {},
+    outfit: "lounge",
+    layers: {},
+  };
+  const d = {
+    ...base,
+    eyes: "#ab7654",
+    portrait: { browSpacing: 0.8, browColor: "#123456" },
+  };
+  const saved = unpack(preset(d, "Tint"), base).data;
+  assert.deepEqual(saved, d);
+  assert.equal(buildParams(saved, catalog).eyes, "grey");
+  assert.equal(buildParams(base, catalog).eyes, "blue");
+  assert.deepEqual(
+    Object.keys(irises).sort(),
+    ["gray_green", ...catalog.eyes.map((e) => e.id)].sort(),
+  );
+  assert(!validPortrait({ browSpacing: 1.1 }, {}));
+  resetPortrait("Brows", saved);
+  assert.deepEqual(saved.portrait, {});
+  assert.equal(saved.eyes, d.eyes);
+});
+test("custom color preserves both pupils, sclera and eyebrow hair transparency", () => {
+  const pixels = new Uint8ClampedArray(100 * 100 * 4).fill(154);
+  dyeIris(pixels, 100, 100, "#00ab38");
+  const pixel = (x, y) =>
+    Array.from(pixels.slice((100 * y + x) * 4, (100 * y + x) * 4 + 4));
+  for (const [x, y] of [
+    [77, 29],
+    [36, 70],
+  ])
+    assert.deepEqual(pixel(x, y), [0, 171, 56, 154]);
+  for (const [x, y] of [
+    [70, 29],
+    [29, 70],
+    [5, 5],
+  ])
+    assert.deepEqual(pixel(x, y), [154, 154, 154, 154]);
+  const brow = new Uint8ClampedArray([
+    10, 10, 10, 0, 40, 40, 40, 120, 60, 60, 60, 255,
+  ]);
+  dyeBrow(brow, "#ad7231");
+  assert.deepEqual([...brow.slice(0, 4)], [10, 10, 10, 0]);
+  assert(brow[8] > brow[4] && brow[4] > brow[5] && brow[5] > brow[6]);
+  assert.deepEqual([brow[7], brow[11]], [120, 255]);
+});
+test("brow spacing tapers at the temples on preset mesh and painted strands", () => {
+  const g = new BufferGeometry();
+  const pos = new Float32BufferAttribute(
+    [
+      -0.05, 1.45, 0.102, -0.01, 1.46, 0.13, 0.01, 1.46, 0.13, 0.05, 1.45,
+      0.102,
+    ],
+    3,
+  );
+  g.setAttribute("position", pos);
+  g.setIndex([0, 1, 2, 1, 2, 3]);
+  g.computeVertexNormals();
+  const mesh = new Mesh(g);
+  mesh.material.name = "Eyebrows";
+  editFacialHair({ scene: mesh }, { portrait: { browSpacing: 1 } });
+  assert.equal(pos.getX(1), -pos.getX(2));
+  assert.equal(pos.getX(0), -pos.getX(3));
+  assert(pos.getX(2) - 0.01 > pos.getX(3) - 0.05 && pos.getX(3) > 0.05);
+  for (const side of [-1, 1]) {
+    function strokes(browSpacing) {
+      const lines = [];
+      paintArch(
+        null,
+        { brows: 1, browSpacing, browGray: 0, browColor: "#674233" },
+        (...args) => lines.push(args),
+        side,
+        "none",
+      );
+      return lines.sort((a, b) => a[0] - b[0]);
+    }
+    const natural = strokes(0.5),
+      wide = strokes(1);
+    assert(
+      wide.every((line, i) => line[0] > natural[i][0] && line[6] === "#674233"),
+    );
+    assert(wide[0][0] - natural[0][0] > wide.at(-1)[0] - natural.at(-1)[0]);
+  }
+});

@@ -1,3 +1,4 @@
+import { customIris, dyeIris, dyeBrow } from "./face-color.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { faceLandmarks, headMesh } from "./portrait.js";
@@ -260,9 +261,18 @@ export function finery(hero, d = {}) {
 export function dressPortrait(hero, settings) {
   hero.finery = finery(hero, settings.adornments);
   for (const m of hero.finery) hero.scene.add(m);
-  if (settings.eyes !== "gray_green") return;
+  const custom = customIris(settings.eyes);
+  const tint = settings.portrait?.browColor;
+  if (!tint && !custom && settings.eyes !== "gray_green") return;
   hero.scene.traverse((mesh) => {
-    if (mesh.material?.name !== "Eyes") return;
+    const brow = mesh.material?.name === "Eyebrows";
+    if (
+      brow
+        ? !tint
+        : mesh.material?.name !== "Eyes" ||
+          (!custom && settings.eyes !== "gray_green")
+    )
+      return;
     const original = mesh.material.map,
       image = original.image;
     const canvas = document.createElement("canvas");
@@ -272,21 +282,30 @@ export function dressPortrait(hero, settings) {
     ctx.drawImage(image, 0, 0);
     const pixels = ctx.getImageData(0, 0, image.width, image.height),
       a = pixels.data;
-    for (let i = 0; i < a.length; i += 4) {
-      const mid = (a[i] + a[i + 1] + a[i + 2]) / 3;
-      const iris =
-        T.MathUtils.smoothstep(mid, 15, 70) *
-        (1 - T.MathUtils.smoothstep(mid, 145, 220));
-      a[i] *= 1 - 0.255 * iris;
-      a[i + 1] *= 1 - 0.19 * iris;
-      a[i + 2] *= 1 - 0.3 * iris;
-    }
+    if (brow) dyeBrow(a, tint);
+    else if (custom) dyeIris(a, image.width, image.height, settings.eyes);
+    else
+      for (let i = 0; i < a.length; i += 4) {
+        const mid = (a[i] + a[i + 1] + a[i + 2]) / 3;
+        const iris =
+          T.MathUtils.smoothstep(mid, 15, 70) *
+          (1 - T.MathUtils.smoothstep(mid, 145, 220));
+        a[i] *= 1 - 0.255 * iris;
+        a[i + 1] *= 1 - 0.19 * iris;
+        a[i + 2] *= 1 - 0.3 * iris;
+      }
     ctx.putImageData(pixels, 0, 0);
     const tex = new T.CanvasTexture(canvas);
     tex.flipY = original.flipY;
     tex.colorSpace = original.colorSpace;
     mesh.material.map = tex;
-    hero.iris = canvas;
+    tex.wrapS = original.wrapS;
+    tex.wrapT = original.wrapT;
+    tex.anisotropy = original.anisotropy;
+    if (brow) {
+      hero.browMap = canvas;
+      mesh.material.color.set(0xffffff);
+    } else hero.iris = canvas;
     original.dispose();
   });
 }

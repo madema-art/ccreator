@@ -1937,3 +1937,74 @@ body.lighting :is(#inspector, #motionPanel) {
 @media (max-width: 370px) {
   #switcher #find { font-size: 0; gap: 0; }
 }
+
+#inspector .faceColor {
+  padding: 13px 14px;
+  margin: 14px 0 16px;
+  border: 1px solid #33434b;
+  background: #11191f;
+  border-radius: 13px;
+}
+.colorHeading, .customDye {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.colorHeading span { color: var(--gold); font-size: 12px; }
+.irisColors, .browColors {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0,1fr));
+  margin: 10px 0;
+  gap: 5px;
+}
+.browColors { grid-template-columns: repeat(8,minmax(0,1fr)); }
+#inspector .faceColor :is(.irisColors,.browColors) button {
+  background: none;
+  min-width: 0;
+  width: 100%;
+  max-width: 47px;
+  aspect-ratio: 1;
+  justify-self: center;
+  padding: 3px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+}
+#inspector .faceColor .browColors button { padding: 2px; }
+#inspector .faceColor button:hover { border-color: #618983; }
+#inspector .faceColor button[aria-pressed="true"] { border-color: var(--gold); }
+.faceColor button span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-size: 426%;
+  background-position: 77% 23.5%;
+  box-shadow: inset 0 0 0 1px #ffffff29;
+}
+.irisColors .grayGreen { filter: brightness(.75) saturate(1.4); }
+#inspector .customDye label {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+#inspector .customDye input {
+  width: 38px;
+  height: 26px;
+  background: transparent;
+  border: 1px solid #51616a;
+  padding: 1px 3px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#inspector .customDye button {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #202931;
+  border: 1px solid #405059;
+  font-size: 12px;
+}

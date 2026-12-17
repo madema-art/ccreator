@@ -1,3 +1,4 @@
+import { colorPanel } from "./face-color.js";
 import { portraitPanel, jewelryFit, resetPortrait } from "./portrait-panel.js";
 import { dressPortrait } from "./finery.js";
 import { isLayered, startCut } from "./pixie-cuts.js";
@@ -435,9 +436,6 @@ const menus = {
   Skin: {
     skin: ["Texture", catalog.skins.map((x) => x.id)],
   },
-  Eyes: {
-    eyes: ["Iris color", ["gray_green", ...catalog.eyes.map((x) => x.id)]],
-  },
   Outfit: {
     outfit: [
       "Clothes",
@@ -819,6 +817,7 @@ function panel() {
     ({
       Face: "Face shape",
       Glutes: "Backside",
+      Jaw: "Chin & jowls",
       Hair: "Head hair",
       Skin: "Skin tone",
       Body: "Build",
@@ -877,6 +876,7 @@ function panel() {
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
       if (tab === "Face") shape(0);
       if (tab === "Brows") data.eyebrows = base.eyebrows;
+      if (tab === "Eyes") data.eyes = base.eyes;
       if (tab === "Facial hair") data.facialHair = "none";
     });
   if (tab === "Abdomen")
@@ -998,6 +998,16 @@ function panel() {
     );
   if (recipes[tab]) {
     featurePicker(aside, fields);
+  }
+  if (tab === "Brows")
+    kit.control(aside, data.portrait, "browSpacing", "Eyebrow spacing");
+  if (tab === "Eyes" || tab === "Brows") colorPanel(kit, data, tab === "Eyes");
+  const chin =
+    tab === "Jaw" ? fields.findIndex((f) => f.name === "Chin height") : -1;
+  if (chin >= 0) {
+    slider(fields[chin], chin, aside);
+    kit.control(aside, data.tissue, "Jowl fullness", "Jowl fullness");
+    kit.control(aside, data.tissue, "Jowl sag", "Jowl sag");
   }
   for (let [k, [name, options]] of Object.entries(menu)) {
     if (["hair", "outfit", "shoes"].includes(k)) {
@@ -1145,7 +1155,10 @@ function panel() {
     range.ondblclick = () => change(f.reset);
   }
   portraitPanel(tab, kit, data);
-  fields.forEach((f, i) => slider(f, i, i < visibleCount ? aside : details));
+  fields.forEach((f, i) => {
+    if (i === chin) return;
+    slider(f, i, i < visibleCount ? aside : details);
+  });
   if (fields.length > visibleCount) aside.append(details);
   let next = fields.length;
   for (const [label, rows] of Object.entries(advanced)) {
@@ -1211,7 +1224,8 @@ function panel() {
   const start = aside.querySelector(".faceStarts,.picker");
   if (start) {
     mode ??=
-      tab === "Face" || (tab === "Hair" && data.hair !== "none")
+      ["Face", "Eyes", "Jaw", "Brows"].includes(tab) ||
+      (tab === "Hair" && data.hair !== "none")
         ? "adjust"
         : "presets";
     const toggle = kit.el(aside, "div", null, "modes");

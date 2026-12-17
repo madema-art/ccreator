@@ -447,12 +447,21 @@ export async function bake(hero) {
       index: json.textures.push({ source }) - 1,
     };
   }
-  if (hero.iris) {
-    const eye = json.materials.find((m) => m.name === "Eyes");
-    const tex = json.textures[eye.pbrMetallicRoughness.baseColorTexture.index];
-    const bytes = await new Promise((resolve) => hero.iris.toBlob(resolve));
+  for (const [name, canvas] of [
+    ["Eyes", hero.iris],
+    ["Eyebrows", hero.browMap],
+  ]) {
+    if (!canvas) continue;
+    const pbr = json.materials.find(
+      (m) => m.name === name,
+    ).pbrMetallicRoughness;
+    if (name === "Eyebrows" && pbr.baseColorFactor)
+      pbr.baseColorFactor.fill(1, 0, 3);
+    const tex = json.textures[pbr.baseColorTexture.index];
+    const bytes = await new Promise((resolve) => canvas.toBlob(resolve));
     tex.source =
       json.images.push({
+        name: name + ".png",
         mimeType: "image/png",
         bufferView: append(new Uint8Array(await bytes.arrayBuffer())),
       }) - 1;

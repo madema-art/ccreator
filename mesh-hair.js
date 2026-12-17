@@ -44,14 +44,16 @@ function edit(hero, mesh, transform) {
   g.computeBoundingSphere();
   g.computeBoundingBox();
 }
-export function editFacialHair(hero, { tissue = {} }) {
+export function editFacialHair(hero, { tissue = {}, portrait = {} }) {
+  const gap = 2 * (portrait.browSpacing ?? 0.5) - 1;
   const value = (k) => 2 * (tissue[k] ?? 0.5) - 1;
   hero.scene.traverse((mesh) => {
     const name = mesh.material?.name;
     const tab = { Eyebrows: "Brows", Eyelashes: "Eyes", Beard: "Facial hair" }[
       name
     ];
-    if (!tab || !fineFields[tab].some(value)) return;
+    if (!tab || (!fineFields[tab].some(value) && !(tab === "Brows" && gap)))
+      return;
     const bounds = new Box3().setFromBufferAttribute(
       mesh.geometry.attributes.position,
     );
@@ -62,7 +64,11 @@ export function editFacialHair(hero, { tissue = {} }) {
       const t = (Math.abs(p.x - c.x) / size.x) * 2;
       if (tab === "Brows") {
         const u = MathUtils.clamp((t - 0.2) / 0.8, 0, 1);
-        const dx = 0.18 * (u - 0.5) * value("Brow length");
+        // Shift both inner ends together and taper the shift toward the
+        // temples. Follow the forehead curve as each end moves sideways.
+        const shift = gap * 0.077 * (1 - 0.8 * u);
+        const length = 0.18 * (u - 0.5) * value("Brow length");
+        const dx = gap ? Math.max(length + shift, 0.008 - t * 0.5) : length;
         p.x += sign * size.x * dx;
         p.z -= size.x * dx * t * 0.6;
         p.y +=

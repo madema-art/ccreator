@@ -64,6 +64,7 @@ export function validPortrait(p, a) {
   const hex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
   const fields = Object.assign({}, ...Object.values(portraitFields), {
     brows: 1,
+    browSpacing: 1,
   });
   const fit = Object.assign({}, ...Object.values(jewelFields), {
     decorated: 1,
@@ -92,6 +93,7 @@ export function resetPortrait(tab, d) {
     delete d.portrait[key];
   if (tab === "Brows") {
     delete d.portrait.brows;
+    delete d.portrait.browSpacing;
     delete d.portrait.browColor;
   }
   if (tab === "Jewelry") d.adornments = {};
@@ -124,19 +126,6 @@ export function portraitPanel(
       !!d.brows,
     );
     if (!d.brows) return;
-    const chips = el(box, "div", null, "chips");
-    for (const [name, color] of Object.entries({
-      Brown: "#674233",
-      Blonde: "#b08959",
-      Gray: "#837d79",
-    }))
-      button(
-        chips,
-        name,
-        () => change(() => (d.browColor = color)),
-        d.browColor === color,
-      );
-    control(box, d, "browColor", "Brow color", "#76503c", true);
   }
   for (const [k, title] of Object.entries(fields))
     control(

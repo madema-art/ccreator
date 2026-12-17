@@ -77,6 +77,9 @@ The feature list stays above your settings. Try **Presets** for a starting point
 
 In **Face → Presets**, each of these options is the second card in its own feature list. Pick one or combine them. They preserve colors, makeup and expression. Fine-tune each under **Adjust → Soft contours**.
 
+- **Character → Face → Brows** opens on **Adjust**. Use **Eyebrow spacing** to move the inner ends together or apart. At 50 the original gap is preserved. Pick a brow color independently of scalp hair or use **Default** to restore the style's own color. Both settings work with preset brows and individual hairs.
+- **Face → Eyes** has 12 iris swatches and a custom color picker. Custom colors preserve the pupils and whites. Brow and eye colors travel with the character and are baked into the GLB.
+- **Face → Jaw** starts with **Chin height**, **Jowl fullness** and **Jowl sag**. Adjust fullness for volume and sag for how low the lower cheeks hang.
 - **Eyes → Open hood** pairs an arched upper lid with a flatter lower rim and a slight difference in opening between the eyes. Adjust **Upper lid roll** and **Lower lid straightness** independently.
 - **Nose → Round wings** combines a rounded tip with full wings. Use **Nostril coverage** to adjust the front edge.
 - **Mouth → Soft smile** has a shallow bow and fuller lower lip with gently lifted corners. **Lip taper** controls how the lips narrow toward the corners.

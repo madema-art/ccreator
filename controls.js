@@ -90,6 +90,9 @@ export function anatomyPanel(tab, { section, control, root, el }, data) {
         : section(region, !i && ["Distribution", "Arms", "Legs"].includes(tab));
     if (parent === root)
       el(root, "h3", tab === "Shoulders" ? "Skeletal frame" : "Contour");
-    for (const key in anatomy[region]) control(parent, data.tissue, key, key);
+    for (const key in anatomy[region]) {
+      if (tab === "Jaw" && key.startsWith("Jowl ")) continue;
+      control(parent, data.tissue, key, key);
+    }
   });
 }

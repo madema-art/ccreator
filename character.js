@@ -1,3 +1,4 @@
+import { customIris } from "./face-color.js";
 import { salon } from "./salon.js";
 import { dress } from "./wardrobe.js";
 import { defaults, beards } from "./shaping.js";
@@ -38,7 +39,7 @@ export function buildParams(data, catalog) {
   for (const k in defaults) delete p[k];
   dress(p);
   if (portrait?.brows) p.eyebrows = "none";
-  if (p.eyes === "gray_green") p.eyes = "grey";
+  if (p.eyes === "gray_green" || customIris(p.eyes)) p.eyes = "grey";
   if (Object.hasOwn(salon, p.hair)) p.hair = "none";
   if (p.hairTint && p.hairTint !== "#ffffff") p.hairColor = p.hairTint;
   if (p.breastSize != null) p.breastSize = clamp(p.breastSize);

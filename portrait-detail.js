@@ -8,6 +8,7 @@ export function paintArch(ctx, d, line, side, shave) {
     taper = 0.5,
     browColor = "#76503c",
     browGray = 0.1,
+    browSpacing = 0.5,
   } = d;
   let state = side === 1 ? 776 : 216;
   const rand = () =>
@@ -16,11 +17,12 @@ export function paintArch(ctx, d, line, side, shave) {
     171 - (7 + 21 * arch) * Math.sin(Math.PI * t * 0.91) + 12 * t * t;
   for (let i = 0; i < 50 + 240 * density; i++) {
     const t = rand(),
-      x = 34 + t * 87;
+      root = 34 + t * 87,
+      x = root + (browSpacing - 0.5) * 44 * (1 - 0.8 * t);
     if (
       (shave === "slit" || shave === "double-slit") &&
-      (Math.abs(x - 98) < 3 ||
-        (shave === "double-slit" && Math.abs(x - 107) < 3))
+      (Math.abs(root - 98) < 3 ||
+        (shave === "double-slit" && Math.abs(root - 107) < 3))
     )
       continue;
     const width = (0.37 + 0.63 * Math.min(1, t * 12)) * (1 - taper * t * t);

@@ -194,8 +194,8 @@ export function toolIndex() {
             "Texture",
             ...Object.values(details).flat(),
           ],
-          Eyes: ["Iris color"],
-          Brows: ["Brow grooming"],
+          Eyes: ["Eye color"],
+          Brows: ["Eyebrow spacing", "Eyebrow color", "Brow grooming"],
           Makeup: [
             ...Object.keys(makeupLooks),
             "Lash style",
@@ -248,6 +248,16 @@ export function toolIndex() {
           aliases =
             "areola areala areolas nipple " +
             (n.startsWith("Both") ? "position" : "");
+        if (n === "Eye color")
+          aliases = "eyes iris color colour hue custom eye picker";
+        if (n === "Eyebrow spacing")
+          aliases = "brows eyebrows spacing distance gap separation apart";
+        if (n === "Eyebrow color")
+          aliases = "brows eyebrows color colour tint custom dye";
+        if (n.startsWith("Jowl "))
+          aliases = "jowls jowel jowels lower cheeks jawline";
+        if (n === "Chin height" && tab === "Face") continue;
+        if (n.startsWith("Jowl ") && tab === "Distribution") continue;
         if (n === "Bare Minimum")
           aliases =
             "base layers micro set bikini top bottom transparency minimal";
