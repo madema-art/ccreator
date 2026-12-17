@@ -1,7 +1,7 @@
 import { braPattern, bustAnchor } from "./foundation.js";
 import { briefCut } from "./fit.js";
 import { nightiePanel, waist } from "./nightie.js";
-import { nightie, selection } from "./intimates.js";
+import { nightie, pieces, selection } from "./intimates.js";
 
 const tau = 2 * Math.PI;
 const clamp = (n) => Math.max(0, Math.min(1, n));
@@ -14,7 +14,11 @@ export function dye(item) {
   return {
     ...item,
     main,
-    edge: item.trim ? rgb(item.trim) : main.map((x) => x * 0.76 + 42),
+    edge: item.nightie
+      ? main
+      : item.trim
+        ? rgb(item.trim)
+        : main.map((x) => x * 0.76 + 42),
   };
 }
 // A repeating tile in body space keeps the motifs continuous across UV islands.
@@ -158,17 +162,14 @@ export function knit(
   function sewNightie(side, t, z, arm) {
     const panel = nightiePanel(side, t, z, arm);
     if (!panel) return;
-    if (panel.bind) return paint(slip, true, "Satin", slip.opacity);
-    if (panel.lining) paint(slip, false, "Solid", slip.opacity * panel.lining);
-    paint(slip, false, slip.fabric, slip.opacity * (t < waist ? 0.32 : 1));
-    if (panel.lace) {
-      paint(
-        slip,
-        true,
-        "Lace",
-        clamp(weave("Lace", u, v)) * 0.87 * slip.opacity,
-      );
+    if (panel.bind) return paint(slip, true, "Solid");
+    // The lining is part of the garment. Fade it out below the standard
+    // chiffon opacity and keep the waist and free hem sheer.
+    if (panel.lining) {
+      const backing = clamp(slip.opacity / pieces.blushNightie.opacity);
+      paint(slip, false, "Solid", backing * panel.lining);
     }
+    paint(slip, false, slip.fabric, slip.opacity * (t < waist ? 0.32 : 1));
   }
   function stitch(pixel, x, y, z, arm, X, Y, Z, leg) {
     const t = y - hip,

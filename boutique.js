@@ -269,14 +269,15 @@ export function boutique(ui, data, redraw) {
     else if (item.pantyhose) hoseOptions(ui, editor, finish, data);
     else {
       select(ui, editor, "Fabric", textiles, finish, "fabric", item.fabric);
-      control(
-        editor,
-        finish,
-        "trim",
-        "Trim color",
-        item.trim ?? finish.color ?? item.color,
-        true,
-      );
+      if (!item.nightie)
+        control(
+          editor,
+          finish,
+          "trim",
+          "Trim color",
+          item.trim ?? finish.color ?? item.color,
+          true,
+        );
       control(
         editor,
         finish,
@@ -291,7 +292,7 @@ export function boutique(ui, data, redraw) {
       el(
         editor,
         "p",
-        "Wear on its own for natural movement. Transparency includes the embroidered panels.",
+        "One color covers the straps, bodice and hem. Wear alone or layer with stockings.",
       );
     if (item.fittedCup) {
       const patch = item.id === "pasties";

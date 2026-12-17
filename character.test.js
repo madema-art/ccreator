@@ -1073,7 +1073,7 @@ test("Blush nightie removes support and default underwear without changing the c
   assert(!params.underwear);
   assert.deepEqual(basePieces(data), {});
   const fit = basicFit(data, params);
-  assert(fit.removeTop && fit.removeBottom && fit.matte);
+  assert(fit.removeTop && fit.removeBottom && !fit.matte);
   assert.equal(fittedBrief(data, params), undefined);
   assert.equal(selection(data, "slip").fabric, "Chiffon");
   data.layers.finishes = {
@@ -4037,7 +4037,44 @@ test("clear one-piece garments only keep selected underwear", () => {
   }
 });
 
-import { knit } from "./fabric.js";
+import { dye, knit } from "./fabric.js";
+test("all standalone babydolls retain studio skin at their standard opacity", () => {
+  const base = { ...initial, weight: 1.6, outfit: "none", layers: {} };
+  for (const { id, slot } of Object.values(lingerie)) {
+    if (slot !== "slip") continue;
+    const data = structuredClone(base);
+    wear(data, [id]);
+    const saved = unpack(preset(data, id), base).data;
+    const fit = () => basicFit(saved, buildParams(saved, catalog));
+    assert.deepEqual(saved.layers.lingerie, { slip: id });
+    assert(fit().removeTop && fit().removeBottom && !fit().matte, id);
+    saved.layers.solo = "slip";
+    assert(!fit().matte, id);
+    saved.layers.finishes = { [id]: { opacity: 0 } };
+    assert(fit().matte, id);
+  }
+});
+test("Blush uses one dye even for a saved contrasting trim, other slips still allow trim", () => {
+  const d = {
+    ...initial,
+    outfit: "none",
+    layers: {
+      finishes: {
+        blushNightie: { trim: "#ffffff" },
+        bell: { trim: "#123456" },
+      },
+    },
+  };
+  wear(d, ["blushNightie"]);
+  const item = () => dye(selection(d, "slip"));
+  assert.deepEqual(item().main, [255, 195, 218]);
+  assert.deepEqual(item().edge, item().main);
+  d.layers.finishes.blushNightie.color = "#dd7799";
+  assert.deepEqual(item().edge, [221, 119, 153]);
+  assert.equal(d.layers.finishes.blushNightie.trim, "#ffffff");
+  wear(d, ["bell"]);
+  assert.deepEqual(item().edge, [18, 52, 86]);
+});
 test("composited brief, gusset and nightie lose all pigment when clear", (t) => {
   const old = globalThis.document;
   t.after(() => {
@@ -4097,6 +4134,17 @@ test("composited brief, gusset and nightie lose all pigment when clear", (t) => 
   wear(d, ["blushNightie"], true);
   assert.equal(sample(0.06, 0.69, 0.11), 0);
   assert.equal(sample(0.072, 0.785, 0.04), 0);
+  d.layers.finishes.blushNightie.opacity = lingerie.blushNightie.opacity;
+  d.layers.finishes.blushNightie.trim = "#ffffff";
+  for (const xyz of [
+    [0.06, 0.69, 0.11],
+    [0.04, 0.47, 0.05],
+    [0.072, 0.785, 0.04],
+    [0.065, 0.61, 0.08],
+  ]) {
+    assert(sample(...xyz) > 0);
+    assert.deepEqual([...pixels.slice(0, 3)], [255, 195, 218]);
+  }
   d.layers.finishes.blushNightie.opacity = 1;
   assert.equal(sample(0.072, 0.785, 0.04), 255);
 });
@@ -4253,7 +4301,7 @@ test("Blush nightie and Vintage pantyhose keep regular skin in either order and 
     assert(fit().matte);
     delete saved.layers.hideslip;
     saved.layers.solo = "slip";
-    assert(fit().matte);
+    assert(!fit().matte);
     delete saved.layers.solo;
     saved.layers.finishes = { blushNightie: { opacity: 0 } };
     assert(fit().matte);

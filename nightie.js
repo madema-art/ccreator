@@ -1,5 +1,5 @@
 // Cut in fractions of standing height before the body is reshaped.
-// This keeps the embroidered edges attached to their original landmarks.
+// This keeps the fitted edges attached to their original landmarks.
 const ramp = (x) => {
   const a = Math.min(1, Math.max(0, x));
   return a * a * (3 - 2 * a);
@@ -22,13 +22,9 @@ export function nightiePanel(side, t, z, arm) {
   if (edge < 0) return { bind: true };
   const yoke = t - waist;
   if (edge < 0.003 || Math.abs(yoke) < 0.002) return { bind: true };
-  const lace = edge < 0.026 || (yoke > 0.002 && yoke < 0.02);
-  // Narrow embroidered gores sweep down from the side of the neckline.
-  const seam = Math.abs(side - 0.095 + 0.024 * Math.cos(14 * yoke));
-  const inset = seam < 0.009 && t > waist && front > 0.6;
   // The backing softens into chiffon toward the waist and below the seat.
   const bust =
     front * ramp((yoke - 0.005) / 0.05) * ramp((edge + 0.001) / 0.019);
   const skirt = ramp((0.081 - t) / 0.07) * ramp((t - hem) / 0.035);
-  return { lace: lace || inset, lining: Math.max(bust, skirt) };
+  return { lining: Math.max(bust, skirt) };
 }

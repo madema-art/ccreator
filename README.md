@@ -139,9 +139,9 @@ Choose **Topless** in **Clothing → Looks → Base layers** or **Body → Breas
 
 **Clothing** has complete looks, a **Wardrobe** for combining separates, and **Shoes**. Selecting a complete look replaces the current separates. Dresses occupy the top and bottom slots. Use Hide, Solo and Show to inspect the fit. **Jewelry** supports simultaneous accessories. Larger builds get additional clearance around the waist and seat on supported separates. Tiled fabrics repeat as panels grow. Fitted briefs use the body surface, and babydoll hems follow the preview stance. Extreme settings can still stretch or intersect garments. Review the exported result in your target engine.
 
-**Clothing → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. Color, trim, fabric and transparency are editable. The embroidery and panels fade with the fabric. The lace hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
+**Clothing → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. The straps, bodice and hem share one light pink dye with no contrasting trim or added lace. You can still change the color, fabric and transparency. The hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
 
-Pair **Blush nightie** with **Vintage pantyhose** in either order. The default combination keeps the regular studio skin material without requiring a bra or briefs. A hidden nightie, chiffon sheerer than the original lining or a reduced gusset without briefs can still use the stylized preview.
+Babydolls worn alone keep the regular studio skin at their default opacity. A matching lining covers the bust and hips. You can also pair **Blush nightie** with **Vintage pantyhose** in either order without requiring a bra or briefs. A hidden nightie, chiffon sheerer than the original lining or a reduced gusset without briefs can still use the stylized preview.
 
 ### Vintage pantyhose
 

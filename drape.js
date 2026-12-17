@@ -13,13 +13,11 @@ function cloth(item, repeats, length) {
     for (let x = 0; x < 512; x++) {
       const u = (repeats * x) / 512,
         v = (length * y) / 512;
-      const scallop = item.nightie ? 6 * (1 - Math.cos(2 * Math.PI * u)) : 0;
       const edge =
-        (!item.nightie && y < 14) ||
         y > 506 ||
-        Math.abs(y - 475 + scallop) < 2 ||
+        (!item.nightie && (y < 14 || Math.abs(y - 475) < 2)) ||
         (item.split && (x < 3 || x > 508));
-      const lace = y > 475 - scallop && !edge;
+      const lace = !item.nightie && y > 475 && !edge;
       const color = edge ? item.edge : item.main;
       const a = edge ? 1 : weave(lace ? "Lace" : item.fabric, u, v);
       const pixel = (y * 512 + x) * 4;
@@ -29,7 +27,7 @@ function cloth(item, repeats, length) {
         // A double layer sweeps across the hip and thins toward the hem.
         const bias = Math.sin((Math.PI * y) / 512) ** 2;
         const seam = Math.min(1, y / 64);
-        density = edge ? 1 : lace ? 0.85 : (1 + 0.52 * bias) * seam;
+        density = edge ? 1 : (1 + 0.52 * bias) * seam;
       }
       img.data[pixel + 3] = 255 * a * density;
     }

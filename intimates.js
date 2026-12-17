@@ -366,7 +366,6 @@ group("slip", [
     {
       nightie: true,
       color: "#ffc3da",
-      trim: "#ffe3ed",
       hem: 0.365,
       flare: 0.026,
       folds: 16,
@@ -561,7 +560,14 @@ export function chestSupport(data, params) {
 export function nightie(data, params) {
   if (params.top !== "bikini_top" || params.bottom !== "bikini_bottom") return;
   const slip = selection(data, "slip");
-  if (slip?.nightie) return slip;
+  // Other babydolls are an overskirt in coordinated sets. When worn
+  // alone, give them a matching sewn bodice instead of template underwear.
+  if (
+    slip &&
+    (slip.nightie ||
+      !["bra", "brief", "body"].some((slot) => selection(data, slot)))
+  )
+    return slip;
 }
 export function heelStyle(data) {
   if (

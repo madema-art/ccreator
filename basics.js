@@ -88,16 +88,16 @@ export function basicFit(settings, params) {
     bare ||
     !!settings.layers?.topless ||
     !!upper;
-  // The sewn bodice and the stockings are a complete outfit even
-  // without Ara's template cups. Check the effective visible panels so
-  // hidden layers or a removed lining don't count as coverage.
-  const slip = stockings && nightie(settings, params);
+  // The lined babydoll is a complete outfit on its own. Only check the
+  // hosiery insert when the user actually wears pantyhose underneath.
+  const slip = nightie(settings, params);
   const lined =
     slip &&
     slip.opacity >= pieces.blushNightie.opacity &&
-    hose.opacity > 0 &&
-    (brief?.opacity === 1 ||
-      hose.gussetOpacity >= pieces.vintage.gussetOpacity);
+    (!stockings ||
+      (hose.opacity > 0 &&
+        (brief?.opacity === 1 ||
+          hose.gussetOpacity >= pieces.vintage.gussetOpacity)));
   const sheer =
     upper?.opacity < 1 ||
     lower?.opacity < 1 ||
