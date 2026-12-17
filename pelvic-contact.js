@@ -137,3 +137,30 @@ export function supportWeights(q, legs, hip, load) {
   q.weights = top.map(([j, w]) => [j, w / sum]);
   q.rebound = true;
 }
+
+// Scale the combined silhouette once, after contact fitting. A local
+// reduction in the welded chart follows the pad through bends. Neither the
+// overhanging belly nor opposite thigh vertices share this chart region.
+export function upperMoundSize(settings, apron) {
+  const tissue = settings.tissue;
+  const reduction = 1 - clamp(tissue?.["Upper mound size"] ?? 1);
+  if (!reduction) return;
+  const mass = Math.max(apron, ease(((settings.weight ?? 0.5) - 0.68) / 1.12));
+  const width = 0.036 + 0.019 * (tissue?.["Mons width"] ?? 0.5) + 0.005 * mass;
+  const fullness = tissue?.["Mons fullness"] ?? 0.5;
+  const projection = tissue?.["Mons projection"] ?? 0.5;
+  const scale = reduction * (1 - 0.65 * (settings.gender ?? 0));
+  const lift =
+    scale * (0.003 + 0.013 * mass + 0.012 * fullness + 0.006 * projection);
+  const inset = scale * (0.002 + 0.004 * mass + 0.005 * projection);
+  return (q, H) => {
+    if (q.depth == null || !q.fade) return;
+    const t = q.depth;
+    const side = ease((width - Math.abs(q.spread)) / (0.88 * width));
+    const blend =
+      q.fade * side * ease((t - 0.012) / 0.046) * ease((0.111 - t) / 0.036);
+    if (!blend) return;
+    q.p.y += H * blend * lift;
+    q.p.z -= H * blend * inset;
+  };
+}

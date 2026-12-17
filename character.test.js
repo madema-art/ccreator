@@ -1859,7 +1859,12 @@ test("find includes every region, individual controls and deep refinements", () 
     index.some((i) => i.title === "Feathered Pixie" && i.action === "cut"),
   );
   assert.equal(index.filter((i) => i.action === "page").length, 27);
-  for (const title of ["Mons fullness", "Mons width", "Mons projection"]) {
+  for (const title of [
+    "Upper mound size",
+    "Mons fullness",
+    "Mons width",
+    "Mons projection",
+  ]) {
     const matches = index.filter((i) => i.title === title);
     assert.deepEqual(
       matches.map((i) => i.tab),
@@ -3299,7 +3304,11 @@ test("Floor poses use stance width and keep measured focus points in world space
   }
 });
 
-import { pelvicContact, supportWeights } from "./pelvic-contact.js";
+import {
+  pelvicContact,
+  supportWeights,
+  upperMoundSize,
+} from "./pelvic-contact.js";
 
 function padSample(tissue, depth = 0.056, spread = 0, weight = 1.8, h = 1) {
   const point = (s, y, z, t) => ({
@@ -3403,4 +3412,59 @@ test("the apron stays with the hips while the outer thigh keeps its leg weights"
   assert(Math.abs(sample(0).get(0) - 0.8) < 1e-6);
   assert(sample(0.044).get(0) > 0 && sample(0.044).get(0) < 0.8);
   assert.equal(sample(0.14).get(1), 0.6);
+});
+
+test("upper mound size reduces the finished profile without changing the original maximum", () => {
+  const tissue = {
+    "Mons fullness": 0.57,
+    "Mons width": 0.8,
+    "Mons projection": 0.62,
+    "Lower mound fullness": 0.17,
+    "Lower mound width": 0.5,
+    "Lower mound projection": 0.53,
+  };
+  const original = { weight: 1.78, tissue };
+  assert.equal(upperMoundSize(original, 1), undefined);
+  const resized = (size) =>
+    upperMoundSize(
+      { ...original, tissue: { ...tissue, "Upper mound size": size } },
+      1,
+    );
+  assert.equal(resized(1), undefined);
+  function delta(size, t = 0.056, x = 0, h = 1) {
+    const q = { depth: t, spread: x, fade: 1, p: new Vector3() };
+    resized(size)?.(q, h);
+    return q.p.divideScalar(h);
+  }
+  const min = delta(0);
+  assert(min.y > 0.02 && min.z < -0.005);
+  assert.equal(min.x, 0);
+  for (let i = 0; i <= 100; i++) {
+    const v = delta(i / 100);
+    assert(v.distanceTo(min.clone().multiplyScalar(1 - i / 100)) < 1e-9);
+  }
+  assert(
+    delta(0.25, 0.048, -0.016, 1.7).distanceTo(delta(0.25, 0.048, 0.016)) <
+      1e-9,
+  );
+  // Blend through the junction to avoid a ledge and stop before the perineum.
+  assert(delta(0, 0.089).length() < min.length() * 0.7);
+  assert(delta(0, 0.102).length() < min.length() * 0.2);
+  for (const t of [0.002, 0.111, 0.134, undefined]) {
+    const q = { depth: t, spread: 0, fade: 1, p: new Vector3() };
+    resized(0)(q, 1);
+    assert.equal(q.p.length(), 0);
+  }
+  assert.equal(delta(0, 0.055, 0.065).length(), 0);
+});
+
+test("upper mound size survives save and only opts into fitted briefs when reduced", () => {
+  const base = { ...initial, weight: 0.5, tissue: {} };
+  const params = { bottom: "bikini_bottom" };
+  for (const size of [1, 0.75, 0]) {
+    const edited = { ...base, tissue: { "Upper mound size": size } };
+    const saved = unpack(preset(edited, "Upper"), base).data;
+    assert.deepEqual(saved, edited);
+    assert.equal(Boolean(fittedBrief(saved, params)), size < 1);
+  }
 });

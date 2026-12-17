@@ -16,6 +16,7 @@ export function fittedBrief(data, params) {
   const slip = selection(data, "slip"),
     body = selection(data, "body");
   if (
+    (data.tissue?.["Upper mound size"] ?? 1) === 1 &&
     !customRegions(data.tissue) &&
     !moundLift(data.tissue) &&
     !slip &&

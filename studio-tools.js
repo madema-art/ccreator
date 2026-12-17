@@ -196,7 +196,10 @@ export function toolIndex() {
         if (tab === "Distribution" && n.startsWith("Mons ")) continue;
         let aliases = "";
         if (/^Clitor(is|al) /.test(n)) aliases = "clitoris clitorus clitoral";
-        if (n.startsWith("Mons ")) aliases = "mons pubis pubic mound";
+        if (n.startsWith("Mons "))
+          aliases = "mons pubis pubic mound upper mound";
+        if (n === "Upper mound size")
+          aliases = "pubic mound mons pubis reduce prominence overall";
         add(n, "focus", aliases);
       }
       if (sculptedShapes[tab])

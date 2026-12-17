@@ -100,7 +100,12 @@ export function stanceRig(hero) {
 }
 
 const pelvisSections = {
-  "Mons pubis": ["Mons fullness", "Mons width", "Mons projection"],
+  "Mons pubis": [
+    "Upper mound size",
+    "Mons fullness",
+    "Mons width",
+    "Mons projection",
+  ],
   ...tissueRegions,
   "Pelvis & upper thighs": [
     "Pelvic contour",
@@ -119,7 +124,7 @@ export function pelvisPanel(
   const actions = el(root, "div", null, "chips");
   button(actions, "Edit mound", () => {
     focus("mound");
-    fullness.focus({ preventScroll: true });
+    size.focus({ preventScroll: true });
     heading.scrollIntoView({ block: "nearest" });
   });
   button(actions, "Rounded mound", () =>
@@ -138,11 +143,11 @@ export function pelvisPanel(
   el(
     root,
     "p",
-    "The fat pad below the belly fold. Fullness adds volume, width spreads it sideways and projection brings it forward.",
+    "Lower the size to reduce the pad below the belly fold. Double-click to restore 100. Fine-tune the shape with fullness, width and projection.",
   );
-  const [fullness] = pelvisSections["Mons pubis"].map((k) =>
-    control(root, data.tissue, k, k),
-  );
+  const [master, ...shape] = pelvisSections["Mons pubis"];
+  const size = control(root, data.tissue, master, master, 1);
+  for (const k of shape) control(root, data.tissue, k, k);
   for (const [title, fields] of Object.entries(tissueRegions)) {
     const box = section(title);
     if (title === "Labia")

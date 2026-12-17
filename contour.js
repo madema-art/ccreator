@@ -1,4 +1,8 @@
-import { pelvicContact, supportWeights } from "./pelvic-contact.js";
+import {
+  pelvicContact,
+  supportWeights,
+  upperMoundSize,
+} from "./pelvic-contact.js";
 import {
   coveredDetails,
   coveredProfile,
@@ -294,8 +298,10 @@ export function refinePelvis(hero, settings, source) {
       if (v.depth == null) continue;
       v.p.y -= H * v.fade * local(v.spread, v.depth);
     }
+  if (contact) for (const q of points) contact(q);
+  const resize = upperMoundSize(settings, apron);
+  if (resize) for (const q of points) resize(q, H);
   if (contact) {
-    for (const q of points) contact(q);
     const patch = points.filter((q) => q.pressure && q.neighbors.size);
     for (let step = 0; step < 8; step++) {
       for (const q of patch) {
