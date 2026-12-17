@@ -259,7 +259,7 @@ function shapeKey(settings = fittingSettings(data)) {
   const finish = shape.layers?.finishes?.liquid;
   if (finish) {
     // Dye and polish change the material only. Tension reshapes the seam.
-    const { color, shine, ...rest } = finish;
+    const { color, shine, opacity, ...rest } = finish;
     shape.layers = {
       ...shape.layers,
       finishes: { ...shape.layers.finishes, liquid: rest },

@@ -19,16 +19,25 @@ export function ui(root, { remember, sync, change }) {
     el(box, "summary", label);
     return box;
   }
-  function control(parent, obj, key, name, initial = 0.5, color = false) {
+  function control(
+    parent,
+    obj,
+    key,
+    name,
+    initial = 0.5,
+    color = false,
+    reverse = false,
+  ) {
     const label = el(parent, "label", name),
       output = el(label, "output");
     const input = el(color ? label : parent, "input");
     input.type = color ? "color" : "range";
     input.setAttribute("aria-label", name);
+    const scale = (value) => (reverse ? 1 - value : value);
     const paint = () => {
       input.value = color
         ? (obj[key] ?? initial)
-        : Math.round((obj[key] ?? initial) * 100);
+        : Math.round(scale(obj[key] ?? initial) * 100);
       if (!color) {
         output.value = input.value;
         input.style.setProperty("--x", input.value + "%");
@@ -39,7 +48,7 @@ export function ui(root, { remember, sync, change }) {
     input.oninput = () => {
       if (first) remember();
       first = false;
-      obj[key] = color ? input.value : input.value / 100;
+      obj[key] = color ? input.value : scale(input.value / 100);
       paint();
       sync();
     };

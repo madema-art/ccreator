@@ -2807,3 +2807,91 @@ test("Music library scans subfolders in natural order and only reads names", asy
   );
   assert.deepEqual((await scanMusic(dir, () => true)).tracks, []);
 });
+
+test("A low abdominal fold stays on the pelvis and off the pole through spins and inversions", () => {
+  const { hero, body } = fittedHero(1.65);
+  const h = hero.height,
+    geo = body.geometry;
+  const { position, skinIndex, skinWeight } = geo.attributes;
+  // Start with the low fold assigned to the thigh just like the source rig.
+  position.setXYZ(0, 0, 0.401 * h, 0.288 * h);
+  const rig = motionRig(hero, true);
+  const surface = motionSurface(hero, []);
+  assert.equal(geo.attributes.contactWeights.getX(0), 0);
+  assert.equal(geo.attributes.contactWeights.getX(4), 1);
+  for (const name of Object.keys(clips)) {
+    for (let j = 0; j < 8; j++) {
+      const pose = sequence(name, j / 8, 1);
+      rig.apply(pose);
+      hero.scene.updateMatrixWorld(true);
+      const v = new Vector3().fromBufferAttribute(position, 0);
+      body.applyBoneTransform(0, v).applyMatrix4(body.matrixWorld);
+      assert(Math.hypot(v.x, v.z) > 0.014 * h, name);
+      assert(v.dot(contactProfile(hero).normal) > 0.014 * h, name);
+    }
+  }
+  surface.dispose();
+  rig.reset();
+  assert.equal(geo.attributes.skinIndex, skinIndex);
+  assert.equal(geo.attributes.skinWeight, skinWeight);
+});
+test("Liquid Gloss validates its cut, keeps both sleeve options and saves transparency", () => {
+  const base = { ...initial, layers: {}, outfit: "none", shoes: "none" };
+  const data = structuredClone(base);
+  wear(data, ["liquid"]);
+  for (const cut of ["strapless", "long sleeves"]) {
+    data.layers.finishes = { liquid: { cut, opacity: 0.24 } };
+    const item = liquidSuit(unpack(preset(data, "Test"), base).data);
+    assert.equal(item.cut, cut);
+    assert.equal(item.opacity, 0.24);
+  }
+  data.layers.finishes.liquid.cut = "invalid";
+  assert.throws(() => unpack(preset(data, "Test"), base));
+});
+test("Strapless panels exclude the upper arm and keep the bust", () => {
+  function panels(cut) {
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute(
+        [
+          0.03, 0.7, 0.12, 0.05, 0.7, 0.12, 0.06, 0.69, 0.12, 0.17, 0.695, 0,
+          0.18, 0.7, 0, 0.17, 0.7, 0.01,
+        ],
+        3,
+      ),
+    );
+    geometry.setAttribute(
+      "skinIndex",
+      new Uint16BufferAttribute(
+        [1, 1, 1, 2, 2, 2].flatMap((i) => [i, 0, 0, 0]),
+        4,
+      ),
+    );
+    geometry.setAttribute(
+      "skinWeight",
+      new Float32BufferAttribute(Array(6).fill([1, 0, 0, 0]).flat(), 4),
+    );
+    geometry.setIndex([0, 1, 2, 3, 4, 5]);
+    const bones = [
+      "Neck",
+      "Spine2",
+      "LeftArm",
+      "LeftHand",
+      "LeftForeArm",
+      "LeftFoot",
+      "RightHand",
+      "RightForeArm",
+      "RightFoot",
+    ].map((name) => Object.assign(new Bone(), { name }));
+    bones[0].position.y = 0.85;
+    return splitSuit(
+      { geometry, skeleton: { bones }, worldToLocal: (v) => v },
+      1,
+      blendWeights,
+      cut,
+    );
+  }
+  assert.deepEqual(panels("strapless"), { skin: [3, 4, 5], fabric: [0, 1, 2] });
+  assert.equal(panels("long sleeves").fabric.length, 6);
+});

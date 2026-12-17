@@ -67,6 +67,8 @@ export function contactProfile(hero) {
     ["Head", 0.918, 0.059],
   ].map(([name, y, r]) => ({ name, y: y * h, r: r * h, x: [], z: [] }));
   const groups = bones.map((b) => limbIndex(b.name));
+  const outline = outlineBuilder(h, bones, boneInverses, groups);
+  const measured = new Set();
   const v = new Vector3(),
     d = new Vector3();
   hero.scene.traverse((mesh) => {
@@ -78,14 +80,16 @@ export function contactProfile(hero) {
     )
       return;
     const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
-    if (!skinIndex || !skinWeight) return;
-    for (let i = 0; i < position.count; i += 2) {
+    if (!skinIndex || !skinWeight || measured.has(position)) return;
+    measured.add(position);
+    for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
       let k = 0;
       for (let j = 1; j < 4; j++)
         if (skinWeight.getComponent(i, j) > skinWeight.getComponent(i, k))
           k = j;
       const owner = groups[skinIndex.getComponent(i, k)];
+      outline.record(v, owner, i, skinIndex, skinWeight);
       if (owner >= 0) {
         if (mesh !== skin) continue;
         for (let j = owner * 2; j < owner * 2 + 2; j++) {
@@ -141,6 +145,9 @@ export function contactProfile(hero) {
   });
   const profile = {
     rig,
+    outline: outline.finish(),
+    normal: new Vector3(),
+    hipInverse: boneInverses[bones.indexOf(rig.Hips)],
     core,
     radii,
     frontDistance: anterior[0].distanceTo(anterior[1]),
@@ -150,26 +157,91 @@ export function contactProfile(hero) {
   return profile;
 }
 
-// Keep the trunk on its authored side even if a fold would otherwise cross
-// the axis. Solve before foot and hand IK, so planted targets stay fixed.
-export function poleClearance(core, translation, hip, h) {
-  const out = new Vector3(hip.x, 0, hip.z).normalize();
-  let required = 0;
-  for (const { bone, radius, left, right } of core) {
-    bone.updateWorldMatrix(true, false);
-    const a = left.clone().applyMatrix4(bone.matrixWorld).add(translation);
-    const b = right.clone().applyMatrix4(bone.matrixWorld).add(translation);
-    const r = radius * 0.94 + h * poleFraction;
-    for (const p of [a, b, a.clone().lerp(b, 0.5)]) {
-      const across = Math.abs(p.x * out.z - p.z * out.x);
-      // Smooth the tangent boundary instead of snapping to a new branch.
-      const move =
-        (Math.sqrt(Math.max(0, r * r - across * across)) - p.dot(out)) *
-        (1 - MathUtils.smoothstep(across, 0.86 * r, r));
-      required = Math.max(required, move);
+// Sample the outer outline, including the underside of the apron. A single
+// circumference at the hip misses the front lip and the sides of a deep fold.
+// Use torso bones only so contact doesn't depend on last frame's leg pose.
+function outlineBuilder(h, bones, inverses, groups) {
+  const rings = new Map(),
+    hips = bones.findIndex((b) => b.name === "Hips");
+  const directions = Array.from({ length: 24 }, (_, j) => [
+    Math.cos((j * Math.PI) / 12),
+    Math.sin((j * Math.PI) / 12),
+  ]);
+  function record(v, owner, i, joints, weights) {
+    if (owner >= 2 || v.y < 0.27 * h || v.y > 1.04 * h) return;
+    if (owner >= 0 && (v.z < 0.14 * h || v.y < 0.33 * h)) return;
+    const layer = Math.floor((48 * v.y) / h);
+    if (!rings.has(layer)) rings.set(layer, []);
+    const ring = rings.get(layer);
+    let sample;
+    for (let k = 0; k < directions.length; k++) {
+      const [x, z] = directions[k];
+      const r = x * v.x + z * v.z;
+      if (ring[k] && ring[k].r >= r) continue;
+      if (!sample) {
+        sample = { links: [], point: new Vector3() };
+        for (let j = 0; j < 4; j++) {
+          const weight = weights.getComponent(i, j);
+          if (!weight) continue;
+          let index = joints.getComponent(i, j);
+          if (groups[index] >= 0) index = hips;
+          sample.links.push({
+            bone: bones[index],
+            p: v.clone().applyMatrix4(inverses[index]),
+            weight,
+          });
+        }
+      }
+      ring[k] = { sample, r };
     }
   }
-  return out.multiplyScalar(required);
+  function finish() {
+    return [...new Set([...rings.values()].flat().map((e) => e.sample))];
+  }
+  return { record, finish };
+}
+
+// Find a separating plane for the whole posed silhouette. Compare several
+// nearby directions to let the pole slide around a convex flank. A continuous
+// weighted direction avoids jumping between the two sides on a symmetric pose.
+export function poleClearance(fit, translation, hip, h) {
+  const { outline, normal, rig } = fit;
+  const direction = new Vector3(hip.x, 0, hip.z).normalize();
+  if (!direction.lengthSq()) direction.set(1, 0, 0);
+  if (!outline.length) return normal.setScalar(0);
+  const temp = new Vector3();
+  rig.Hips.updateWorldMatrix(true, true);
+  for (const { point, links } of outline) {
+    point.copy(translation);
+    for (const { bone, p, weight } of links)
+      point.addScaledVector(
+        temp.copy(p).applyMatrix4(bone.matrixWorld),
+        weight,
+      );
+  }
+  const gap = h * (poleFraction + 0.004);
+  function distance(n) {
+    let min = Infinity;
+    for (const { point } of outline)
+      min = Math.min(min, point.x * n.x + point.z * n.z);
+    return gap - min;
+  }
+  normal.setScalar(0);
+  for (let k = -7; k <= 7; k++) {
+    const t = k * 0.155,
+      c = Math.cos(t),
+      s = Math.sin(t);
+    temp.set(
+      c * direction.x - s * direction.z,
+      0,
+      s * direction.x + c * direction.z,
+    );
+    const depth = distance(temp);
+    const penalty = 0.04 * h * t * t;
+    normal.addScaledVector(temp, Math.exp(-(depth + penalty) / (0.014 * h)));
+  }
+  normal.normalize();
+  return normal.clone().multiplyScalar(Math.max(0, distance(normal)));
 }
 
 // Two short projection passes remove deep intersections before the surface

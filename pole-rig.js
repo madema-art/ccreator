@@ -281,6 +281,40 @@ export function poleRig(hero) {
     ...[...arms, ...legs].flatMap((k) => [k.a, k.b, k.c]),
   ])
     rest.set(bone, bone.quaternion.clone());
+  // A projecting abdomen can move the hips beyond arm's reach. Flex the
+  // upper spine toward the grip without shortening either arm or pulling
+  // the pelvis back through the pole. Solve again after each bounded turn.
+  function leanToGrip(p, hip, chest) {
+    const pivot = bones[2];
+    for (let pass = 0; pass < 3; pass++) {
+      const axis = V();
+      for (let i = 0; i < 2; i++) {
+        const arm = arms[i];
+        if (!arm.grip || typeof p.arms[i] !== "number") continue;
+        const shoulder = pos(arm.a);
+        const lever = shoulder.clone().sub(pos(pivot));
+        shoulder.add(hip).sub(center);
+        const wrist = arm.grip.target(shoulder, p.arms[i] * h).wrist;
+        const toward = wrist.sub(shoulder).setY(0);
+        const excess = toward.length() - arm.l - arm.r + 0.003 * h;
+        if (excess <= 0) continue;
+        const gradient = lever.cross(toward.normalize());
+        axis.addScaledVector(
+          gradient,
+          excess / Math.max(0.013 * h * h, gradient.lengthSq()),
+        );
+      }
+      const angle = axis.length();
+      if (angle < 1e-6) break;
+      const turn = Q().setFromAxisAngle(
+        axis.normalize(),
+        Math.min(0.17, angle),
+      );
+      world(pivot, turn.clone().multiply(rot(pivot)));
+      chest.premultiply(turn);
+      hip.add(poleClearance(fit, hip.clone().sub(center), hip, h));
+    }
+  }
   function apply(p, spin = true) {
     scene.position.copy(origin);
     scene.quaternion.copy(initial);
@@ -299,7 +333,8 @@ export function poleRig(hero) {
       world(bone, q.multiply(base[i]));
     });
     const hip = V(...p.hip).multiplyScalar(h);
-    if (fit) hip.add(poleClearance(fit.core, hip.clone().sub(center), hip, h));
+    if (fit) hip.add(poleClearance(fit, hip.clone().sub(center), hip, h));
+    if (fit) leanToGrip(p, hip, chest);
     if (p.ground) {
       // Preserve each dancer's inseam and the shoe soles' rest height.
       hip.y = center.y + (p.hip[1] - 0.51) * h;
@@ -325,6 +360,7 @@ export function poleRig(hero) {
     clearLimbs(fit, h, p);
     if (spin) {
       const turn = Q().setFromAxisAngle(V(0, 1, 0), p.turn);
+      fit?.normal.applyQuaternion(turn);
       scene.position.applyQuaternion(turn);
       scene.quaternion.premultiply(turn);
     }
@@ -347,10 +383,7 @@ export function poleRig(hero) {
     orbit.y = mix(from.y, to.y);
     const correction = orbit.clone().sub(pos(hips));
     const fade = Math.sin(Math.PI * t);
-    correction.addScaledVector(
-      poleClearance(fit.core, correction, orbit, h),
-      fade,
-    );
+    correction.add(poleClearance(fit, correction, orbit, h));
     scene.position.add(correction);
     for (let i = 0; i < 2; i++) {
       const a = oldPose.arms[i],

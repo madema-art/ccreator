@@ -157,13 +157,15 @@ export function unpack(file, base) {
         if (
           !(key === "color" || key === "trim"
             ? hex(v)
-            : key === "fabric"
-              ? textiles.includes(v)
-              : (["opacity", "support"].includes(key) ||
-                  (id === "liquid" && ["shine", "tension"].includes(key))) &&
-                Number.isFinite(v) &&
-                v >= 0 &&
-                v <= 1)
+            : key === "cut" && id === "liquid"
+              ? ["strapless", "long sleeves"].includes(v)
+              : key === "fabric"
+                ? textiles.includes(v)
+                : (["opacity", "support"].includes(key) ||
+                    (id === "liquid" && ["shine", "tension"].includes(key))) &&
+                  Number.isFinite(v) &&
+                  v >= 0 &&
+                  v <= 1)
         )
           throw Error("Invalid garment setting");
       }

@@ -107,7 +107,7 @@ Choose **Topless** in **Outfit → Base layers** or **Body → Breasts** to temp
 
 ### Liquid Gloss and high-shine makeup
 
-Choose **Outfit → Looks → Liquid Gloss bodysuit → Wear**. The opaque suit replaces the current clothing layers and keeps your footwear. Pick any color, tune **Suit gloss** and use **Seam tension** to adjust the center crease. **Match stilettos** applies a pair of 9 cm patent heels in the current color. Subsequent color changes leave the shoes independent. Undo restores the previous outfit.
+Choose **Outfit → Looks → Liquid Gloss bodysuit → Wear**. The suit opens with a sleeveless, strapless sweetheart neckline. Choose **Cut → Long sleeves** for the original style. **Suit transparency** goes from 0 (opaque) to 100 (sheer panels disappear). The bust and brief stay lined. Both cuts keep your footwear. Pick any color, tune **Suit gloss** and use **Seam tension** to adjust the center crease. **Match stilettos** applies a pair of 9 cm patent heels in the current color. Subsequent color changes leave the shoes independent. Undo restores the previous outfit.
 
 The suit moves with the body and adds no lift. Use **Motion → Adjust by region → Chest** to change the spring response. GLB retains the fitted surface, color and material settings. Viewers with clearcoat support can reproduce the coating under their own lights. The live springs run in FORMA.
 
@@ -176,7 +176,7 @@ Open **Motion → Pole** and select a group. Each card shows the current charact
 
 Contact is automatic. Try **Fireman spin** or **Basic climb** to check the feet against the pole, **Chair spin** for leg separation and **Side lunge** for knee and hip folds. Pause and drag the timeline to check a pose, then orbit the camera. Switching characters recalculates the fit. There are no extra setup steps or changes to saved characters.
 
-- FORMA estimates limb thickness and torso cross sections from each character’s shaped mesh. Clothing fills in measurements where the skin underneath was removed. The rig adjusts torso clearance, steers the limbs apart and bends individual fingers around the pole. Planted limbs swivel around their endpoints.
+- FORMA estimates limb thickness and torso cross sections from each character’s shaped mesh. Clothing fills in measurements where the skin underneath was removed. The rig measures the outer silhouette at multiple heights down through the hanging fold. Raised thighs support the lower abdomen while the upper body can lean toward a grip. The rig adjusts torso clearance, steers the limbs apart and bends individual fingers around the pole. Planted limbs swivel around their endpoints.
 - After skinning, the preview compresses overlapping regions, adds volume along their edges and rounds the outside of bent joints. Skin, skinned garments and their shadows share the same contact field. Disco blends the hips around the pole and repositions continuing grips during a change of move.
 - These are real-time approximations using rounded collision shapes and local deformation. Fast transitions, extreme builds and loose cloth can still intersect. The current stage supports the pole and floor. Furniture, independent cloth simulation and full soft-body dynamics are outside this implementation. Use the moves for animation reference only.
 

@@ -3,6 +3,7 @@ import {
   contactField,
   contactPass,
   contactWeights,
+  anchorApron,
 } from "./motion-contact.js";
 import { MeshDepthMaterial, RGBADepthPacking, Vector3, Vector2 } from "three";
 
@@ -132,6 +133,8 @@ export function motionSurface(hero, offsets) {
       mesh.isSkinnedMesh &&
       !mesh.geometry.hasAttribute("contactWeights")
     ) {
+      const release = anchorApron(mesh, hero.height);
+      if (release) restore.push(release);
       const attr = contactWeights(mesh);
       if (attr) {
         const geo = mesh.geometry;

@@ -1,4 +1,11 @@
-import { Quaternion, BufferAttribute, Vector3, Vector4 } from "three";
+import {
+  Matrix4,
+  MathUtils,
+  Quaternion,
+  BufferAttribute,
+  Vector3,
+  Vector4,
+} from "three";
 import { contactProfile, limbIndex, poleFraction } from "./contact-profile.js";
 
 const vectors = (n) => ({
@@ -24,6 +31,63 @@ export function contactWeights(mesh) {
   return new BufferAttribute(array, 4);
 }
 
+// A hanging abdomen can lie below its hip joint. The generic skinning rig
+// transfers part of this area to the legs, splitting the fold on high kicks.
+// Transfer only that influence back to the pelvis for playback. All other
+// bone weights and the original export attributes stay intact.
+export function anchorApron(mesh, h) {
+  const { geometry: g, skeleton } = mesh;
+  const { position, skinIndex, skinWeight } = g.attributes;
+  const hips = skeleton.bones.findIndex((b) => b.name === "Hips");
+  if (hips < 0) return;
+  const leg = skeleton.bones.map((b) => b.name.endsWith("UpLeg"));
+  let joints, weights;
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i) / h,
+      z = position.getZ(i) / h;
+    if (y < 0.315 || y > 0.56 || z < 0.122) continue;
+    const amount =
+      MathUtils.smoothstep(y, 0.315, 0.39) *
+      MathUtils.smoothstep(z, 0.122, 0.171);
+    for (let j = 0; j < 4; j++) {
+      const w = skinWeight.getComponent(i, j);
+      if (!w || !leg[skinIndex.getComponent(i, j)]) continue;
+      joints ??= skinIndex.clone();
+      weights ??= skinWeight.clone();
+      let dest = -1;
+      for (let k = 0; k < 4; k++) {
+        if (joints.getComponent(i, k) === hips || !weights.getComponent(i, k)) {
+          dest = k;
+          break;
+        }
+      }
+      if (dest < 0) {
+        // Four influences already in use. Redirect to the strongest
+        // adjacent torso influence rather than dropping any weight.
+        for (let k = 0; k < 4; k++) {
+          if (
+            !leg[joints.getComponent(i, k)] &&
+            (dest < 0 ||
+              weights.getComponent(i, k) > weights.getComponent(i, dest))
+          )
+            dest = k;
+        }
+        if (dest < 0) continue;
+      } else joints.setComponent(i, dest, hips);
+      weights.setComponent(i, dest, weights.getComponent(i, dest) + w * amount);
+      weights.setComponent(i, j, w * (1 - amount));
+    }
+  }
+  if (joints) {
+    g.setAttribute("skinIndex", joints);
+    g.setAttribute("skinWeight", weights);
+    return () => {
+      g.setAttribute("skinIndex", skinIndex);
+      g.setAttribute("skinWeight", skinWeight);
+    };
+  }
+}
+
 export function motionContact(hero) {
   const fit = contactProfile(hero);
   if (!fit) return;
@@ -37,8 +101,12 @@ export function motionContact(hero) {
     bendAlong: vectors(7),
     torsoContact: { value: new Vector4() },
     poleRadius: { value: 0 },
+    poleFacing: { value: fit.normal },
+    pelvisUp: { value: new Vector3() },
+    pelvisAcross: { value: new Vector3() },
   };
-  const rotation = new Quaternion();
+  const rotation = new Quaternion(),
+    pelvis = new Matrix4();
   const a = new Vector3(),
     b = new Vector3(),
     c = new Vector3();
@@ -65,6 +133,9 @@ export function motionContact(hero) {
     uniforms,
     update(state) {
       hero.scene.updateMatrixWorld(true);
+      pelvis.multiplyMatrices(rig.Hips.matrixWorld, fit.hipInverse);
+      uniforms.pelvisUp.value.setFromMatrixColumn(pelvis, 1).normalize();
+      uniforms.pelvisAcross.value.setFromMatrixColumn(pelvis, 0).normalize();
       uniforms.poleRadius.value = state.sample ? hero.height * poleFraction : 0;
       limbs.forEach(([root, mid, end], i) => {
         at(a, root);
@@ -131,6 +202,7 @@ attribute vec4 contactWeights;
 uniform vec4 capsuleA[12], capsuleB[12];
 uniform vec4 bendAt[7], bendIn[7], bendAlong[7];
 uniform float poleRadius;
+uniform vec3 poleFacing,pelvisUp,pelvisAcross;
 uniform vec4 torsoContact;
 
 vec3 poseContact(vec3 p, inout vec3 n) {
@@ -162,6 +234,28 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     (1.-smoothstep(.042,.115,abs(heightInBind-.645)));
   shift+=frontMask*torsoContact.xyz*torsoContact.w*
     (smoothstep(.612,.678,heightInBind)-.5);
+  // A folded thigh supports the abdomen from below. Follow the pelvis
+  // through rolls and inversions. Lift each side in proportion to how
+  // much of the thigh is actually under this part of the overhang.
+  vec3 bindPoint=position/bodyHeight;
+  float lip=trunk*smoothstep(.108,.188,bindPoint.z)*
+    smoothstep(.31,.395,bindPoint.y)*(1.-smoothstep(.405,.702,bindPoint.y));
+  if(lip>.0){
+    vec3 forward=cross(pelvisAcross,pelvisUp);
+    float load=0.;
+    for(int k=0;k<=2;k+=2){
+      vec3 thigh=capsuleB[k].xyz-capsuleA[k].xyz;
+      vec3 path=thigh/max(.0001,length(thigh));
+      float reach=smoothstep(.17,.78,dot(path,forward));
+      float rise=smoothstep(-.83,.04,dot(path,pelvisUp));
+      float lateral=dot(capsuleA[k].xyz+.36*thigh-p,pelvisAcross);
+      float support=1.-smoothstep(.3,1.95,abs(lateral)/capsuleA[k].w);
+      load+=rise*reach*support;
+    }
+    float compression=min(load,1.)*lip;
+    shift+=bodyHeight*compression*(.133*pelvisUp+
+      .011*forward+.014*pelvisAcross*clamp(bindPoint.x*11.,-1.,1.));
+  }
   p+=shift;
   // Blend simultaneous contacts, so two neighbouring proxies cannot
   // double the push. A low ridge around each contact redistributes volume.
@@ -205,12 +299,21 @@ vec3 poseContact(vec3 p, inout vec3 n) {
   // Resolve remaining shallow pole and floor contacts last. Preserve a
   // small separation through the contact layer for fitted garments.
   if(poleRadius>0.){
+    // Keep the trunk on one side even when spring travel or the thigh
+    // lift crosses the pole axis. Pure radial projection splits a fold.
+    float contact=max(lip,smoothstep(.13,.68,trunk));
+    float tangent=abs(dot(p.xz,vec2(-poleFacing.z,poleFacing.x)));
+    float plane=dot(p,poleFacing);
+    float solve=contact*(1.-smoothstep(poleRadius,3.8*poleRadius,tangent));
+    // Leave room for the chord between vertices on coarser triangles.
+    float margin=mix(.012,.055,contact);
+    p+=poleFacing*max(0.,poleRadius*(1.+margin)-plane)*solve;
     float r=length(p.xz);
     vec2 outward=p.xz/max(r,.00001);
     float overlap=poleRadius-r;
     float pressure=smoothstep(-.15*poleRadius,.27*poleRadius,overlap);
     float gather=(w.z+w.w)*(1.-smoothstep(1.18,1.65,r/poleRadius));
-    p.xz+=outward*max(overlap+.012*poleRadius,min(0.,overlap)*.65*gather);
+    p.xz+=outward*max(overlap+margin*poleRadius,min(0.,overlap)*.65*gather);
     n.xz-=outward*(.48*pressure);
   }
   p.y=max(p.y,0.);

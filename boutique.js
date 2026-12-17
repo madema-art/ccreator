@@ -60,12 +60,30 @@ function select(ui, parent, name, items, style, field, initial) {
 }
 function suitOptions(ui, editor, finish, data) {
   const item = pieces.liquid;
+  select(
+    ui,
+    editor,
+    "Cut",
+    ["strapless", "long sleeves"],
+    finish,
+    "cut",
+    "strapless",
+  );
+  ui.control(
+    editor,
+    finish,
+    "opacity",
+    "Suit transparency",
+    item.opacity,
+    false,
+    true,
+  );
   ui.control(editor, finish, "shine", "Suit gloss", item.shine);
   ui.control(editor, finish, "tension", "Seam tension", item.tension);
   ui.el(
     editor,
     "p",
-    "Full stretch, no lift. Adjust movement in Motion → Adjust by region → Chest.",
+    "The bust and brief stay lined. Adjust movement in Motion → Adjust by region → Chest.",
   );
   ui.button(editor, "Match stilettos", () =>
     ui.change(() => {
