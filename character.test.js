@@ -813,13 +813,13 @@ test("inspection widens the stance symmetrically, keeps feet level and restores 
   }
   assert.equal(scene.position.y, 0);
 });
-test("all brief cuts have a continuous center and supported finishes", () => {
+test("closed brief cuts have a continuous center and supported finishes", () => {
   for (const piece of Object.values(lingerie)) {
     if (piece.suit) assert.equal(piece.fabric, "Patent");
     else assert(textiles.includes(piece.fabric), piece.id);
     assert.match(piece.color, /^#[0-9a-f]{6}$/i);
     assert(piece.opacity > 0 && piece.opacity <= 1);
-    if (piece.slot !== "brief") continue;
+    if (piece.slot !== "brief" || piece.openGusset) continue;
     for (const front of [true, false])
       for (const width of [0, 0.5, 1])
         for (let i = 0; i < 50; i++)
@@ -4166,4 +4166,184 @@ test("Nightie tracks the two moving knees in skirt space independently of world 
   cloth.update(contact.uniforms);
   assert(!hemKnee.value[0].equals(original[0]));
   assert(hemKnee.value[1].equals(original[1]));
+});
+
+import { extensions, extendLash } from "./lashes.js";
+import { braStyles, pastieShapes } from "./intimates.js";
+import { braPattern } from "./foundation.js";
+test("26 eye shapes keep unique starts, thumbnails and independent hair controls", () => {
+  const eyes = choices("Eyes");
+  assert.equal(eyes.length, 26);
+  assert.equal(new Set(eyes.map((x) => JSON.stringify(x.values))).size, 26);
+  for (const e of eyes)
+    assert(existsSync("public/thumbs/" + e.id + ".webp"), e.id);
+  for (const key of [
+    "Eyebrow hair height",
+    "Eyebrow hair fullness",
+    "False eyelashes",
+    "Upper back rolls",
+    "Back waist fullness",
+    "Back roll drop",
+    "Cup size",
+    "Crotchless panties",
+  ]) {
+    assert(
+      toolIndex().some((x) => x.title === key),
+      key,
+    );
+  }
+  const strokes = (browLevel, browFullness) => {
+    const lines = [];
+    paintArch(
+      null,
+      { brows: 1, browLevel, browFullness },
+      (...a) => lines.push(a),
+      1,
+      "none",
+    );
+    return lines;
+  };
+  assert(strokes(0.5, 1).length > strokes(0.5, 0).length);
+  assert(strokes(1, 0.5)[0][1] < strokes(0, 0.5)[0][1]);
+  const d = { ...initial, portrait: { browLevel: 0.9, browFullness: 0.28 } };
+  assert(validPortrait(d.portrait));
+  resetPortrait("Brows", d);
+  assert.deepEqual(d.portrait, {});
+});
+test("lash extensions preserve lower strips, mirror the upper tips and use the installed mesh", () => {
+  assert.equal(Object.keys(extensions).length, 12);
+  for (const eyelashes of Object.keys(extensions)) {
+    assert.equal(
+      buildParams({ ...initial, eyelashes }, catalog).eyelashes,
+      "eyelashes04",
+    );
+    function tip(s, v) {
+      const p = { x: 0, y: 0, z: 0 };
+      extendLash(
+        p,
+        { getX: () => 0.81, getY: () => v + (s < 0 ? 0.32 : 0) },
+        0,
+        eyelashes,
+        s,
+      );
+      return p;
+    }
+    const l = tip(-1, 0.44),
+      r = tip(1, 0.44);
+    assert(r.y > 0 && r.z > 0);
+    assert(Math.abs(r.x + l.x) + Math.abs(l.y - r.y) < 1e-8);
+    assert.deepEqual(tip(1, 0.15), { x: 0, y: 0, z: 0 });
+  }
+});
+test("maximum back deposits settle with gravity and keep smooth, ordered surface rows", () => {
+  const keys = [
+    "Underarm folds",
+    "Upper back rolls",
+    "Lower back rolls",
+    "Bra-line fold",
+    "Back roll drop",
+    "Lumbar pads",
+    "Upper glutes",
+    "Flanks",
+    "Back waist fullness",
+    "Love handles",
+    "Fold definition",
+  ];
+  function probe(Gravity) {
+    const tissue = {
+      ...Object.fromEntries(keys.map((k) => [k, 1])),
+      Gravity,
+      Firmness: 0,
+    };
+    const d = deformation(tissue),
+      roll = torsoFolds({ tissue }, 1.8);
+    return (x, t, v) => {
+      const a = [x, t, v];
+      d.apply(x, t, v, 1, a);
+      roll(x, t, v, 1, a);
+      return a;
+    };
+  }
+  const heavy = probe(1),
+    light = probe(0);
+  assert(heavy(0.055, 0.65, -0.049)[1] < light(0.055, 0.65, -0.049)[1]);
+  for (const x of [0, 0.04, 0.075, 0.097, 0.119])
+    for (const z of [-0.085, -0.046, -0.018, 0]) {
+      let prev = heavy(x, 0.48, z);
+      for (let y = 0.481; y < 0.8; y += 0.001) {
+        const a = heavy(x, y, z);
+        assert(a[1] > prev[1], JSON.stringify({ x, y, z, a, prev }));
+        assert(Math.hypot(...a.map((q, i) => q - prev[i])) < 0.004);
+        prev = a;
+      }
+    }
+});
+test("six fitted styles leave saved dimensions untouched and support independent cup sizing", () => {
+  assert.equal(braStyles.length, 6);
+  const base = {
+    ...initial,
+    breastSize: 0.84,
+    weight: 1.65,
+    outfit: "none",
+    layers: {},
+  };
+  const support = {};
+  for (const id of braStyles) {
+    assert(existsSync("public/thumbs/int-" + id + ".webp"));
+    const d = structuredClone(base);
+    wear(d, [id, "hip"]);
+    d.layers.finishes = { [id]: { cup: 0 } };
+    const params = buildParams(d, catalog);
+    assert(!basicFit(d, params).matte);
+    support[id] = chestSupport(d, params);
+    d.layers.finishes[id].cup = 1;
+    assert.deepEqual(buildParams(d, catalog), params);
+    assert.deepEqual(d.modifiers, {});
+    assert.equal(d.breastSize, 0.84);
+    if (id === "pasties") {
+      for (const shape of pastieShapes) {
+        d.layers.finishes[id].shape = shape;
+        assert.equal(basicFit(d, params).upper.shape, shape);
+        assert.deepEqual(unpack(preset(d, "Patch"), base).data, d);
+      }
+      d.layers.finishes[id].shape = "bad";
+      assert.throws(() => unpack(preset(d, "Bad shape"), base));
+    } else {
+      const coverage = (cup) => {
+        const pattern = braPattern(
+          { ...lingerie[id], cup },
+          [0.05, 0.18],
+          0.84,
+        );
+        let n = 0;
+        for (let x = 0; x < 0.13; x += 0.002)
+          for (let y = 0.06; y < 0.3; y += 0.002)
+            n += Number(!!pattern(x, y, 0.07, false));
+        return n;
+      };
+      assert(coverage(1) > coverage(0), id);
+      assert.deepEqual(unpack(preset(d, "Fit"), base).data, d);
+      d.layers.finishes[id].cup = 2;
+      assert.throws(() => unpack(preset(d, "Bad cup"), base));
+    }
+  }
+  assert(
+    support.pushUp > support.supportive && support.supportive > support.tieBra,
+  );
+  assert.equal(support.pasties, 0);
+});
+test("the open brief binds both sides of the opening and uses the stylized preview", () => {
+  const d = { ...initial, weight: 0.9, outfit: "none", layers: {} };
+  wear(d, ["supportive", "openBrief"]);
+  const params = buildParams(d, catalog);
+  assert(basicFit(d, params).matte);
+  const brief = fittedBrief(d, params);
+  for (const front of [true, false]) {
+    assert.equal(briefCut(brief, 0, -0.05, front, 0.5, 0.08), 0);
+    assert.equal(
+      briefCut(brief, front ? 0.013 : 0.011, -0.05, front, 0.5, 0.08),
+      2,
+    );
+    assert(briefCut(brief, 0, 0.02, front, 0.5, 0.08));
+  }
 });

@@ -1,5 +1,7 @@
 import {
   departments,
+  braStyles,
+  pastieShapes,
   pieces,
   ensembles,
   shades,
@@ -291,8 +293,28 @@ export function boutique(ui, data, redraw) {
         "p",
         "Wear on its own for natural movement. Transparency includes the embroidered panels.",
       );
+    if (item.fittedCup) {
+      const patch = item.id === "pasties";
+      if (patch)
+        select(ui, editor, "Shape", pastieShapes, finish, "shape", item.shape);
+      control(
+        editor,
+        finish,
+        "cup",
+        patch ? "Pastie size" : "Cup size",
+        item.cup,
+      );
+      if (!patch)
+        el(editor, "p", "Adjust fabric coverage independently of breast size.");
+    }
     if (item.lift)
-      control(editor, finish, "support", "Push-up lift", item.lift);
+      control(
+        editor,
+        finish,
+        "support",
+        item.fittedCup && item.id !== "pushUp" ? "Support" : "Push-up lift",
+        item.lift,
+      );
     if (["brief", "bra"].includes(department))
       el(
         editor,
@@ -321,7 +343,9 @@ export function boutique(ui, data, redraw) {
     }
   } else {
     for (const p of Object.values(pieces).filter(
-      (p) => p.slot === department,
+      (p) =>
+        p.slot === department &&
+        (department !== "bra" || braStyles.includes(p.id)),
     )) {
       card(
         ui,

@@ -100,7 +100,8 @@ export function toolIndex() {
           Glutes: "butt buttocks glutes seat",
           Abdomen: "belly stomach",
           Pelvis: "gusset",
-          Distribution: "fat thighs legs arms",
+          Distribution:
+            "fat thighs legs arms back rolls flanks waist bra line love handles",
           Nose: "nostrils",
           Mouth: "lips",
           Hair: "haircut hairstyle fringe",
@@ -113,6 +114,12 @@ export function toolIndex() {
           Breasts: "chest",
         }[tab],
       );
+      if (tab === "Lingerie") {
+        add("Bras", "bras", "push up supportive strapless string balconette");
+        add("Cup size", "bras", "bra size coverage");
+        add("Pasties", "bras", "shape size");
+        add("Crotchless panties", "briefs", "open gusset");
+      }
       if (tab === "Abdomen") {
         add("Belly size", "focus", "stomach size overall belly volume");
         add(
@@ -194,8 +201,14 @@ export function toolIndex() {
             "Texture",
             ...Object.values(details).flat(),
           ],
-          Eyes: ["Eye color"],
-          Brows: ["Eyebrow spacing", "Eyebrow color", "Brow grooming"],
+          Eyes: ["Eye color", "False eyelashes"],
+          Brows: [
+            "Eyebrow hair height",
+            "Eyebrow hair fullness",
+            "Eyebrow spacing",
+            "Eyebrow color",
+            "Brow grooming",
+          ],
           Makeup: [
             ...Object.keys(makeupLooks),
             "Lash style",
@@ -248,8 +261,16 @@ export function toolIndex() {
           aliases =
             "areola areala areolas nipple " +
             (n.startsWith("Both") ? "position" : "");
+        if (/back roll|Back waist|Bra-line|Lumbar pads/.test(n))
+          aliases = "back backside fat rolls bra line waist back fat";
         if (n === "Eye color")
           aliases = "eyes iris color colour hue custom eye picker";
+        if (n === "Eyebrow hair height")
+          aliases = "eyebrow height raise lower hair position";
+        if (n === "Eyebrow hair fullness")
+          aliases = "eyebrow fullness thickness density";
+        if (n === "False eyelashes")
+          aliases = "fake lashes exaggerated extensions false eyelashes";
         if (n === "Eyebrow spacing")
           aliases = "brows eyebrows spacing distance gap separation apart";
         if (n === "Eyebrow color")
@@ -455,6 +476,7 @@ export function setupTools(openTab, focus) {
       find(
         "summary,button,h3[tabindex]",
         (e) =>
+          eq(e.getAttribute("title")) ||
           eq(e.textContent) ||
           (e.matches("summary,h3[tabindex]") &&
             e.textContent.toLowerCase().includes(title.toLowerCase())),
@@ -541,7 +563,8 @@ export function setupTools(openTab, focus) {
       !$("#nightclub").hidden ||
       $("dialog[open]") ||
       e.altKey ||
-      e.target.matches("textarea,select,input:not([type=range])")
+      (e.target.matches("textarea,select,input:not([type=range])") &&
+        !((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"))
     )
       return;
     const key = e.key.toLowerCase(),

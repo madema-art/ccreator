@@ -69,6 +69,7 @@ Choose **Done** or press **Esc** to restore the camera and stance. Motion settin
 
 Use the three buttons above the controls. **Character** returns to the last body, face, hair or skin section. Double-click the character to edit a region. Open **Clothing** for looks, separates, lingerie and shoes. Open **Accessories** for glasses, jewelry and other add-ons. Switching sections preserves your pose and settings. **Skin** opens in the same panel. Changes to tone, aging and general soft tissue apply across the character.
 
+- **Body → Distribution → Back & waist** groups the upper and lower rolls, bra-line fold, flanks, underarms and upper glutes. Try **Back waist fullness** for volume and **Back roll drop** for vertical position. Double-click the upper back or follow **Back & waist distribution** from Backside or Abdomen. The sliders start at 50. Gravity and firmness change the fall of the pads. Overlapping pads share displacement to reduce sharp ridges. These are rest-shape corrections, so extreme combinations in deep bends can still intersect.
 - **Body → Abdomen → Belly size** goes from 1 to 100. At 50 the original shape stays intact. Projection, hang and folds still work independently.
 - **Face → Shape → Adjust → Expression & silhouette → Facial feature height** shifts brows, eyes, nose and mouth together. At 50 their positions stay unchanged.
 - **Face → Shape → Adjust → Aging intensity** ranges from 1 to 100. It also appears in Build and Skin. At 50 your own skin, hair and tissue settings are unchanged. Move higher for deeper lines and folds, less firmness, more pigmentation and grayer hair. Move lower for the reverse. The underlying settings and adult age in years are preserved.
@@ -77,7 +78,8 @@ The feature list stays above your settings. Try **Presets** for a starting point
 
 In **Face → Presets**, each of these options is the second card in its own feature list. Pick one or combine them. They preserve colors, makeup and expression. Fine-tune each under **Adjust → Soft contours**.
 
-- **Character → Face → Brows** opens on **Adjust**. Use **Eyebrow spacing** to move the inner ends together or apart. At 50 the original gap is preserved. Pick a brow color independently of scalp hair or use **Default** to restore the style's own color. Both settings work with preset brows and individual hairs.
+- **Face → Eyes** offers 26 starting shapes. Use **False eyelashes** under Adjust or **Lash style** in Makeup to switch between the original four styles, 12 extensions and no lashes. Try Showgirl XXL, Runway fan or Stage drama XXXL and fine-tune Lash length and Lash fan.
+- **Character → Face → Brows** opens on **Adjust**. **Eyebrow hair height** moves the hair independently of the brow bone. **Eyebrow hair fullness** controls density for both stock brows and individual strokes. Use **Eyebrow spacing** to move the inner ends together or apart. At 50 the original gap is preserved. Pick a brow color independently of scalp hair or use **Default** to restore the style's own color. Both settings work with preset brows and individual hairs.
 - **Face → Eyes** has 12 iris swatches and a custom color picker. Custom colors preserve the pupils and whites. Brow and eye colors travel with the character and are baked into the GLB.
 - **Face → Jaw** starts with **Chin height**, **Jowl fullness** and **Jowl sag**. Adjust fullness for volume and sag for how low the lower cheeks hang.
 - **Eyes → Open hood** pairs an arched upper lid with a flatter lower rim and a slight difference in opening between the eyes. Adjust **Upper lid roll** and **Lower lid straightness** independently.
@@ -150,7 +152,9 @@ Open **Skin → Makeup → Makeup styles** for **The Escort** (ruby and bronze),
 
 ### Try a matching set
 
-Choose from 20 sets and 72 pieces, including 20 styles of briefs. Open **Clothing → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Select an individual piece to adjust **Transparency**. A clear piece still retains its fit and support settings. Remove it to release the support. Use **Wardrobe** to hide or isolate a layer.
+**Clothing → Lingerie → Bras** has Push-up, Supportive, Strapless, String, Balconette and Pasties. Pick a style to reveal its controls. **Cup size** changes the coverage of the fabric. Push-up also lifts and gathers volume toward the center with adjustable lift. The saved body dimensions stay intact. Pasties have a size control and four shapes. Opaque pasties keep the usual skin finish with regular briefs. **Briefs → Crotchless panties** has a bound opening and uses the stylized material. Older saves and matching sets retain their original pieces.
+
+Choose from 20 coordinated sets. Open **Clothing → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Select an individual piece to adjust **Transparency**. A clear piece still retains its fit and support settings. Remove it to release the support. Use **Wardrobe** to hide or isolate a layer.
 
 In **Clothing → Shoes**, choose a heel profile, then adjust its height, finish and color. The 2–10 cm slider sets a target rise. The ankle angle has a limit for small feet. Changing height also shifts the knees, pelvis and spine. Select **Barefoot** to return to the normal stance.
 

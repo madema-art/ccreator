@@ -1,3 +1,4 @@
+import { lashOptions } from "./lashes.js";
 import { colorPanel } from "./face-color.js";
 import { portraitPanel, jewelryFit, resetPortrait } from "./portrait-panel.js";
 import { dressPortrait } from "./finery.js";
@@ -432,7 +433,7 @@ const menus = {
   Brows: {
     browShave: ["Brow grooming", ["none", "slit", "double-slit", "shaved"]],
   },
-  Makeup: { eyelashes: ["Lash style", catalog.eyelashes.map((o) => o.id)] },
+  Makeup: { eyelashes: ["Lash style", Object.keys(lashOptions)] },
   Skin: {
     skin: ["Texture", catalog.skins.map((x) => x.id)],
   },
@@ -551,6 +552,8 @@ $("#random").onclick = () =>
 const navigate = setupTools(openTab, refresh.focus);
 let mode, areaTool;
 function openTab(k, action) {
+  if (action === "bras" || action === "briefs")
+    return editPiece(action === "bras" ? "bra" : "brief", openTab);
   areaTool = null;
   mode =
     action === "presets" || action === "describe" || action === "blend"
@@ -876,7 +879,10 @@ function panel() {
       for (let k in menu) data[k] = base[k] ?? "#ffffff";
       if (tab === "Face") shape(0);
       if (tab === "Brows") data.eyebrows = base.eyebrows;
-      if (tab === "Eyes") data.eyes = base.eyes;
+      if (tab === "Eyes") {
+        data.eyes = base.eyes;
+        data.eyelashes = base.eyelashes;
+      }
       if (tab === "Facial hair") data.facialHair = "none";
     });
   if (tab === "Abdomen")
@@ -991,6 +997,10 @@ function panel() {
       aside.querySelector(".faceShapes").append(b);
     });
   }
+  if (tab === "Glutes" || tab === "Abdomen")
+    kit.button(aside, "Back & waist distribution", () =>
+      openTab("Distribution", "focus"),
+    ).className = "coordinate";
   if (tab === "Breasts" || tab === "Glutes")
     aside.insertAdjacentHTML(
       "beforeend",
@@ -999,8 +1009,20 @@ function panel() {
   if (recipes[tab]) {
     featurePicker(aside, fields);
   }
-  if (tab === "Brows")
+  if (tab === "Brows") {
+    kit.control(aside, data.portrait, "browLevel", "Eyebrow hair height");
     kit.control(aside, data.portrait, "browSpacing", "Eyebrow spacing");
+    kit.control(aside, data.portrait, "browFullness", "Eyebrow hair fullness");
+  }
+  if (tab === "Eyes") {
+    const label = kit.el(aside, "label", "False eyelashes");
+    const select = kit.el(label, "select");
+    select.setAttribute("aria-label", "False eyelashes");
+    for (const [id, name] of Object.entries(lashOptions))
+      select.add(new Option(name, id));
+    select.value = data.eyelashes;
+    select.onchange = () => change(() => (data.eyelashes = select.value));
+  }
   if (tab === "Eyes" || tab === "Brows") colorPanel(kit, data, tab === "Eyes");
   const chin =
     tab === "Jaw" ? fields.findIndex((f) => f.name === "Chin height") : -1;
@@ -1076,7 +1098,7 @@ function panel() {
           ["hairTint", "bodyTint", "beardColor"].includes(k)
             ? Object.keys(tints).find((key) => tints[key] === v)
             : k === "eyelashes"
-              ? "Style " + Number(v.slice(-2))
+              ? lashOptions[v]
               : v.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase()),
           v,
         ),
@@ -1441,6 +1463,12 @@ function pickFeature(hit) {
         return "Legs";
       if (/Neck/.test(bone)) return "Jaw";
     }
+    if (
+      t > 0.555 &&
+      t < 0.78 &&
+      (point.z < 0 || (x > hero.height * 0.1 && point.z < hero.height * 0.03))
+    )
+      return "Distribution";
     key =
       t > 0.695 && t < 0.785 && point.z > 0 && x < hero.height * 0.11
         ? "Breasts"

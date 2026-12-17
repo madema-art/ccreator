@@ -455,12 +455,13 @@ export async function bake(hero) {
   for (const [name, canvas] of [
     ["Eyes", hero.iris],
     ["Eyebrows", hero.browMap],
+    ["Eyelashes", hero.lashMap],
   ]) {
     if (!canvas) continue;
     const pbr = json.materials.find(
       (m) => m.name === name,
     ).pbrMetallicRoughness;
-    if (name === "Eyebrows" && pbr.baseColorFactor)
+    if (name === "Eyebrows" && hero.browTint && pbr.baseColorFactor)
       pbr.baseColorFactor.fill(1, 0, 3);
     const tex = json.textures[pbr.baseColorTexture.index];
     const bytes = await new Promise((resolve) => canvas.toBlob(resolve));

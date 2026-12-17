@@ -1,3 +1,4 @@
+import { extensions, lashPigment } from "./lashes.js";
 import { customIris, dyeIris, dyeBrow } from "./face-color.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -263,15 +264,18 @@ export function dressPortrait(hero, settings) {
   for (const m of hero.finery) hero.scene.add(m);
   const custom = customIris(settings.eyes);
   const tint = settings.portrait?.browColor;
-  if (!tint && !custom && settings.eyes !== "gray_green") return;
+  const brows = tint || (settings.portrait?.browFullness ?? 0.5) !== 0.5;
+  const lashes = Object.hasOwn(extensions, settings.eyelashes);
+  if (!brows && !lashes && !custom && settings.eyes !== "gray_green") return;
   hero.scene.traverse((mesh) => {
     const brow = mesh.material?.name === "Eyebrows";
-    if (
-      brow
-        ? !tint
-        : mesh.material?.name !== "Eyes" ||
-          (!custom && settings.eyes !== "gray_green")
-    )
+    const lash = mesh.material?.name === "Eyelashes";
+    const iris = mesh.material?.name === "Eyes";
+    if (!(
+      (brow && brows) ||
+      (lash && lashes) ||
+      (iris && (custom || settings.eyes === "gray_green"))
+    ))
       return;
     const original = mesh.material.map,
       image = original.image;
@@ -282,8 +286,16 @@ export function dressPortrait(hero, settings) {
     ctx.drawImage(image, 0, 0);
     const pixels = ctx.getImageData(0, 0, image.width, image.height),
       a = pixels.data;
-    if (brow) dyeBrow(a, tint);
-    else if (custom) dyeIris(a, image.width, image.height, settings.eyes);
+    if (lash) lashPigment(a, image.width, settings.eyelashes);
+    else if (brow) {
+      if (tint) dyeBrow(a, tint);
+      const fullness = settings.portrait.browFullness ?? 0.5;
+      for (let i = 3; i < a.length; i += 4)
+        a[i] =
+          255 *
+          (a[i] / 255) ** (2 ** (2 - 4 * fullness)) *
+          Math.min(1, 0.24 + 1.52 * fullness);
+    } else if (custom) dyeIris(a, image.width, image.height, settings.eyes);
     else
       for (let i = 0; i < a.length; i += 4) {
         const mid = (a[i] + a[i + 1] + a[i + 2]) / 3;
@@ -304,8 +316,10 @@ export function dressPortrait(hero, settings) {
     tex.anisotropy = original.anisotropy;
     if (brow) {
       hero.browMap = canvas;
-      mesh.material.color.set(0xffffff);
-    } else hero.iris = canvas;
+      if (tint) mesh.material.color.set(0xffffff);
+      hero.browTint = !!tint;
+    } else if (lash) hero.lashMap = canvas;
+    else hero.iris = canvas;
     original.dispose();
   });
 }

@@ -75,13 +75,32 @@ export function regions(tab) {
         : [];
 }
 export function anatomyPanel(tab, { section, control, root, el }, data) {
+  const featured =
+    tab === "Distribution"
+      ? [
+          "Upper back rolls",
+          "Bra-line fold",
+          "Lower back rolls",
+          "Back waist fullness",
+          "Back roll drop",
+          "Love handles",
+          "Flanks",
+          "Underarm folds",
+          "Lumbar pads",
+          "Upper glutes",
+        ]
+      : [];
   if (tab === "Distribution") {
     el(root, "h3", "Fat distribution & folds");
     el(
       root,
       "p",
-      "Adjust regions independently of body size. Start at 50 and double-click any slider to reset.",
+      "Use fullness for volume and drop for how low the roll sits. Double-click a slider to return it to 50.",
     );
+  }
+  if (featured.length) {
+    el(root, "h3", "Back & waist");
+    for (const key of featured) control(root, data.tissue, key, key);
   }
   regions(tab).forEach((region, i) => {
     const parent =
@@ -91,7 +110,8 @@ export function anatomyPanel(tab, { section, control, root, el }, data) {
     if (parent === root)
       el(root, "h3", tab === "Shoulders" ? "Skeletal frame" : "Contour");
     for (const key in anatomy[region]) {
-      if (tab === "Jaw" && key.startsWith("Jowl ")) continue;
+      if (featured.includes(key) || (tab === "Jaw" && key.startsWith("Jowl ")))
+        continue;
       control(parent, data.tissue, key, key);
     }
   });

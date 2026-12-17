@@ -1,7 +1,13 @@
 import { validPortrait } from "./portrait-panel.js";
 import { validGroom } from "./grooming.js";
 import { defaults as areolaDefaults } from "./areola.js";
-import { pieces, textiles, heels, suitChoices } from "./intimates.js";
+import {
+  pastieShapes,
+  pieces,
+  textiles,
+  heels,
+  suitChoices,
+} from "./intimates.js";
 export const preset = (data, title) => ({
   format: "forma",
   version: 2,
@@ -167,14 +173,18 @@ export function unpack(file, base) {
             ? hex(v)
             : id === "liquid" && Object.hasOwn(suitChoices, key)
               ? suitChoices[key].includes(v)
-              : key === "fabric"
-                ? textiles.includes(v)
-                : (["opacity", "support"].includes(key) ||
-                    (id === "vintage" && key === "gussetOpacity") ||
-                    (id === "liquid" && ["shine", "tension"].includes(key))) &&
-                  Number.isFinite(v) &&
-                  v >= 0 &&
-                  v <= 1)
+              : key === "shape" && id === "pasties"
+                ? pastieShapes.includes(v)
+                : key === "fabric"
+                  ? textiles.includes(v)
+                  : (["opacity", "support"].includes(key) ||
+                      (pieces[id].fittedCup && key === "cup") ||
+                      (id === "vintage" && key === "gussetOpacity") ||
+                      (id === "liquid" &&
+                        ["shine", "tension"].includes(key))) &&
+                    Number.isFinite(v) &&
+                    v >= 0 &&
+                    v <= 1)
         )
           throw Error("Invalid garment setting");
       }

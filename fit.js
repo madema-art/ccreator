@@ -69,21 +69,33 @@ export const briefHalfWidth = (width, front) =>
   (0.007 + width * 0.021) * (front ? 1 : 0.8);
 
 // Signed distances to each seam. Leg openings climb away from a continuous
-// center strip. A separate back slope gives different seat coverage.
-export function briefCut(item, side, t, front, width, depth) {
+// center strip unless the design has an open gusset. A separate back slope gives different seat coverage.
+export function briefCut(item, side, t, front, width, depth, z) {
   const band = item.band ?? (item.minimal ? 0.005 : 0.009);
   const rise = item.rise ?? (item.high ? 0.094 : item.minimal ? 0.031 : 0.055);
   const high =
     rise -
     (item.v ? 0.041 : item.minimal ? 0.037 : 0) * Math.max(0, 1 - side / 0.105);
-  const slope = front
-    ? (item.leg ?? (item.minimal ? 1.38 : 0.84))
-    : (item.back ?? (item.minimal ? 3 : 0.46));
-  const center = briefHalfWidth(width, front);
+  // Blend the two cuts around the hip to keep the seam continuous.
+  const a =
+    z == null ? Number(front) : Math.min(1, Math.max(0, (z + 0.017) / 0.054));
+  const mix = a * a * (3 - 2 * a);
+  const slope =
+    mix * (item.leg ?? (item.minimal ? 1.38 : 0.84)) +
+    (1 - mix) * (item.back ?? (item.minimal ? 3 : 0.46));
+  const center = briefHalfWidth(width, true) * (0.8 + 0.2 * mix);
   const leg = item.short
     ? -(item.length ?? 0.08)
     : Math.min(high - band, -depth + Math.max(0, side - center) * slope);
   const low = leg + (item.scallop ? 0.0035 * Math.sin(side * 315) : 0);
+  if (item.openGusset) {
+    // A rounded opening and a bound return on both front and back.
+    const end = -0.028 + 0.016 * mix;
+    const radius = Math.min(center * 0.72, 0.012);
+    const gap = Math.hypot(side, Math.max(0, t - end));
+    if (gap < radius) return 0;
+    if (gap < radius + 0.0028 && t >= low && t <= high) return 2;
+  }
   const second =
     item.double && side > 0.048 && t > high + 0.009 && t < high + 0.014;
   if (!second && (t < low || t > high)) return 0;

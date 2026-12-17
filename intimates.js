@@ -47,6 +47,26 @@ function group(slot, rows) {
       ...cut,
     };
 }
+export const pastieShapes = ["round", "heart", "star", "flower"];
+export const braStyles = [
+  "pushUp",
+  "supportive",
+  "strapless",
+  "tieBra",
+  "balconette",
+  "pasties",
+];
+group("bra", [
+  ["pushUp", "Push-up", "Satin", "Garnet", 1, { lift: 1 }],
+  ["supportive", "Supportive", "Rib knit", "Ivory", 1, { lift: 0.36 }],
+  ["strapless", "Strapless", "Satin", "Iris", 1, { lift: 0.26 }],
+  ["tieBra", "String", "Satin", "Jade", 1, { lift: 0 }],
+  ["balconette", "Balconette", "Satin", "Marine", 1, { lift: 0.55 }],
+  ["pasties", "Pasties", "Satin", "Garnet", 1, { shape: "round" }],
+]);
+for (const id of braStyles)
+  Object.assign(pieces[id], { fittedCup: true, cup: 0.5 });
+// Keep legacy IDs readable for saved characters and coordinated sets.
 group("bra", [
   ["lift", "Satin push-up", "Satin", "Garnet", 1, { lift: 0.78 }],
   ["bloom", "Lace push-up", "Lace", "Noir", 0.94, { lift: 1 }],
@@ -105,6 +125,14 @@ group("bra", [
   ],
 ]);
 group("brief", [
+  [
+    "openBrief",
+    "Crotchless panties",
+    "Lace",
+    "Garnet",
+    1,
+    { openGusset: true },
+  ],
   ["minimal", "Minimal brief", "Satin", "Honey", 1, { minimal: true }],
   ["high", "High waist", "Lace", "Noir", 0.93, { high: true }],
   ["hip", "Hipster", "Satin", "Garnet"],
@@ -523,6 +551,11 @@ export function chestSupport(data, params) {
   const suit = liquidSuit(data, params);
   if (suit) return suit.bra === "push-up" ? 1 : suit.bra === "bra" ? 0.46 : 0;
   const bra = selection(data, "bra");
+  if (bra?.fittedCup) {
+    if (bra.id === "pasties") return 0;
+    const amount = bra.support ?? bra.lift;
+    return bra.id === "tieBra" ? 0.12 : 0.24 + 0.76 * amount;
+  }
   return bra ? 0.38 + 0.62 * (bra.support ?? bra.lift ?? 0) : 0;
 }
 export function nightie(data, params) {

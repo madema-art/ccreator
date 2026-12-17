@@ -23,13 +23,17 @@ export function torsoFolds(shape, weight) {
   const back = gain(tissue("Lower back rolls")) * mass;
   const upper = gain(tissue("Upper back rolls")) * mass;
   const arm = gain(tissue("Underarm folds")) * mass;
-  if (!depth || !(front || side || back || upper || arm)) return;
-  const tight = 0.89 + 0.27 * depth;
+  const line = gain(tissue("Bra-line fold")) * mass;
+  if (!depth || !(front || side || back || upper || line || arm)) return;
+  const settle = 0.62 + 0.83 * tissue("Gravity") - 0.49 * tissue("Firmness");
+  const drop = (tissue("Back roll drop") - 0.5) * 0.029;
+  const load = ease(2 * (tissue("Lower back rolls") - 0.5));
+  const tight = 0.86 + 0.22 * depth;
   const amount = depth * (2.5 - depth);
   const roll = (d) =>
-    0.005 * bell((d - 0.025) / 0.02) +
-    0.0028 * bell((d + 0.021) / 0.021) -
-    0.008 * bell((d * tight) / 0.0105);
+    0.0053 * bell((d - 0.029) / 0.027) +
+    0.0032 * bell((d + 0.026) / 0.03) -
+    0.0084 * bell((d * tight) / 0.0145);
   return (u, t, v, h, out) => {
     const x = Math.abs(u);
     if (t <= 0.508 || t >= 0.787 || x >= 0.18) return;
@@ -38,15 +42,37 @@ export function torsoFolds(shape, weight) {
       ease((0.787 - t) / 0.045) *
       ease((0.18 - x) / 0.05);
     const f = ease((v - 0.018) / 0.061);
-    const b = ease((-v - 0.01) / 0.051);
+    const b = ease((-v + 0.002) / 0.051);
     const flank = ease((x - 0.043) / 0.05) * (1 - 0.76 * f - 0.55 * b);
     const curve = 0.012 * (x / 0.108) ** 2;
     const waist = t - 0.593 - curve;
     const under = t - 0.702 + 0.008 * (v / 0.085) ** 2;
     const a = front * f * roll(waist);
+    // Let the back sag in the middle and rise toward the flank. Blend
+    // the crease direction from back to side so it never forms a belt.
+    const across = bell((x - 0.056) / 0.057);
+    const drift = drop * across;
+    const low = t - 0.59 - 0.55 * curve + drift - 0.021 * across * load;
+    const high = under + drift * 0.72 + 0.007 * across;
     const rear =
-      b * (back * roll(t - 0.59 - 0.55 * curve) + upper * roll(under));
-    const lateral = flank * (side * roll(waist) + arm * roll(under));
+      b *
+      (back * roll(low / (1 + 0.24 * load)) * (1 - 0.16 * load) +
+        (0.56 * upper + 0.44 * line) * roll(high));
+    const lateral =
+      flank *
+      (side * 0.72 * roll((waist + b * drift) / (1 + 0.17 * load)) +
+        arm * roll(under + b * drift * 0.72));
+    // A broad downward bias loads the tissue above each crease. The
+    // return is wider than the overhang to keep adjacent rows ordered.
+    const sag =
+      b *
+        (back * bell((low - 0.036) / 0.054) +
+          (0.58 * upper + 0.42 * line) * bell((high - 0.038) / 0.05)) +
+      flank *
+        (side * bell((waist - 0.032) / 0.051) +
+          arm * bell((under - 0.026) / 0.052));
+    out[1] -= h * mask * settle * 0.012 * Math.tanh(sag * 0.69);
+    out[2] -= h * mask * b * settle * 0.006 * Math.tanh(sag);
     const scale = h * amount * mask;
     out[0] +=
       scale * Math.sign(u) * (lateral + 0.32 * (a + rear) * ease(x / 0.09));

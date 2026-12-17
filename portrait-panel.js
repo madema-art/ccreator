@@ -65,6 +65,8 @@ export function validPortrait(p, a) {
   const fields = Object.assign({}, ...Object.values(portraitFields), {
     brows: 1,
     browSpacing: 1,
+    browLevel: 1,
+    browFullness: 1,
   });
   const fit = Object.assign({}, ...Object.values(jewelFields), {
     decorated: 1,
@@ -94,6 +96,8 @@ export function resetPortrait(tab, d) {
   if (tab === "Brows") {
     delete d.portrait.brows;
     delete d.portrait.browSpacing;
+    delete d.portrait.browLevel;
+    delete d.portrait.browFullness;
     delete d.portrait.browColor;
   }
   if (tab === "Jewelry") d.adornments = {};

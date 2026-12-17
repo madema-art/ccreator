@@ -1,3 +1,4 @@
+import { extensions, extendLash } from "./lashes.js";
 import { Vector3, Box3, MathUtils } from "three";
 import { shapePoint, hasFringe } from "./cut.js";
 
@@ -35,7 +36,7 @@ function edit(hero, mesh, transform) {
     const p = new Vector3();
     for (let i = 0; i < position.count; i++) {
       p.fromBufferAttribute(position, i);
-      transform(p);
+      transform(p, i);
       position.setXYZ(i, p.x, p.y, p.z);
     }
     g.computeVertexNormals();
@@ -44,7 +45,12 @@ function edit(hero, mesh, transform) {
   g.computeBoundingSphere();
   g.computeBoundingBox();
 }
-export function editFacialHair(hero, { tissue = {}, portrait = {} }) {
+export function editFacialHair(
+  hero,
+  { tissue = {}, portrait = {}, eyelashes },
+) {
+  const level = 2 * (portrait.browLevel ?? 0.5) - 1,
+    fullness = 2 * (portrait.browFullness ?? 0.5) - 1;
   const gap = 2 * (portrait.browSpacing ?? 0.5) - 1;
   const value = (k) => 2 * (tissue[k] ?? 0.5) - 1;
   hero.scene.traverse((mesh) => {
@@ -52,14 +58,20 @@ export function editFacialHair(hero, { tissue = {}, portrait = {} }) {
     const tab = { Eyebrows: "Brows", Eyelashes: "Eyes", Beard: "Facial hair" }[
       name
     ];
-    if (!tab || (!fineFields[tab].some(value) && !(tab === "Brows" && gap)))
+    const extension = tab === "Eyes" && Object.hasOwn(extensions, eyelashes);
+    if (
+      !tab ||
+      (!fineFields[tab].some(value) &&
+        !(tab === "Brows" && (gap || level || fullness)) &&
+        !extension)
+    )
       return;
     const bounds = new Box3().setFromBufferAttribute(
       mesh.geometry.attributes.position,
     );
     const c = bounds.getCenter(new Vector3()),
       size = bounds.getSize(new Vector3());
-    edit(hero, mesh, (p) => {
+    edit(hero, mesh, (p, i) => {
       const sign = Math.sign(p.x - c.x);
       const t = (Math.abs(p.x - c.x) / size.x) * 2;
       if (tab === "Brows") {
@@ -71,12 +83,18 @@ export function editFacialHair(hero, { tissue = {}, portrait = {} }) {
         const dx = gap ? Math.max(length + shift, 0.008 - t * 0.5) : length;
         p.x += sign * size.x * dx;
         p.z -= size.x * dx * t * 0.6;
+        const up = level * 0.072 * size.x;
+        p.z -= up * (0.23 + 0.18 * level);
         p.y +=
+          up +
+          0.22 * fullness * (p.y - c.y) +
           (p.y - c.y) * 0.52 * value("Brow thickness") +
           size.y *
             (0.4 * Math.sin(Math.PI * u) * value("Brow arch") +
               0.55 * u ** 3 * value("Tail height"));
       } else if (tab === "Eyes") {
+        if (extension)
+          extendLash(p, mesh.geometry.attributes.uv, i, eyelashes, sign);
         const tip = MathUtils.smoothstep(p.z, bounds.min.z, bounds.max.z);
         p.z += tip * 0.003 * value("Lash length");
         p.x += sign * 0.004 * t * t * tip * value("Lash fan");

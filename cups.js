@@ -20,9 +20,12 @@ function cupMap(item) {
       cloth.data[i + 3] = 255;
     }
   ctx.putImageData(cloth, 0, 0);
-  const panel = new Path2D(
-    "M 223 57 Q 256 8 289 57 Q 381 183 470 360 Q 490 409 438 430 Q 256 487 74 430 Q 22 409 42 360 Q 131 183 223 57 Z",
-  );
+  const panel =
+    item.id === "pasties"
+      ? patchShape(item.shape)
+      : new Path2D(
+          "M 223 57 Q 256 8 289 57 Q 381 183 470 360 Q 490 409 438 430 Q 256 487 74 430 Q 22 409 42 360 Q 131 183 223 57 Z",
+        );
   ctx.globalCompositeOperation = "destination-in";
   ctx.fill(panel);
   ctx.globalCompositeOperation = "source-over";
@@ -40,6 +43,29 @@ function cupMap(item) {
   return map;
 }
 
+function patchShape(shape) {
+  const path = new Path2D();
+  if (shape === "heart")
+    return new Path2D(
+      "M256 465 C217 429 45 312 45 178 C45 50 204 40 256 149 C308 40 467 50 467 178 C467 312 295 429 256 465Z",
+    );
+  if (shape === "star" || shape === "flower") {
+    for (let i = 0; i < 200; i++) {
+      const a = (Math.PI * i) / 100;
+      const r =
+        shape === "star"
+          ? i % 40 === 0
+            ? 228
+            : 132
+          : 189 + 20 * Math.cos(8 * a);
+      if (shape === "star" && i % 20) continue;
+      path.lineTo(256 + r * Math.sin(a), 256 - r * Math.cos(a));
+    }
+    path.closePath();
+  } else path.arc(256, 256, 210, 0, 2 * Math.PI);
+  return path;
+}
+
 // Copy only triangles near the two UV landmarks. Keep their exact bone
 // weights and follow the sculpt, including edits made during a fitting.
 export function fitCups(hero, item) {
@@ -53,7 +79,8 @@ export function fitCups(hero, item) {
     indices = [],
     lookup = new Map();
   const uv = a.uv;
-  const span = 34 + item.coverage * 39;
+  const patch = item.id === "pasties";
+  const span = patch ? 25 + item.coverage * 36 : 34 + item.coverage * 39;
   for (const f of frames) {
     const nearby = (i) =>
       Math.abs(uv.getX(i) * 2048 - f.x) < 108 &&
@@ -94,13 +121,17 @@ export function fitCups(hero, item) {
       normal.setXYZ(j, n.x, n.y, n.z);
       const y = (uv.getY(i) * 2048 - f.y) / f.scaleY;
       const x = (uv.getX(i) * 2048 - f.x - f.shear * y) / f.scaleX;
-      tex.setXY(j, 0.5 + x / (2 * span), 0.55 + y / (2.3 * span));
+      tex.setXY(
+        j,
+        0.5 + x / (2 * span),
+        (patch ? 0.5 : 0.55) + y / ((patch ? 2 : 2.3) * span),
+      );
     });
     position.needsUpdate = normal.needsUpdate = tex.needsUpdate = true;
   };
   hero.updateCups();
   const material = new T.MeshStandardMaterial({
-    name: "Micro top",
+    name: patch ? "Pasties" : "Micro top",
     map: cupMap(item),
     roughness: item.fabric === "Satin" ? 0.5 : 0.77,
     alphaTest: item.opacity === 1 ? 0.5 : 0.001,

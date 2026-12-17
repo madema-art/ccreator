@@ -82,7 +82,12 @@ export function basicFit(settings, params) {
   const soloTop = overlay && params.top === "bikini_top" && !bra;
   const soloBottom = overlay && params.bottom === "bikini_bottom" && !brief;
   const removeTop =
-    !!suit || soloTop || bare || !!settings.layers?.topless || !!upper;
+    !!bra?.fittedCup ||
+    !!suit ||
+    soloTop ||
+    bare ||
+    !!settings.layers?.topless ||
+    !!upper;
   // The sewn bodice and the stockings are a complete outfit even
   // without Ara's template cups. Check the effective visible panels so
   // hidden layers or a removed lining don't count as coverage.
@@ -102,7 +107,7 @@ export function basicFit(settings, params) {
     (stockings && !brief && hose.gussetOpacity < pieces.vintage.gussetOpacity);
 
   return {
-    upper,
+    upper: bra?.id === "pasties" ? { ...bra, coverage: bra.cup } : upper,
     braOpacity: bra?.opacity ?? 1,
     removeTop,
     removeBottom: !!suit || soloBottom,
@@ -112,6 +117,7 @@ export function basicFit(settings, params) {
     stockings,
     matte:
       bare ||
+      !!brief?.openGusset ||
       !!settings.layers?.topless ||
       (!lined && ((soloTop && !suit) || sheer)),
   };

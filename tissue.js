@@ -70,7 +70,7 @@ export const anatomy = {
       [66, 698, -44, 56, 9, 61, -5, 0, 7],
     ],
     "Lower back rolls": [
-      [58, 616, -48, 54, 32, 58, 14, -5, -18],
+      [58, 637, -43, 58, 37, 58, 14, -5, -26],
       [60, 590, -52, 50, 11, 52, -5, 0, 6],
     ],
   },
@@ -96,13 +96,15 @@ export const anatomy = {
     "Mons projection": [[0, 490, 68, 30, 28, 40, 0, 0, 14]],
   },
   "Lower back & sacrum": {
+    "Back waist fullness": [[63, 592, -48, 70, 56, 65, 13, -7, -36]],
+    "Back roll drop": [[56, 653, -58, 72, 105, 64, 0, -16, 0]],
     "Lumbar curve": [[0, 610, -38, 89, 66, 63, 0, 0, 22]],
     "Sacral definition": [[0, 551, -51, 19, 55, 43, 0, 0, 10]],
     "Tailbone prominence": [[0, 527, -61, 18, 24, 39, 0, 0, -12]],
     "Venus dimples": [[26, 551, -58, 10, 10, 38, 0, 0, 7]],
     "Hip landmarks": [[70, 554, 44, 26, 23, 53, 7, 4, 10]],
-    "Lumbar pads": [[33, 573, -55, 47, 42, 57, 4, 0, -20]],
-    "Upper glutes": [[54, 528, -53, 58, 45, 53, 6, 5, -23]],
+    "Lumbar pads": [[33, 585, -50, 54, 48, 57, 4, 0, -20]],
+    "Upper glutes": [[54, 511, -64, 58, 39, 53, 6, 3, -24]],
     "Hip crease": [[87, 531, 5, 32, 13, 105, -11, 0, 0]],
   },
   "Arms & hands": {
@@ -145,19 +147,34 @@ export function deformation(values = {}, age = 0) {
     for (const [label, lobes] of Object.entries(parts)) {
       let scale = signed(label);
       if (!scale) continue;
-      if (/fold|roll|crease/i.test(label)) scale *= 1 + 0.5 * fold;
+      const softRoll =
+        /^(Underarm folds|Upper back rolls|Lower back rolls|Bra-line fold|Love handles|Back waist fullness|Lumbar pads|Abdominal folds)$/.test(
+          label,
+        );
+      const deposit =
+        softRoll ||
+        ["Upper glutes", "Flanks", "Back roll drop"].includes(label);
+      if (!softRoll && /fold|roll|crease/i.test(label)) scale *= 1 + 0.5 * fold;
       for (const [x, y, z, w, h, d, dx, dy, dz, mode] of lobes) {
         const hang = dy < 0 ? 1 + gravity * 0.45 - firm * 0.34 : 1;
+        // Broad pads carry the volume. The narrow valley is supplied
+        // once by torsoFolds, not again at every negative lobe. Widen
+        // loaded tissue toward the waist and move its centre downward.
+        const hollow = softRoll && h <= 15;
+        const load = deposit && !hollow ? Math.max(0, scale) : 0;
+        const fall = (1 + 0.48 * gravity - 0.36 * firm) * load;
+        const power = scale * (hollow ? 0.28 : 1);
         fields.push({
           x,
-          y,
+          y: y - 5 * fall,
           z,
-          w,
-          h,
-          d,
-          dx: dx * scale,
-          dy: dy * scale * hang,
-          dz: dz * scale,
+          w: w * (1 + 0.23 * load),
+          h: deposit ? Math.max(26, h * (1.15 + 0.55 * load)) : h,
+          deposit,
+          d: d * (1 + 0.36 * load),
+          dx: dx * power,
+          dy: dy * power * hang - 1.4 * fall,
+          dz: dz * power,
           mode,
         });
       }
@@ -217,19 +234,40 @@ export function deformation(values = {}, age = 0) {
         dy = 0,
         dz = 0;
       if (rigged) [dx, dy] = shoulder(u * 1000, y);
+      let padX = 0,
+        padY = 0,
+        padZ = 0;
       for (const f of fields) {
         const ny = (y - f.y) / f.h;
-        if (Math.abs(ny) > 2.6) continue;
-        const nx = (x - f.x) / f.w,
+        if (Math.abs(ny) >= 3) continue;
+        // A rounded mirror at the spine keeps the left and right halves tangent.
+        const radial = f.deposit && x < 30 ? (x * x * (60 - x)) / 900 : x;
+        const nx = (radial - f.x) / f.w,
           nz = (z - f.z) / f.d;
         const r = ny * ny + nx * nx + nz * nz;
         if (r > 8) continue;
         const amount =
-          Math.exp(-r) * (f.mode === 1 ? sign * smooth(x / 12) : 1);
+          Math.exp(-r) *
+          smooth(8 - r) *
+          (f.mode === 1 ? sign * smooth(x / 12) : 1);
+        if (f.deposit) {
+          padX += amount * f.dx;
+          padY += amount * f.dy;
+          padZ += amount * f.dz;
+          continue;
+        }
         dx += amount * f.dx * (f.mode === 2 ? 1 : sign * smooth(x / 16));
         dy += amount * f.dy;
         dz += amount * f.dz;
       }
+      // Share the load when pads overlap. Limit the vertical gradient
+      // before adjacent rows cross, letting the volume spread sideways.
+      dx += sign * smooth(x / 73) * 48 * Math.tanh(padX / 48);
+      // Ease pressure into the upper seat instead of carrying the entire
+      // lumbar displacement to the gluteal crease.
+      const seat = smooth((575 - y) / 120) * smooth((-z + 18) / 70);
+      dy += (1 - 0.56 * seat) * 22 * Math.tanh(padY / 22);
+      dz += 68 * Math.tanh(padZ / 68);
       out[0] += (h * dx) / 1000;
       out[1] += (h * dy) / 1000;
       out[2] += (h * dz) / 1000;

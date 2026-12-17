@@ -1,3 +1,4 @@
+import { extensions } from "./lashes.js";
 import { customIris } from "./face-color.js";
 import { salon } from "./salon.js";
 import { dress } from "./wardrobe.js";
@@ -38,6 +39,7 @@ export function buildParams(data, catalog) {
   } = structuredClone(data);
   for (const k in defaults) delete p[k];
   dress(p);
+  if (Object.hasOwn(extensions, p.eyelashes)) p.eyelashes = "eyelashes04";
   if (portrait?.brows) p.eyebrows = "none";
   if (p.eyes === "gray_green" || customIris(p.eyes)) p.eyes = "grey";
   if (Object.hasOwn(salon, p.hair)) p.hair = "none";

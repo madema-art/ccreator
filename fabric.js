@@ -1,3 +1,4 @@
+import { braPattern, bustAnchor } from "./foundation.js";
 import { briefCut } from "./fit.js";
 import { nightiePanel, waist } from "./nightie.js";
 import { nightie, selection } from "./intimates.js";
@@ -111,6 +112,10 @@ export function knit(
     image = ctx.createImageData(w, h),
     pixels = image.data;
   const H = hero.height;
+  const pattern =
+    bra?.fittedCup && bra.id !== "pasties"
+      ? braPattern(bra, bustAnchor(idx, pos, uv, H, hip), settings.breastSize)
+      : null;
   let under = 0.166;
   if (cup?.length) {
     let min = Infinity;
@@ -204,6 +209,17 @@ export function knit(
             (arm && side > (body.cap ? 0.14 : 0.245)),
         );
     }
+    if (pattern) {
+      const seam = pattern(side, t, z, arm);
+      if (seam)
+        paint(
+          bra,
+          seam === 2,
+          "Solid",
+          bra.opacity,
+          seam === 2 ? 1 : 0.72 + 0.28 * clamp(weave(bra.fabric, u, v)),
+        );
+    }
     if (arm) {
       if (slip) sewNightie(side, t, z, arm);
       return write(pixel);
@@ -222,7 +238,7 @@ export function knit(
         );
     }
     if (brief) {
-      const seam = briefCut(brief, side, t, z > 0.01, width, depth);
+      const seam = briefCut(brief, side, t, z > 0.01, width, depth, z);
       if (seam) {
         const edge = seam === 2;
         const grain = edge ? 1 : clamp(weave(brief.fabric, u, v));
@@ -261,7 +277,7 @@ export function knit(
         );
       }
     }
-    if (bra) {
+    if (bra && !bra.fittedCup) {
       const bottom = under - (bra.long ? 0.063 : bra.corset ? 0.117 : 0.019);
       const top =
         under +
@@ -329,7 +345,7 @@ export function knit(
     const y = pos[3 * a + 1] / H;
     if (y > hip + 0.34 || (!body && !hose && y < hip - 0.31)) continue;
     const arm = armWeight(a) + armWeight(b) + armWeight(c) > 1.5;
-    if (arm && !body && !slip) continue;
+    if (arm && !body && !slip && !pattern) continue;
     const x0 = uv[2 * a] * w - 0.5,
       y0 = uv[2 * a + 1] * h - 0.5,
       dx = uv[2 * b] * w - 0.5 - x0,

@@ -5,7 +5,7 @@ import { deformation, refitRig } from "./tissue.js";
 import { openHem, clearSkirt, skirtNormals } from "./open-hem.js";
 import { bindBottom, copyFittedGarment } from "./bikini.js";
 import { thighFolds, torsoFolds } from "./folds.js";
-import { chestSupport, heelStyle, liquidSuit } from "./intimates.js";
+import { selection, chestSupport, heelStyle, liquidSuit } from "./intimates.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
@@ -16,6 +16,7 @@ export function addVolume(hero, weight, settings = {}) {
   const shape = { ...defaults, ...settings };
   const chestSize = settings.breastSize ?? 0.5;
   const support = (hero.chestSupport = chestSupport(settings, hero.params));
+  const pushUp = selection(settings, "bra")?.id === "pushUp" ? support ** 2 : 0;
   const bustFit = !!liquidSuit(settings, hero.params) || support > 0;
   const fullness = Math.min(1, chestSize) + 0.35 * Math.max(0, chestSize - 1);
   const seatSize =
@@ -202,7 +203,16 @@ export function addVolume(hero, weight, settings = {}) {
         (1 - Math.exp(-(((v - 0.01) / 0.043) ** 2)));
       const center = bell(side / (0.016 + 0.009 * (1 - support)));
       const gather = footprint * support * (0.13 + fullness * 0.87);
-      out[0] -= out[0] * gather * (0.16 + 0.15 * center);
+      // Lower-cup support moves the volume upward and inward. The
+      // centre stays fixed and the upper pole receives a soft roll.
+      const bolster =
+        pushUp * footprint * (1 - center) * (0.34 + 0.66 * fullness);
+      out[0] -= out[0] * (gather * (0.16 + 0.15 * center) + 0.1 * bolster);
+      out[1] += h * bolster * (0.008 + 0.013 * bell((t - 0.69) / 0.058));
+      out[2] +=
+        h *
+        bolster *
+        (0.012 * bell((t - 0.744) / 0.045) - 0.005 * bell((t - 0.675) / 0.042));
       out[1] +=
         h * gather * (0.006 + 0.009 * bell((t - 0.681) / 0.048)) * (1 - center);
       out[2] +=
