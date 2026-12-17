@@ -7,6 +7,7 @@ import {
   shades,
   textiles,
   heels,
+  liningOpacity,
   heelStyle,
   liquidSuit,
   selection,
@@ -16,6 +17,7 @@ import {
 import { equip } from "./wardrobe.js";
 import "./boutique.css";
 
+const liningLimit = Math.round((1 - liningOpacity) * 100);
 let department = "sets";
 export function editPiece(slot, openTab) {
   department = slot;
@@ -148,7 +150,7 @@ function hoseOptions(ui, editor, finish, data) {
   ui.el(
     editor,
     "p",
-    "High waist · Reinforced toes. Choose other bras or briefs in Lingerie. Briefs sit underneath the nylon.",
+    `Briefs sit under the nylon. With an opaque top, keep gusset transparency at ${liningLimit}% or less for studio skin. A lined babydoll or opaque briefs allow the full gusset range.`,
   );
 }
 
@@ -293,6 +295,12 @@ export function boutique(ui, data, redraw) {
         editor,
         "p",
         "One color covers the straps, bodice and hem. Wear alone or layer with stockings.",
+      );
+    if (item.slot === "slip")
+      el(
+        editor,
+        "p",
+        `At 0–${liningLimit}% babydoll transparency, the lining keeps studio skin at any pantyhose or gusset setting.`,
       );
     if (item.fittedCup) {
       const patch = item.id === "pasties";

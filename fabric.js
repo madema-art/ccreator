@@ -1,7 +1,7 @@
 import { braPattern, bustAnchor } from "./foundation.js";
 import { briefCut } from "./fit.js";
 import { nightiePanel, waist } from "./nightie.js";
-import { nightie, pieces, selection } from "./intimates.js";
+import { liningOpacity, nightie, selection } from "./intimates.js";
 
 const tau = 2 * Math.PI;
 const clamp = (n) => Math.max(0, Math.min(1, n));
@@ -166,7 +166,7 @@ export function knit(
     // The lining is part of the garment. Fade it out below the standard
     // chiffon opacity and keep the waist and free hem sheer.
     if (panel.lining) {
-      const backing = clamp(slip.opacity / pieces.blushNightie.opacity);
+      const backing = clamp(slip.opacity / liningOpacity);
       paint(slip, false, "Solid", backing * panel.lining);
     }
     paint(slip, false, slip.fabric, slip.opacity * (t < waist ? 0.32 : 1));

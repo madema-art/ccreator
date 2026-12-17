@@ -141,11 +141,11 @@ Choose **Topless** in **Clothing → Looks → Base layers** or **Body → Breas
 
 **Clothing → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. The straps, bodice and hem share one light pink dye with no contrasting trim or added lace. You can still change the color, fabric and transparency. The hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
 
-Babydolls worn alone keep the regular studio skin at their default opacity. A matching lining covers the bust and hips. You can also pair **Blush nightie** with **Vintage pantyhose** in either order without requiring a bra or briefs. A hidden nightie, chiffon sheerer than the original lining or a reduced gusset without briefs can still use the stylized preview.
+At **0–62% babydoll transparency**, the sewn lining keeps the regular studio skin. Add **Vintage pantyhose** before or after any babydoll. The pantyhose and gusset sliders can each run from 0 to 100 without changing that skin finish. Hiding the babydoll or making it sheerer leaves coverage to the other layers.
 
 ### Vintage pantyhose
 
-Choose **Clothing → Looks → Vintage pantyhose** or search for **pantyhose** with **Ctrl+K**. These high-waisted nylons start in nude beige with a reinforced top, waistband and toes. Selecting the look keeps shoes and an active Blush nightie. On its own it clears other garments. The stocking weave and studio shadows remain active. A bra or covering top keeps the regular clothed skin material. A topless preview retains a stylized diffuse finish.
+Choose **Clothing → Looks → Vintage pantyhose** or search for **pantyhose** with **Ctrl+K**. These high-waisted nylons start in nude beige with a reinforced top, waistband and toes. Selecting the look keeps shoes and an active babydoll. On its own it clears other garments. The stocking weave and studio shadows remain active. With an opaque bra or covering top, a gusset at 0–62% transparency keeps the regular skin even without briefs. Opaque closed briefs allow the full gusset range. A topless preview retains a stylized diffuse finish.
 
 Use the color wheel and **Pantyhose transparency** for the main fabric. **Gusset color** and **Gusset transparency** affect just the insert. At 0 the fabric is opaque and at 100 it is clear. **Add bra** and **Add briefs** work independently. Pick other styles under **Lingerie → Bras** or **Briefs**. The briefs sit underneath the hosiery. The same fabric controls are available in **Lingerie → Stockings**.
 

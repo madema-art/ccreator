@@ -34,6 +34,9 @@ export const suitChoices = {
   feet: ["footed", "ankle"],
   bra: ["braless", "bra", "push-up"],
 };
+// At 62% transparency the lining still provides its standard coverage.
+// The default dye opacity of a particular item is independent of this limit.
+export const liningOpacity = 0.38;
 export const pieces = {};
 function group(slot, rows) {
   for (const [id, name, fabric, shade, opacity = 1, cut = {}] of rows)
@@ -474,7 +477,7 @@ export function wear(data, ids, replace = false) {
     if (pieces[id].pantyhose) {
       // Adding hosiery under a visible nightie must work in either order.
       // A standalone pair still starts with no other base layers.
-      const underSlip = selection(data, "slip")?.nightie && !l.topless;
+      const underSlip = selection(data, "slip") && !l.topless;
       data.outfit = "none";
       for (const k of Object.keys(chosen)) {
         if (underSlip && ["slip", "bra", "brief"].includes(k)) continue;
@@ -560,11 +563,12 @@ export function chestSupport(data, params) {
 export function nightie(data, params) {
   if (params.top !== "bikini_top" || params.bottom !== "bikini_bottom") return;
   const slip = selection(data, "slip");
-  // Other babydolls are an overskirt in coordinated sets. When worn
-  // alone, give them a matching sewn bodice instead of template underwear.
+  // Keep the sewn bodice when layering pantyhose under a babydoll.
+  // Other coordinated sets can still use their original overskirt cut.
   if (
     slip &&
     (slip.nightie ||
+      selection(data, "hose")?.pantyhose ||
       !["bra", "brief", "body"].some((slot) => selection(data, slot)))
   )
     return slip;

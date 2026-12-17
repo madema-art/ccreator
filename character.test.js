@@ -4263,6 +4263,61 @@ test("brow spacing tapers at the temples on preset mesh and painted strands", ()
   }
 });
 
+test("all lined babydolls keep studio skin over clear or tinted pantyhose in either order", () => {
+  const base = { ...initial, outfit: "none", layers: {} };
+  for (const { id, slot } of Object.values(lingerie)) {
+    if (slot !== "slip") continue;
+    for (const order of [
+      [id, "vintage"],
+      ["vintage", id],
+    ]) {
+      const d = structuredClone(base);
+      for (const key of order) wear(d, [key]);
+      d.layers.finishes = {
+        [id]: { opacity: 1 },
+        vintage: { opacity: 0.87, gussetOpacity: 0.85 },
+      };
+      const saved = unpack(preset(d, "Lined"), base).data;
+      assert.deepEqual(saved.layers.lingerie, { slip: id, hose: "vintage" });
+      const fit = () => basicFit(saved, buildParams(saved, catalog));
+      assert.equal(fit().matte, false, order.join(" + "));
+      for (const opacity of [0, 0.39, 1]) {
+        for (const gussetOpacity of [0, 0.37, 0.38, 0.85, 1]) {
+          saved.layers.finishes.vintage = { opacity, gussetOpacity };
+          saved.layers.finishes[id].opacity = 1 - 0.62;
+          assert.equal(fit().matte, false, id);
+          saved.layers.finishes[id].opacity = 1 - 0.63;
+          assert.equal(fit().matte, true, id);
+        }
+      }
+      saved.layers.finishes[id].opacity = 1;
+      saved.layers.solo = "hose";
+      assert(fit().matte);
+    }
+  }
+});
+
+test("covered tops allow 62 percent gusset transparency independent of the leg slider", () => {
+  const d = { ...initial, outfit: "none", layers: {} };
+  wear(d, ["vintage", "supportive"]);
+  const fit = () => basicFit(d, buildParams(d, catalog));
+  for (const opacity of [0, 0.39, 1]) {
+    for (const percent of [0, 12, 13, 25, 50, 61, 62, 63, 100]) {
+      d.layers.finishes = {
+        vintage: { opacity, gussetOpacity: 1 - percent / 100 },
+      };
+      assert.equal(fit().matte, percent > 62);
+    }
+  }
+  wear(d, ["hip"]);
+  assert(!fit().matte);
+  d.layers.hidebrief = true;
+  assert(fit().matte);
+  d.layers.finishes.vintage.gussetOpacity = 1;
+  d.layers.hidebra = true;
+  assert(fit().matte);
+});
+
 test("Blush nightie and Vintage pantyhose keep regular skin in either order and across save/load", () => {
   const base = {
     ...initial,
@@ -4308,7 +4363,7 @@ test("Blush nightie and Vintage pantyhose keep regular skin in either order and 
     saved.layers.finishes.blushNightie.opacity = 0.8;
     assert(!fit().matte);
     saved.layers.finishes.vintage = { gussetOpacity: 0 };
-    assert(fit().matte);
+    assert(!fit().matte);
     wear(saved, ["softcup", "hip"]);
     saved.layers.finishes.softcup = { opacity: 0.42 };
     assert.equal(fit().braOpacity, 0.42);

@@ -1,4 +1,4 @@
-import { liquidSuit, nightie, pieces, selection } from "./intimates.js";
+import { liningOpacity, liquidSuit, nightie, selection } from "./intimates.js";
 import { looks, noClothing, outfitParts } from "./wardrobe.js";
 
 export const baseStyle = {
@@ -88,23 +88,20 @@ export function basicFit(settings, params) {
     bare ||
     !!settings.layers?.topless ||
     !!upper;
-  // The lined babydoll is a complete outfit on its own. Only check the
-  // hosiery insert when the user actually wears pantyhose underneath.
-  const slip = nightie(settings, params);
-  const lined =
-    slip &&
-    slip.opacity >= pieces.blushNightie.opacity &&
-    (!stockings ||
-      (hose.opacity > 0 &&
-        (brief?.opacity === 1 ||
-          hose.gussetOpacity >= pieces.vintage.gussetOpacity)));
+  // The same sewn lining painted by knit() covers the bust and hips
+  // regardless of how transparent the layers underneath it are.
+  const lined = nightie(settings, params)?.opacity >= liningOpacity;
+  // The insert replaces the nylon. Its own opacity controls coverage
+  // when there is no lined slip or opaque brief over this region.
+  const insertCovers = stockings && hose.gussetOpacity >= liningOpacity;
+  const lowerExposed =
+    !!brief?.openGusset ||
+    (!insertCovers && (stockings ? brief?.opacity !== 1 : brief?.opacity < 1));
   const sheer =
     upper?.opacity < 1 ||
     lower?.opacity < 1 ||
     bra?.opacity < 1 ||
-    brief?.opacity < 1 ||
-    suit?.opacity < 1 ||
-    (stockings && !brief && hose.gussetOpacity < pieces.vintage.gussetOpacity);
+    suit?.opacity < 1;
 
   return {
     upper: bra?.id === "pasties" ? { ...bra, coverage: bra.cup } : upper,
@@ -117,8 +114,7 @@ export function basicFit(settings, params) {
     stockings,
     matte:
       bare ||
-      !!brief?.openGusset ||
       !!settings.layers?.topless ||
-      (!lined && ((soloTop && !suit) || sheer)),
+      (!lined && ((soloTop && !suit) || sheer || lowerExposed)),
   };
 }
