@@ -96,7 +96,7 @@ export function toolIndex() {
         {
           Glutes: "butt buttocks glutes seat",
           Abdomen: "belly stomach",
-          Pelvis: "mons pubic mound gusset",
+          Pelvis: "gusset",
           Distribution: "fat thighs legs arms",
           Nose: "nostrils",
           Mouth: "lips",
@@ -189,8 +189,15 @@ export function toolIndex() {
           Breasts: ["Focus chest", "Areola"],
         }[tab] || []),
       ];
-      for (const n of new Set(names))
-        add(n, "focus", n.startsWith("Clitoris ") ? "clitorus clitoral" : "");
+      if (tab === "Pelvis") add("Mons pubis", "focus", "pubic mound");
+      for (const n of new Set(names)) {
+        // Distribution mirrors these fields. Send searches to the dedicated panel.
+        if (tab === "Distribution" && n.startsWith("Mons ")) continue;
+        let aliases = "";
+        if (/^Clitor(is|al) /.test(n)) aliases = "clitoris clitorus clitoral";
+        if (n.startsWith("Mons ")) aliases = "mons pubis pubic mound";
+        add(n, "focus", aliases);
+      }
       if (sculptedShapes[tab])
         add(sculptedShapes[tab].name, "presets", "shape contour");
       if (tab === "Face") {
@@ -322,7 +329,7 @@ export function setupTools(openTab, focus) {
         "select,input",
       ) ||
       find(
-        "summary,button",
+        "summary,button,h3[tabindex]",
         (e) =>
           eq(e.textContent) ||
           (e.matches("summary") &&

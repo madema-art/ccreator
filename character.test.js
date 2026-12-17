@@ -1674,6 +1674,54 @@ test("concealed front and rear edits are independent, symmetric, and neutral on 
   );
 });
 
+test("glans size and hood coverage follow position and leave the old fit intact at 50", () => {
+  const controls = {
+    "Clitoral glans size": 0.5,
+    "Clitoral hood coverage": 0.5,
+  };
+  const fit = {
+    "Clitoris width": 0.7,
+    "Clitoris position": 1,
+    "Clitoris prominence": 0.8,
+  };
+  const old = coveredDetails(fit);
+  const same = coveredDetails({ ...fit, ...controls });
+  const at = (size, hood) =>
+    coveredDetails({
+      ...fit,
+      "Clitoral glans size": size,
+      "Clitoral hood coverage": hood,
+    });
+  const tip = 0.054 + 0.0035 + 0.0019;
+  const top = 0.054 + 0.0035 - 0.0048;
+  for (let i = 0; i < 100; i++)
+    assert.equal(old(0.002, i / 1000), same(0.002, i / 1000));
+  assert(at(1, 0.5)(0, tip) > same(0, tip));
+  assert(at(0, 0.5)(0, tip) < same(0, tip));
+  assert(at(1, 1)(0, tip) < at(1, 0)(0, tip));
+  assert(at(1, 1)(0, top) > at(1, 0)(0, top));
+  assert.equal(
+    coveredDetails({
+      ...controls,
+      "Clitoral glans size": 1,
+      "Pelvic contour": 0,
+    }),
+    undefined,
+  );
+  assert.equal(
+    coveredDetails({ "Clitoral hood coverage": 1, "Clitoris position": 0 })(
+      0,
+      0.062,
+    ),
+    coveredDetails({ "Clitoris position": 0 })(0, 0.062),
+  );
+  assert(
+    toolIndex()
+      .find((i) => i.title === "Mons pubis")
+      .words.includes("pubic mound"),
+  );
+});
+
 test("fit detail fades inside the fabric edges of narrow and wide briefs", () => {
   for (const item of [
     lingerie.minimal,
@@ -1772,8 +1820,19 @@ test("find includes every region, individual controls and deep refinements", () 
     index.some((i) => i.title === "Feathered Pixie" && i.action === "cut"),
   );
   assert.equal(index.filter((i) => i.action === "page").length, 27);
+  for (const title of ["Mons fullness", "Mons width", "Mons projection"]) {
+    const matches = index.filter((i) => i.title === title);
+    assert.deepEqual(
+      matches.map((i) => i.tab),
+      ["Pelvis"],
+    );
+    assert(matches[0].words.includes("mons pubis"));
+  }
   for (const [tab, title] of [
     ["Pelvis", "Lower mound fullness"],
+    ["Pelvis", "Mons pubis"],
+    ["Pelvis", "Clitoral glans size"],
+    ["Pelvis", "Clitoral hood coverage"],
     ["Nose", "Nostril flare"],
     ["Eyes", "Left · Outer corner"],
     ["Hair", "Back length"],

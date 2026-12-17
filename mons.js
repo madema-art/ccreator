@@ -106,6 +106,8 @@ export const tissueRegions = {
     "Clitoris width",
     "Clitoris length",
     "Clitoris position",
+    "Clitoral glans size",
+    "Clitoral hood coverage",
   ],
   Labia: ["Labia fullness", "Labia width", "Labia length", "Labia definition"],
   Perineum: ["Perineum padding", "Perineum width"],
@@ -148,18 +150,32 @@ export function coveredDetails(tissue) {
   if (!scale) return;
   const envelope = (x, t) => clamp(1 - x * x - t * t) ** 2;
   function region(fields, center, radius, reach, amount) {
-    const [level, width, length, shift] = fields.map(
+    const [level, width, length, shift, size = 0, hood = 0] = fields.map(
       (key) => (tissue?.[key] ?? 0.5) * 2 - 1,
     );
-    if (!level && !width && !length && !shift) return;
+    if (!level && !width && !length && !shift && !size && !hood) return;
     const across = radius * (1 + 0.35 * width);
     const along = reach * (1 + 0.3 * length);
     const location = center + 0.0035 * shift;
-    return (x, depth) =>
-      scale *
-      amount *
-      ((1 + level) * envelope(x / across, (depth - location) / along) -
-        envelope(x / radius, (depth - center) / reach));
+    return (x, depth) => {
+      const u = x / across,
+        v = (depth - location) / along;
+      let change =
+        (1 + level) * envelope(u, v) -
+        envelope(x / radius, (depth - center) / reach);
+      // Both adjustments follow the existing front fit in its own coordinates.
+      // Size changes the local peak. Coverage spreads it toward the upper edge.
+      // Keep one closed fabric surface and preserve the old fit at midpoint.
+      if (size || hood) {
+        const peak = (r) => envelope(u / r, (v - 0.19) / r);
+        const neutral = peak(0.61);
+        const scaled = (1 + 0.62 * size) * peak(0.61 + 0.16 * size);
+        const cover = envelope(u / 1.03, (v + 0.27) / 0.85);
+        change +=
+          0.54 * (scaled - neutral) + 0.42 * hood * (cover - 0.88 * scaled);
+      }
+      return scale * amount * change;
+    };
   }
   const front = region(tissueRegions.Clitoris, 0.054, 0.009, 0.01, 0.0022);
   const rear = region(tissueRegions.Anus, 0.135, 0.008, 0.008, -0.0019);

@@ -100,7 +100,7 @@ export function stanceRig(hero) {
 }
 
 const pelvisSections = {
-  "Pubic mound": ["Mons fullness", "Mons width", "Mons projection"],
+  "Mons pubis": ["Mons fullness", "Mons width", "Mons projection"],
   ...tissueRegions,
   "Pelvis & upper thighs": [
     "Pelvic contour",
@@ -123,9 +123,10 @@ export function pelvisPanel(
     heading.scrollIntoView({ block: "nearest" });
   });
   button(actions, "Edit pubic hair", editHair);
-  const heading = el(root, "h3", "Pubic mound");
+  const heading = el(root, "h3", "Mons pubis");
   heading.id = "pubic-mound";
-  const [fullness] = pelvisSections["Pubic mound"].map((k) =>
+  heading.tabIndex = -1;
+  const [fullness] = pelvisSections["Mons pubis"].map((k) =>
     control(root, data.tissue, k, k),
   );
   el(
@@ -145,7 +146,9 @@ export function pelvisPanel(
       el(
         box,
         "p",
-        "Fitted briefs and Liquid Gloss only. Position moves the contour from front to back. Pelvic contour sets the overall strength.",
+        title === "Clitoris"
+          ? "Fitted briefs and Liquid Gloss only. Glans size changes the local contour. More hood coverage softens it. Pelvic contour sets the overall strength."
+          : "Fitted briefs and Liquid Gloss only. Position moves the contour from front to back. Pelvic contour sets the overall strength.",
       );
     for (const k of fields) control(box, data.tissue, k, k);
   }
