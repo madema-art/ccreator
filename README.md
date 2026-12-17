@@ -31,6 +31,14 @@ Drag the dot to move a directional light around the character. The center is the
 
 Click a slider value to type it, double-click the slider to restore its default, or select **Reset all** for the original studio setup. Changes stay in this browser across reloads and apply to the whole studio, including **Motion**. Character files and GLB exports do not include these lights.
 
+## Studio poses
+
+Choose **Poses** just above **Motion** or search for **Poses** with Ctrl+K. Pick **Knees up** for a reclined view, **All fours** for a rear three-quarter view or **Hip pop** for a standing pose with weight on one leg. **Wide stance** and **Arms up** help check garment fit. For **Knees up** and **All fours**, adjust knee spacing with **Body → Pelvis → Stance width**. The button displays the active pose. Reopen it to switch while keeping your current controls, slider values and scroll position.
+
+**Frame pose automatically** starts each pose with a full view. Uncheck it to keep your camera while switching. Use the fit button to frame the current pose again. **Editor stance** restores the original camera and uses your saved stance width. Motion and Disco temporarily take over the rig, then return to the selected pose.
+
+Poses are still previews for the current editing session. They do not change gallery data, undo history or the neutral GLB rig. Switching characters or reloading clears the preview. Hand placement and limb spread adapt to proportions, but deep bends can still stretch garments or cause intersections. To add a pose, register its identifier, label, line drawing, starting camera direction and rig function in `studio-poses.js`.
+
 ## Scene 01 · Discothèque
 
 Load a character, choose **Disco** on the studio canvas and select **Choose music**. The scene opens in fullscreen when supported and fills the browser window otherwise. It starts with a silent preview. In Chrome or Edge on Windows, select **Connect folder**, paste your music folder path into the folder picker, choose **Select Folder** and allow read access. FORMA remembers the folder in the current browser profile. Open **Choose music** or **Change song** to rescan it, search by song or subfolder, and play a track. If prompted again, select **Allow access**. **Forget folder** clears the saved link without changing any files.

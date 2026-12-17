@@ -22,6 +22,10 @@ export function previewQueue(renderer, scene) {
   texture.flipY = false;
   texture.colorSpace = T.SRGBColorSpace;
   async function render(hero, data) {
+    const draw = () => renderAtRest(hero, data);
+    return hero.studioPose ? hero.studioPose.portrait(draw) : draw();
+  }
+  async function renderAtRest(hero, data) {
     target ??= new T.WebGLRenderTarget(size, size, { depthBuffer: true });
     // Keep the display material and the export atlas untouched.
     const original = hero.atlas.material;

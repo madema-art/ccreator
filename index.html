@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/gallery.css" />
     <link rel="stylesheet" href="/atelier.css" />
     <link rel="stylesheet" href="/disco.css" />
+    <link rel="stylesheet" href="/poses.css" />
   </head>
   <body>
     <header id="top">
@@ -103,6 +104,16 @@
           title="Midnight backdrop"
           aria-label="Midnight backdrop"
         ></button>
+      </div>
+      <button id="poses" class="glass" aria-controls="posePanel" aria-expanded="false" title="Change preview pose" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.4"/><path d="M3 7l9 3 9-3M12 10v4l-6 8M12 14l6 8"/></svg>
+        <span>Poses</span>
+      </button>
+      <div role="region" id="posePanel" aria-label="Studio poses" hidden>
+        <div class="poseHeading"><b>Studio poses</b><button class="poseClose" aria-label="Close poses">×</button></div>
+        <div class="poseGrid"></div>
+        <label><input type="checkbox" checked /> Frame pose automatically</label>
+        <p>Preview only. Editor stance restores your stance width and camera.</p>
       </div>
       <button
         id="motion"

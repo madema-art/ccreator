@@ -210,6 +210,7 @@ scene.add(shadow);
 import { tools, setupTools, preciseValues } from "./studio-tools.js";
 import { restoreSession } from "./session.js";
 import { lightingPanel } from "./lighting-panel.js";
+import { posePanel } from "./pose-panel.js";
 import { motionPanel } from "./motion-panel.js";
 import { viewport } from "./viewport.js";
 let hero,
@@ -226,7 +227,20 @@ const refresh = viewport({
   select: (key) => openTab(key, "focus"),
 });
 const lighting = lightingPanel(syncLights, camera, refresh.render);
-const motion = motionPanel({ current: () => hero, data, refresh, renderer });
+const poses = posePanel({
+  current: () => hero,
+  data,
+  refresh,
+  renderer,
+  lighting,
+});
+const motion = motionPanel({
+  poses,
+  current: () => hero,
+  data,
+  refresh,
+  renderer,
+});
 import { disco } from "./disco.js";
 const club = disco({
   current: () => hero,
@@ -236,6 +250,7 @@ const club = disco({
   renderer,
   refresh,
   motion,
+  poses,
   lighting,
 });
 function dispose(root) {
@@ -297,7 +312,7 @@ async function update() {
   busy = true;
   club.close();
   motion.close();
-  $("#disco").disabled = $("#motion").disabled = true;
+  $("#poses").disabled = $("#disco").disabled = $("#motion").disabled = true;
   $("#export").disabled = true;
   status.textContent = hero ? "Updating…" : "Building character…";
   clearTimeout(timer);
@@ -310,6 +325,7 @@ async function update() {
       const { stance } = settings;
       const key = shapeKey(settings);
       if (hero?.key === key) {
+        poses.suspend();
         updateSuit(hero, liquidSuit(settings));
         styleHair(hero, settings);
         hero.pose(stance);
@@ -343,6 +359,7 @@ async function update() {
       next.key = key;
       finishSkin(next, settings);
       if (hero) {
+        poses.suspend();
         scene.remove(hero.scene);
         hero.atlas.bitmap.close();
         dispose(hero.scene);
@@ -362,7 +379,11 @@ async function update() {
     }
   } while (current !== revision);
   busy = false;
-  $("#disco").disabled = $("#motion").disabled = $("#export").disabled;
+  poses.resume();
+  $("#poses").disabled =
+    $("#disco").disabled =
+    $("#motion").disabled =
+      $("#export").disabled;
   previews(hero, data);
 }
 $("#export").onclick = async () => {
@@ -446,7 +467,7 @@ function sync() {
   clearTimeout(timer);
   club.close();
   motion.close();
-  $("#disco").disabled = $("#motion").disabled = true;
+  $("#poses").disabled = $("#disco").disabled = $("#motion").disabled = true;
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
@@ -1239,6 +1260,11 @@ function panel() {
 function pickFeature(hit) {
   if (step >= 0) return;
   const point = hero.scene.worldToLocal(hit.point.clone());
+  if (hero.studioPose && hit.object.isSkinnedMesh && hit.face)
+    point.fromBufferAttribute(
+      hit.object.geometry.attributes.position,
+      hit.face.a,
+    );
   const x = Math.abs(point.x),
     d = hero.height - point.y;
   let key = "Face";
@@ -1392,6 +1418,7 @@ async function galleryPortrait(entry, liveOnly) {
 function switchCharacter(file, restoring = false) {
   const entry = file && unpack(file, base);
   if (!creations.beforeSwitch()) return false;
+  poses.clear();
   previous = restoring ? null : draft();
 
   creations.select(file?.id ?? file?.galleryId);

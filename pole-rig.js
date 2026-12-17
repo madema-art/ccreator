@@ -84,6 +84,9 @@ function gripFrame(hand, sign, h, thickness) {
     reset() {
       for (const { b, q } of fingers) b.quaternion.copy(q);
     },
+    point(forward, across) {
+      world(hand, frame(forward.normalize(), across).multiply(inverse));
+    },
     target(start, height) {
       const axis = V(start.x, 0, start.z).normalize();
       const pitch = 0.66 * Math.tanh((height - start.y) / (0.16 * h));
@@ -171,6 +174,8 @@ function limb(scene, side, arm, h, fit) {
     sole: end.y,
     sign,
     grip,
+    direct,
+    solve,
     leg(desc, body, yaw) {
       const forward = V(sign * 0.28, 0, 1).applyAxisAngle(V(0, 1, 0), yaw);
       if (desc.floor) {

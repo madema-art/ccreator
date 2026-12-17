@@ -14,6 +14,7 @@ export function disco({
   renderer,
   refresh,
   motion,
+  poses,
   lighting,
 }) {
   const $ = (id) => document.getElementById(id);
@@ -241,6 +242,7 @@ export function disco({
     if (!current() || show) return;
     const selected = motion.selected();
     motion.close();
+    poses.suspend();
     lighting.close();
     selector.value = selected ?? "Auto mix";
     resetTrack();
@@ -285,6 +287,7 @@ export function disco({
     stage.removeAttribute("tabindex");
     hud.hidden = true;
     renderer.shadowMap.needsUpdate = true;
+    poses.resume();
     show.restore();
     show = null;
     $("disco").focus({ preventScroll: true });

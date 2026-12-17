@@ -234,6 +234,13 @@ export function setupTools(openTab, focus) {
     action: "disco",
   });
   all.push({
+    title: "Poses",
+    path: "Preview · Studio poses",
+    words:
+      "stance poses examination inspection knees up lying on back all fours hip pop standing wide arms up",
+    action: "poses",
+  });
+  all.push({
     title: "Motion",
     path: "Preview · Jiggle physics",
     words:
@@ -310,6 +317,11 @@ export function setupTools(openTab, focus) {
     picker.close();
     if (action === "lighting") {
       if ($("#lightPanel").hidden) $("#lighting").click();
+      return;
+    }
+    if (action === "poses") {
+      if (!$("#motionPanel").hidden) $("#motion").click();
+      if ($("#posePanel").hidden) $("#poses").click();
       return;
     }
     if (action === "disco") return $("#disco").click();

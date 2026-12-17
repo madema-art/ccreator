@@ -3,6 +3,10 @@ import * as T from "three";
 // A separate head-and-shoulders camera keeps portraits consistent even
 // when the user is inspecting a shoe or looking at the back of the model.
 export function headshot(renderer, scene, model, slot) {
+  const draw = () => headshotAtRest(renderer, scene, model, slot);
+  return model.studioPose ? model.studioPose.portrait(draw) : draw();
+}
+function headshotAtRest(renderer, scene, model, slot) {
   const w = slot ? 152 : 320,
     h = slot ? 152 : 360;
   const camera = new T.PerspectiveCamera(26, w / h, 0.01, 10);

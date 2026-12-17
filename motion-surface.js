@@ -114,7 +114,7 @@ function patch(material, uniforms) {
 }
 
 // Depth and color passes must agree, including the existing pore normal shader.
-export function motionSurface(hero, offsets) {
+export function motionSurface(hero, offsets, { anchor = true } = {}) {
   const contact = motionContact(hero);
   const uniforms = {
     ...contact?.uniforms,
@@ -133,7 +133,7 @@ export function motionSurface(hero, offsets) {
       mesh.isSkinnedMesh &&
       !mesh.geometry.hasAttribute("contactWeights")
     ) {
-      const release = anchorApron(mesh, hero.height);
+      const release = anchor && anchorApron(mesh, hero.height);
       if (release) restore.push(release);
       const attr = contactWeights(mesh);
       if (attr) {

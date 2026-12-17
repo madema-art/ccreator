@@ -3220,3 +3220,81 @@ test("Toe binding is local to each foot, leaving the skin UVs intact", () => {
   for (const i of [1, 4]) assert(Math.abs(uv.getX(i) - 0.5) < 0.0001);
   for (const i of [2, 5]) assert.equal(uv.getX(i), 0);
 });
+
+import { poses, poseModel } from "./studio-poses.js";
+
+test("Studio poses are reversible across builds and keep the preview skeleton intact", () => {
+  assert.equal(new Set(poses.map((p) => p.id)).size, poses.length);
+  for (const weight of [0.7, 1.75]) {
+    const { hero, body, bones } = fittedHero(weight);
+    const data = { weight, stance: 0.81 };
+    const original = structuredClone(data);
+    const calls = [];
+    hero.pose = (amount) => calls.push(amount);
+    const at = (b) =>
+      hero.scene.getObjectByName(b).getWorldPosition(new Vector3());
+    const snapshot = () =>
+      bones.map((b) => [...b.position.toArray(), ...b.quaternion.toArray()]);
+    const before = snapshot(),
+      root = hero.scene.position.clone();
+    const indices = body.geometry.attributes.skinIndex;
+    const distance = at("RightUpLeg").distanceTo(at("RightLeg"));
+    for (const pose of poses.filter((p) => p.apply)) {
+      const view = poseModel(hero, pose, data);
+      assert.equal(calls.at(-1), 0);
+      assert.equal(body.geometry.attributes.skinIndex, indices);
+      const [center, dir, dist] = view.frame({ aspect: 0.8, fov: 25 });
+      assert(
+        [...center.toArray(), ...dir.toArray(), dist].every(Number.isFinite),
+      );
+      assert(dist > 0);
+      assert(
+        Math.abs(at("RightUpLeg").distanceTo(at("RightLeg")) - distance) < 1e-6,
+      );
+      const posed = snapshot();
+      assert.notDeepEqual(posed, before);
+      if (pose.id === "back") {
+        assert(at("Head").z < at("Hips").z - 0.4);
+        assert(at("RightLeg").y > at("Hips").y + 0.1);
+        assert(at("LeftLeg").x - at("RightLeg").x > 0.5);
+      }
+      if (pose.id === "four") {
+        assert(at("Head").z > at("Hips").z + 0.4);
+        assert(at("RightLeg").y < at("Hips").y - 0.2);
+        assert(Math.abs(at("RightHand").y - at("RightLeg").y) < 0.11);
+      }
+      if (pose.id === "reach") assert(at("LeftHand").y > at("Head").y);
+      view.portrait(() => assert.deepEqual(snapshot(), before));
+      assert.deepEqual(snapshot(), posed);
+      view.reset();
+      assert.deepEqual(snapshot(), before);
+      assert.deepEqual(root, hero.scene.position);
+      assert.equal(body.geometry.attributes.contactWeights, undefined);
+      assert.equal(calls.at(-1), data.stance);
+      assert.deepEqual(data, original);
+    }
+  }
+});
+
+test("Floor poses use stance width and keep measured focus points in world space", () => {
+  const { hero } = fittedHero(1.6);
+  hero.moundTarget = () => new Vector3(1, 2, 3);
+  for (const pose of poses.filter((p) => ["back", "four"].includes(p.id))) {
+    const span = [0, 1].map((stance) => {
+      const view = poseModel(hero, pose, { weight: 1.6, stance });
+      const [target] = view.focus(
+        "mound",
+        hero.moundTarget(),
+        new Vector3(1, 0, 0),
+        1,
+      );
+      assert.deepEqual(target, hero.moundTarget());
+      const knee = hero.scene
+        .getObjectByName("LeftLeg")
+        .getWorldPosition(new Vector3());
+      view.reset();
+      return knee.x;
+    });
+    assert(span[1] > span[0]);
+  }
+});

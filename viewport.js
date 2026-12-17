@@ -46,6 +46,8 @@ export function viewport({
     render();
   }
   function fit() {
+    if (current()?.studioPose)
+      return frame(...current().studioPose.frame(camera));
     if (
       !document.getElementById("motionPanel").hidden &&
       !document.getElementById("poleLibrary").hidden
@@ -211,38 +213,40 @@ export function viewport({
         new T.Vector3(0.84, 0.12, -1),
         h * 2.94 * Math.max(1, 0.76 / camera.aspect),
       );
+    const focus = (...args) =>
+      frame(...(current().studioPose?.focus(mode, ...args) ?? args));
     if (mode === "mound")
-      return frame(
+      return focus(
         current().moundTarget?.() ??
           new T.Vector3(0, h * 0.44 + current().scene.position.y, 0.085 * h),
         new T.Vector3(0.13, -2.8, 0.84),
         h * 0.58 * Math.max(1, 1.12 / camera.aspect),
       );
     if (mode === "underside")
-      return frame(
+      return focus(
         new T.Vector3(0, h * 0.442 + current().scene.position.y, h * 0.026),
         new T.Vector3(0.15, -2.8, 1),
         h * 0.93 * Math.max(1, 0.96 / camera.aspect),
       );
     if (mode === "pelvis")
-      return frame(
+      return focus(
         new T.Vector3(0, h * 0.46 + current().scene.position.y, 0.04 * h),
         new T.Vector3(0, -0.75, 1),
         h * 1.18 * Math.max(1, 1.11 / camera.aspect),
       );
     if (mode === "chest")
-      return frame(
+      return focus(
         new T.Vector3(0, h * 0.716 + current().scene.position.y, h * 0.068),
         new T.Vector3(0, 0, 1),
         h * 1.03 * Math.max(1, 0.82 / camera.aspect),
       );
     if (mode === "head")
-      return frame(
+      return focus(
         new T.Vector3(0, h + current().scene.position.y - 0.149, 0),
         new T.Vector3(0.12, 0, 1),
         1.04 * Math.max(1, 0.72 / camera.aspect),
       );
-    frame(
+    focus(
       new T.Vector3(0, h * (mode === "front" ? 0.64 : 0.51), 0),
       new T.Vector3(0.95, 0, mode === "front" ? 1 : -1),
       h * 1.52,

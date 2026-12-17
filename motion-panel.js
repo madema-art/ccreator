@@ -39,7 +39,7 @@ function contactSound() {
   };
 }
 
-export function motionPanel({ current, data, refresh, renderer }) {
+export function motionPanel({ poses, current, data, refresh, renderer }) {
   const $ = (s) => document.querySelector(s);
   const options = { ...defaults },
     panel = $("#motionPanel"),
@@ -193,6 +193,7 @@ export function motionPanel({ current, data, refresh, renderer }) {
     panel.hidden = true;
     $("#inspector").hidden = false;
     toggle.setAttribute("aria-expanded", "false");
+    poses.resume();
     restore();
     active = rig = surface = restore = null;
   }
@@ -203,6 +204,7 @@ export function motionPanel({ current, data, refresh, renderer }) {
     const hero = current();
     if (!hero) return;
     restore = refresh.bookmark();
+    poses.suspend();
     originalStance = data.stance ?? 0;
     panel.hidden = false;
     $("#inspector").hidden = true;

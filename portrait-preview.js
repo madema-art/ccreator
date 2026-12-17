@@ -19,6 +19,10 @@ export function fittingPreviews(renderer, scene, portrait) {
     img.src = url;
   }
   function shot(hero, d, slot, id) {
+    const draw = () => shotAtRest(hero, d, slot, id);
+    return hero.studioPose ? hero.studioPose.portrait(draw) : draw();
+  }
+  function shotAtRest(hero, d, slot, id) {
     const hair = slot === "hair";
     const temp = [],
       hidden = [];
