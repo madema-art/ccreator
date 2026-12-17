@@ -18,6 +18,10 @@ import {
 // Evaluate the same continuous displacement on skin, clothes and trims in
 // bind space before skinning. A smooth falloff pins the neck, joints and feet.
 const field = `
+#ifdef FORMA_ARM_RECOVERY
+attribute vec2 armRecovery;
+uniform vec2 armRelease;
+#endif
 uniform float bodyHeight;
 uniform vec3 inertia[8];
 uniform vec3 seatSplit;
@@ -106,13 +110,14 @@ vec3 tissueOffset(vec3 p) {
 }
 `;
 
-function patch(material, uniforms, hem) {
+function patch(material, uniforms, hem, recovery) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey,
     original = key.call(material);
   const contact = !!uniforms.capsuleA;
   material.customProgramCacheKey = () =>
     original +
+    (recovery ? "-arm-recovery" : "") +
     (hem ? "-drape" : "") +
     (contact ? "-forma-contact" : "-forma-motion");
   material.onBeforeCompile = function (shader, renderer) {
@@ -135,6 +140,7 @@ function patch(material, uniforms, hem) {
         );
     }
     shader.vertexShader =
+      (recovery ? "#define FORMA_ARM_RECOVERY\n" : "") +
       (hem ? "#define FORMA_NIGHTIE\n" : "") +
       field +
       shader.vertexShader
@@ -142,6 +148,9 @@ function patch(material, uniforms, hem) {
           "#include <begin_vertex>",
           `
         #include <begin_vertex>
+        #ifdef FORMA_ARM_RECOVERY
+          transformed.xz+=armRecovery*(position.x<0.?armRelease.x:armRelease.y);
+        #endif
         transformed+=tissueOffset(position);
       `,
         )
@@ -236,16 +245,17 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
         restore.push(() => geo.deleteAttribute("contactWeights"));
       }
     }
+    const recovery = contact && mesh.geometry.hasAttribute("armRecovery");
     const skirt = mesh === hero.drape && hem;
     for (const material of [mesh.material].flat()) {
       if (materials.has(material)) continue;
       materials.add(material);
-      restore.push(patch(material, uniforms, skirt));
+      restore.push(patch(material, uniforms, skirt, recovery));
     }
     if (mesh.castShadow) {
       const previous = mesh.customDepthMaterial;
       const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-      patch(depth, uniforms, skirt);
+      patch(depth, uniforms, skirt, recovery);
       mesh.customDepthMaterial = depth;
       restore.push(() => {
         mesh.customDepthMaterial = previous;

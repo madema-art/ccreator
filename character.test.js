@@ -3813,7 +3813,90 @@ test("Appearance scales round trip and default to neutral for older files", () =
   }
 });
 
-import { torsoFolds } from "./folds.js";
+import { armChestContact, torsoFolds } from "./folds.js";
+test("Underarm compression is bilateral, rounded and ordered on larger builds", () => {
+  const bind = (x, y, z, out) => {
+    out[0] = x;
+    out[1] = y;
+    out[2] = z;
+  };
+  assert.equal(armChestContact({}, 0.65, 1, bind), undefined);
+  const contact = armChestContact(
+    { breastSize: 1.1, tissue: { "Triceps hang": 1, "Upper arm fat": 1 } },
+    1.8,
+    1,
+    bind,
+  );
+  const at = (x, y = 0.721, z = 0.016) => {
+    const out = [x, y, z];
+    contact(x, y, z, out);
+    return out;
+  };
+  const inner = at(0.098),
+    outer = at(0.125);
+  assert(inner[0] > 0.098 && outer[0] < 0.125);
+  assert(outer[0] - inner[0] < 0.003);
+  assert(inner[2] > 0.016 && outer[2] > 0.016);
+  assert.deepEqual(at(-0.098), [-inner[0], inner[1], inner[2]]);
+  for (const [x, y] of [
+    [0.04, 0.72],
+    [0.19, 0.82],
+    [0.24, 0.7],
+    [0.12, 0.6],
+  ])
+    assert.deepEqual(at(x, y), [x, y, 0.016]);
+  for (const y of [0.66, 0.695, 0.72, 0.74, 0.775]) {
+    let prev = 0;
+    for (let x = 0.05; x <= 0.212; x += 0.0005) {
+      const [a] = at(x, y);
+      assert(a > prev);
+      prev = a;
+    }
+  }
+});
+
+test("Each underarm releases as its elbow lifts relative to the chest", () => {
+  const { hero, body } = fittedHero(1.7);
+  const right = hero.scene.getObjectByName("RightForeArm");
+  const left = hero.scene.getObjectByName("LeftForeArm");
+  const solver = motionContact(hero);
+  const release = () => {
+    solver.update({ offsets: [] });
+    return solver.uniforms.armRelease.value.toArray();
+  };
+  assert.deepEqual(release(), [0, 0]);
+  right.position.y = -0.05;
+  const [partial, other] = release();
+  assert(partial > 0 && partial < 1 && other === 0);
+  right.position.y = 0.15;
+  assert.deepEqual(release(), [1, 0]);
+  hero.scene.rotation.x = Math.PI / 2;
+  assert.deepEqual(release(), [1, 0]);
+  left.position.y = 0.14;
+  assert.deepEqual(release(), [1, 1]);
+  body.geometry.setAttribute(
+    "armRecovery",
+    new Float32BufferAttribute(
+      new Float32Array(body.geometry.attributes.position.count * 2),
+      2,
+    ),
+  );
+  const surface = motionSurface(hero, []);
+  for (const m of [body.material, body.customDepthMaterial]) {
+    const shader = {
+      uniforms: {},
+      vertexShader: "#include <begin_vertex>\n#include <skinning_vertex>",
+    };
+    m.onBeforeCompile(shader);
+    assert(shader.vertexShader.includes("#define FORMA_ARM_RECOVERY"));
+    assert(
+      shader.vertexShader.indexOf("transformed.xz+=armRecovery") <
+        shader.vertexShader.indexOf("#include <skinning_vertex>"),
+    );
+  }
+  surface.dispose();
+});
+
 test("Torso rolls sharpen with definition and taper across regions on larger builds", () => {
   const fold = (depth, weight = 1.75) =>
     torsoFolds({ tissue: { "Fold definition": depth } }, weight);

@@ -226,6 +226,8 @@ Open **Motion → Pole** and select a group. Each card shows the current charact
 
 ### Body contact in Poses, Motion and Disco
 
+On fuller builds the upper arm and outer chest share a soft crease. **Upper arm fat**, **Triceps hang**, **Underarm folds** and **Firmness** affect the shape. Compare **Wide stance** with **Arms up**. Each side releases independently as the arm lifts relative to the chest. GLB exports keep the fitted rest shape.
+
 Studio poses use the same joint clearance and surface compression during playback and while paused. Knees up places the hands after positioning the knees. The nightie gathers independently above each raised thigh. These are real-time approximations based on the character’s measurements. Very deep bends and overlapping layers can still intersect.
 
 Contact is automatic. Try **Fireman spin** or **Basic climb** to check the feet against the pole, **Chair spin** for leg separation and **Side lunge** for knee and hip folds. Pause and drag the timeline to check a pose, then orbit the camera. Switching characters recalculates the fit. There are no extra setup steps or changes to saved characters.

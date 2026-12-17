@@ -3,6 +3,7 @@ import {
   MathUtils,
   Quaternion,
   BufferAttribute,
+  Vector2,
   Vector3,
   Vector4,
 } from "three";
@@ -94,6 +95,7 @@ export function motionContact(hero) {
   const { limbs, radii, core, rig } = fit;
   const front = [new Vector3(), new Vector3()];
   const uniforms = {
+    armRelease: { value: new Vector2() },
     palmAt: vectors(2),
     compliance: { value: hero.compliance ?? 0.5 },
     capsuleA: vectors(12),
@@ -107,6 +109,7 @@ export function motionContact(hero) {
     pelvisUp: { value: new Vector3() },
     pelvisAcross: { value: new Vector3() },
   };
+  const chestUp = new Vector3();
   const rotation = new Quaternion(),
     pelvis = new Matrix4();
   const a = new Vector3(),
@@ -139,6 +142,9 @@ export function motionContact(hero) {
       uniforms.pelvisUp.value.setFromMatrixColumn(pelvis, 1).normalize();
       uniforms.pelvisAcross.value.setFromMatrixColumn(pelvis, 0).normalize();
       uniforms.poleRadius.value = state.sample ? hero.height * poleFraction : 0;
+      // Measure elevation in the chest frame so a reclining body
+      // doesn't relax both underarms just because it has tipped over.
+      at(chestUp, rig.Neck).sub(at(a, rig.Spine2)).normalize();
       limbs.forEach(([root, mid, end], i) => {
         at(a, root);
         at(b, mid);
@@ -157,6 +163,11 @@ export function motionContact(hero) {
           at(a, rig.Spine2);
           fold(4 + i, upper);
         } else {
+          const elevation = first.subVectors(b, a).normalize().dot(chestUp);
+          uniforms.armRelease.value.setComponent(
+            i - 2,
+            MathUtils.smoothstep(elevation, -0.64, 0.05),
+          );
           const knuckle = rig[end.name + "Middle1"];
           if (knuckle) at(first, knuckle).lerp(c, 0.34);
           else first.lerpVectors(b, c, 1.18);

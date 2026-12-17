@@ -6,6 +6,54 @@ const ease = (x) => {
   return s * s * (3 - 2 * s);
 };
 const bell = (x) => Math.exp(-x * x);
+// Build one pressure surface for the two sides of the underarm. Sample
+// after shoulder width, gravity and fat distribution so the valley moves
+// with the character. Use the same field for skin, clothing and GLB.
+export function armChestContact(shape, weight, h, warp) {
+  const tissue = (name) => (shape.tissue?.[name] ?? 0.5) - 0.5;
+  const soft = 0.5 - tissue("Firmness");
+  const mass = ease((weight - 0.86) / 0.82);
+  const load = clamp(
+    mass *
+      (0.96 +
+        0.12 * soft +
+        0.24 * tissue("Upper arm fat") +
+        0.15 * tissue("Triceps hang") +
+        0.12 * tissue("Underarm folds") +
+        0.12 * ((shape.breastSize ?? 0.5) - 0.7)),
+  );
+  if (!load) return;
+  const anchor = [];
+  warp(0.111 * h, 0.726 * h, 0.012 * h, anchor);
+  const middle = anchor[0] / h;
+  const level = anchor[1] / h;
+  return (u, t, v, out) => {
+    const x = Math.abs(u);
+    if (t < 0.65 || t > 0.8 || x < 0.05 || x > 0.209 || v < -0.065 || v > 0.105)
+      return;
+    const y = out[1] / h - level;
+    const zone =
+      ease((y + 0.062) / 0.05) *
+      ease((0.054 - y) / 0.048) *
+      ease((v + 0.065) / 0.055) *
+      ease((0.105 - v) / 0.074) *
+      ease((t - 0.65) / 0.038) *
+      ease((0.8 - t) / 0.04) *
+      ease((x - 0.05) / 0.037) *
+      ease((0.209 - x) / 0.046);
+    if (!zone) return;
+    const sign = Math.sign(u);
+    const seam = middle - 0.08 * y - 0.09 * (v - 0.012);
+    const dx = (sign * out[0]) / h - seam;
+    // Leave a narrow crease. The outer part of each pad stays rounded
+    // and takes up the displaced volume beyond the flattened patch.
+    const pressure = load * zone * bell((dx / 0.036) ** 2);
+    out[0] -= sign * h * pressure * 0.977 * dx;
+    out[2] +=
+      h * pressure * (0.004 + 0.003 * soft) * Math.tanh((v - 0.004) / 0.025);
+  };
+}
+
 // Rest-space height of the crease, relative to the hip joint.
 export const apronCrease = (u) => -0.031 + 0.031 * (u / 0.126) ** 2;
 // A compressed valley with displaced tissue above and below it. Keep
@@ -58,10 +106,12 @@ export function torsoFolds(shape, weight) {
       b *
       (back * roll(low / (1 + 0.24 * load)) * (1 - 0.16 * load) +
         (0.56 * upper + 0.44 * line) * roll(high));
+    // End the trunk crease before it can carve a point in the triceps.
+    const armpit = arm * (1 - ease((x - 0.095) / 0.04));
     const lateral =
       flank *
       (side * 0.72 * roll((waist + b * drift) / (1 + 0.17 * load)) +
-        arm * roll(under + b * drift * 0.72));
+        armpit * roll(under + b * drift * 0.72));
     // A broad downward bias loads the tissue above each crease. The
     // return is wider than the overhang to keep adjacent rows ordered.
     const sag =
@@ -70,7 +120,7 @@ export function torsoFolds(shape, weight) {
           (0.58 * upper + 0.42 * line) * bell((high - 0.038) / 0.05)) +
       flank *
         (side * bell((waist - 0.032) / 0.051) +
-          arm * bell((under - 0.026) / 0.052));
+          armpit * bell((under - 0.026) / 0.052));
     out[1] -= h * mask * settle * 0.012 * Math.tanh(sag * 0.69);
     out[2] -= h * mask * b * settle * 0.006 * Math.tanh(sag);
     const scale = h * amount * mask;

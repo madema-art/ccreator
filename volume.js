@@ -1,10 +1,11 @@
+import { BufferAttribute } from "three";
 import { portraitField } from "./portrait.js";
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
 import { deformation, refitRig } from "./tissue.js";
 import { openHem, clearSkirt, skirtNormals } from "./open-hem.js";
 import { bindBottom, copyFittedGarment } from "./bikini.js";
-import { thighFolds, torsoFolds } from "./folds.js";
+import { armChestContact, thighFolds, torsoFolds } from "./folds.js";
 import { selection, chestSupport, heelStyle, liquidSuit } from "./intimates.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
@@ -247,6 +248,7 @@ export function addVolume(hero, weight, settings = {}) {
       out[2] += dz;
     }
   }
+  const armContact = armChestContact(shape, weight, h, offset);
   const panels =
     intensity > 0
       ? json.meshes[0].primitives.filter((p) =>
@@ -265,7 +267,13 @@ export function addVolume(hero, weight, settings = {}) {
           texCoords.count * 2,
         )
       : null;
-  function warp(pos, norm, bounds, mesh) {
+  // Keep the horizontal release offsets in bind space. The animation
+  // pass can relax each side independently without rebuilding the rig.
+  const recovery = (array) =>
+    armContact &&
+    new BufferAttribute(new Float32Array((array.length / 3) * 2), 2);
+  const packedRecovery = recovery(pos);
+  function warp(pos, norm, bounds, mesh, release) {
     const cloth =
       panels.length && (bounds || garmentMaterial(mesh.material.name));
     const rest = (cloth || (lined && bounds)) && pos.slice();
@@ -286,6 +294,19 @@ export function addVolume(hero, weight, settings = {}) {
       offset(x + eps, y, z, dx, globe);
       offset(x, y + eps, z, dy, globe);
       offset(x, y, z + eps, dz, globe);
+      if (armContact) {
+        const u = x / h,
+          t = y / h,
+          v = z / h,
+          step = eps / h;
+        const freeX = q[0],
+          freeZ = q[2];
+        armContact(u, t, v, q);
+        armContact(u + step, t, v, dx);
+        armContact(u, t + step, v, dy);
+        armContact(u, t, v + step, dz);
+        release.setXY(i / 3, freeX - q[0], freeZ - q[2]);
+      }
       for (let j = 0; j < 3; j++) {
         pos[i + j] = q[j];
         dx[j] -= q[j];
@@ -369,13 +390,17 @@ export function addVolume(hero, weight, settings = {}) {
       }
     }
   }
-  warp(pos, norm, bounds);
-  const seen = new Set();
+  warp(pos, norm, bounds, null, packedRecovery);
+  const seen = new Map();
   hero.scene.traverse((o) => {
     if (!o.isMesh) return;
     const { position, normal } = o.geometry.attributes;
-    if (seen.has(position)) return;
-    seen.add(position);
+    if (seen.has(position)) {
+      if (seen.get(position))
+        o.geometry.setAttribute("armRecovery", seen.get(position));
+      return;
+    }
+    let release = position.array.length === pos.length ? packedRecovery : null;
     if (position.array.buffer !== pos.buffer) {
       if (position.array.length === pos.length) {
         position.array.set(pos);
@@ -386,9 +411,12 @@ export function addVolume(hero, weight, settings = {}) {
         !(fitBottom || lined) ||
         !copyFittedGarment(o, json, indices, pos, norm)
       ) {
-        warp(position.array, normal.array, null, o);
+        release = recovery(position.array);
+        warp(position.array, normal.array, null, o, release);
       }
     }
+    seen.set(position, release);
+    if (release) o.geometry.setAttribute("armRecovery", release);
     position.needsUpdate = normal.needsUpdate = true;
     o.geometry.computeBoundingSphere();
     o.frustumCulled = false;

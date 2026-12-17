@@ -291,7 +291,14 @@ export function dressSuit(hero, mesh, item, panels) {
   const g = mesh.geometry;
   const { skin, fabric } = panels;
   const cloth = new BufferGeometry();
-  for (const name of ["position", "normal", "skinIndex", "skinWeight", "uv"]) {
+  for (const name of [
+    "position",
+    "normal",
+    "skinIndex",
+    "skinWeight",
+    "uv",
+    "armRecovery",
+  ]) {
     if (g.attributes[name]) cloth.setAttribute(name, g.attributes[name]);
   }
   cloth.setIndex(fabric);
