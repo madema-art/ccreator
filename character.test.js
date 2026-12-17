@@ -2790,6 +2790,7 @@ test("Contact fits shaped meshes, shares depth and skin deformation, and restore
   assert.equal(color.uniforms.capsuleA, depth.uniforms.capsuleA);
   assert.equal(color.uniforms.lapPad, depth.uniforms.lapPad);
   assert.equal(color.uniforms.lapLoad, depth.uniforms.lapLoad);
+  assert.equal(color.uniforms.supine, depth.uniforms.supine);
   const sim = simulation(
     { weight: 1.6, height: hero.height },
     motionDefaults,
@@ -4456,33 +4457,36 @@ test("Blush nightie and Vintage pantyhose keep regular skin in either order and 
   }
 });
 
+function projectingFold(depth, apronFit = 1, softness = 1) {
+  const { hero, body } = fittedHero(1.7);
+  const h = hero.height;
+  hero.apron = { apronFit, softness };
+  // Put a broad projecting fold on the pelvis ring of the test body.
+  const pos = body.geometry.attributes.position;
+  for (let i = 96; i < 128; i++)
+    pos.setXYZ(i, (i - 111.5) * 0.01 * h, 0.436 * h, depth * h);
+  return { hero, ...motionContact(hero) };
+}
+
 test("Lower abdominal support follows each raised thigh and releases at extension", () => {
   function sample(depth, apronFit) {
-    const { hero, body } = fittedHero(1.7);
-    const h = hero.height;
-    hero.apron = { apronFit };
-    const pos = body.geometry.attributes.position;
-    // Put a broad projecting fold on the pelvis ring of the test body.
-    for (let i = 96; i < 128; i++)
-      pos.setXYZ(i, (i - 111.5) * 0.01 * h, 0.436 * h, depth * h);
-    const { uniforms, update } = motionContact(hero);
+    const { hero, uniforms, update } = projectingFold(depth, apronFit);
     const at = (right, left, offsets = []) => {
       hero.scene.getObjectByName("RightUpLeg").rotation.x = -right;
       hero.scene.getObjectByName("LeftUpLeg").rotation.x = -left;
       update({ offsets });
       return uniforms.lapLoad.value.clone();
     };
-    return { hero, uniforms, at };
+    return { uniforms, at };
   }
-  const { hero, uniforms, at } = sample(0.24, 1);
+  const { uniforms, at } = sample(0.24, 1);
   assert.equal(at(0, 0).length(), 0);
   const half = at(0.96, 0);
   const high = at(1.52, 0);
   assert(half.x > 0 && half.x < high.x && high.y === 0);
   assert(at(0, 1.54).x === 0);
-  hero.scene.rotation.x = -Math.PI / 2;
   const both = at(1.52, 1.52);
-  assert(both.x > high.x && both.y > 0);
+  assert(both.x === high.x && both.y > 0);
   const [right, left] = uniforms.lapPad.value;
   assert(right.x < left.x && right.w > 0 && left.w === right.w);
   const start = right.clone();
@@ -4492,6 +4496,31 @@ test("Lower abdominal support follows each raised thigh and releases at extensio
   assert.equal(sample(0.108, 1).at(1.52, 1.52).length(), 0);
   assert.equal(sample(0.24, 0).at(1.52, 1.52).length(), 0);
   assert(sample(0.176, 1).at(1.52, 0).x < high.x);
+});
+
+test("Supine settling follows gravity and projection with either or both knees raised or extended", () => {
+  function sample(depth, softness = 1) {
+    const { hero, uniforms, update } = projectingFold(depth, 1, softness);
+    return (tilt, right = 0, left = 0) => {
+      hero.scene.rotation.x = -tilt;
+      hero.scene.getObjectByName("RightUpLeg").rotation.set(-right, 0, -0.72);
+      hero.scene.getObjectByName("LeftUpLeg").rotation.set(-left, 0, 0.72);
+      update({ offsets: [] });
+      return [...uniforms.supine.value, ...uniforms.lapLoad.value];
+    };
+  }
+  const back = Math.PI / 2;
+  const at = sample(0.25);
+  assert.deepEqual(at(back), [1, 1, 0, 0]);
+  assert.deepEqual(at(back, 1.6, 0), at(back));
+  assert.deepEqual(at(1.73, 1.6, 1.6), at(back));
+  assert.deepEqual(at(-back), [0, 0, 0, 0]);
+  const incline = at(0.7, 1.5, 1.5);
+  assert(incline[1] > 0 && incline[1] < 1 && incline[2] > 0);
+  assert.deepEqual(at(0), [0, 0, 0, 0]);
+  assert.equal(sample(0.11)(back)[1], 0);
+  assert(sample(0.17)(back)[1] < at(back)[1]);
+  assert(sample(0.25, 0.72)(back)[1] < at(back)[1]);
 });
 
 test("Knees up anchors a low abdominal fold during playback and restores the original influences", () => {

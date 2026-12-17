@@ -26,12 +26,20 @@ uniform float bodyHeight;
 uniform vec3 inertia[8];
 uniform vec3 seatSplit;
 uniform vec2 apronDrape, lapLoad;
-uniform float lapSettle;
+// x fades out lap support. y scales the spread by the fitted body.
+uniform vec2 supine;
+#ifdef USE_SKINNING
+attribute vec4 contactWeights;
+#endif
 float lapAt(float x){
   return mix(lapLoad.x,lapLoad.y,smoothstep(-.10,.10,x));
 }
 float band(float y, float a, float b, float c, float d) {
   return smoothstep(a,b,y)*(1.-smoothstep(c,d,y));
+}
+float foldReturn(vec3 q){
+  return band(q.y,.285,.368,.465,.557)*(1.-smoothstep(.108,.205,abs(q.x)))*
+    band(q.z,.047,.107,.172,.252);
 }
 #ifdef FORMA_NIGHTIE
 uniform vec4 hemJoint[2], hemKnee[2];
@@ -115,8 +123,30 @@ vec3 tissueOffset(vec3 p) {
     float face=smoothstep(.08,.184,q.z)*(1.-smoothstep(.12,.255,x));
     float load=lapAt(q.x)*face*lower;
     float edge=smoothstep(.02,.205,x);
-    shift+=bodyHeight*load*vec3((.023+.010*lapSettle)*sin(clamp(q.x*10.,-1.57,1.57)),
-      -.058+.036*edge,.012-.014*lapSettle+.035*band(y,.37,.505,.59,.68)-.014*edge);
+    shift+=bodyHeight*load*vec3((.023+.010*supine.x)*sin(clamp(q.x*10.,-1.57,1.57)),
+      -.058+.036*edge,.012-.014*supine.x+.035*band(y,.37,.505,.59,.68)-.014*edge);
+  }
+  // Supine: flatten the projecting surface toward the spine, spread
+  // the displaced volume across the flanks and unroll the standing lip
+  // into the lower pelvis. The root leads the crest toward the feet.
+  if(supine.y>0. && q.z>.045 && y>.295 && y<.69 && x<.27){
+    float mass=band(y,.295,.398,.535,.69)*(1.-smoothstep(.15,.27,x));
+    float surface=smoothstep(.045,.14,q.z);
+    // Relax the steep return of the existing crease toward a sloped
+    // surface. Only blend through the fold, preserving the outer dome.
+    #ifdef USE_SKINNING
+      // Keep the outer leg out of the gravity field as it rotates away.
+      mass*=1.-smoothstep(.15,.92,dot(contactWeights,vec4(1.)));
+    #endif
+    float edge=smoothstep(.035,.192,x);
+    float dz=q.z-.164;
+    float slope=.385+.53*dz+.022*edge;
+    float width=sin(clamp(q.x*10.,-1.57,1.57));
+    float spread=(.038-.017*edge)*width*smoothstep(.059,.16,q.z);
+    float unwind=.88*foldReturn(q)*(slope-y);
+    unwind-=(.033-.017*edge)*surface*band(y,.31,.407,.46,.63);
+    float sink=(.26+.09*edge)*surface*max(0.,q.z-.119);
+    shift+=bodyHeight*supine.y*mass*vec3(spread,unwind,-sink);
   }
   #ifdef FORMA_NIGHTIE
     shift+=bodyHeight*gatherHem(q);
@@ -125,13 +155,14 @@ vec3 tissueOffset(vec3 p) {
 }
 `;
 
-function patch(material, uniforms, hem, recovery) {
+function patch(material, uniforms, hem, recovery, contactColor) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey,
     original = key.call(material);
   const contact = !!uniforms.capsuleA;
   material.customProgramCacheKey = () =>
     original +
+    (contactColor ? "-fold-shadow" : "") +
     (recovery ? "-arm-recovery" : "") +
     (hem ? "-drape" : "") +
     (contact ? "-forma-contact" : "-forma-motion");
@@ -139,6 +170,17 @@ function patch(material, uniforms, hem, recovery) {
     compile.call(this, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     if (hem) Object.assign(shader.uniforms, hem.uniforms);
+    if (contactColor) {
+      // The stored contact shadow describes the folded standing mesh.
+      // Let lighting on the new surface take over as the fold opens.
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>
+        #ifdef USE_COLOR
+          vColor.rgb=mix(vColor.rgb,vec3(1.),.78*supine.y*foldReturn(position/bodyHeight));
+        #endif`,
+      );
+    }
     if (contact) {
       // The depth pass normally skips normals when displacement maps are
       // absent. Contact redistribution uses the skinned surface normal too.
@@ -235,7 +277,7 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
   const contact = motionContact(hero);
   const uniforms = {
     lapLoad: { value: new Vector2() },
-    lapSettle: { value: 0 },
+    supine: { value: new Vector2() },
     ...contact?.uniforms,
     bodyHeight: { value: hero.height },
     inertia: { value: offsets },
@@ -267,7 +309,15 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
     for (const material of [mesh.material].flat()) {
       if (materials.has(material)) continue;
       materials.add(material);
-      restore.push(patch(material, uniforms, skirt, recovery));
+      restore.push(
+        patch(
+          material,
+          uniforms,
+          skirt,
+          recovery,
+          mesh.geometry.hasAttribute("restColor"),
+        ),
+      );
     }
     if (mesh.castShadow) {
       const previous = mesh.customDepthMaterial;

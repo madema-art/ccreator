@@ -226,7 +226,7 @@ Open **Motion → Pole** and select a group. Each card shows the current charact
 
 ### Body contact in Poses, Motion and Disco
 
-In **Poses → Knees up**, a projecting lower belly spreads over the raised thighs. The center hangs lower between them, while each side flattens where it meets a leg. The effect follows the measured fold, thigh thickness, **Firmness** and hip angle. Try playing the pose and orbiting to the side. Lowering a leg releases that side automatically. This preview leaves the standing shape and saved settings intact.
+In **Poses → Knees up**, a larger abdomen settles toward the back, spreads across the flanks and blends into the lower pelvis. The effect follows body orientation and abdominal depth. **Gravity** and **Firmness** influence how the fold relaxes. Raising a knee no longer lifts the belly when lying on the back. Actual contact can still compress the surfaces locally. In upright poses each thigh can support the lower fold independently. The preview leaves the standing shape and saved settings intact.
 
 On fuller builds the upper arm and outer chest share a soft crease. **Upper arm fat**, **Triceps hang**, **Underarm folds** and **Firmness** affect the shape. Compare **Wide stance** with **Arms up**. Each side releases independently as the arm lifts relative to the chest. GLB exports keep the fitted rest shape.
 

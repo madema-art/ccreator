@@ -97,7 +97,7 @@ export function motionContact(hero) {
   const uniforms = {
     lapPad: vectors(2),
     lapLoad: { value: new Vector2() },
-    lapSettle: { value: 0 },
+    supine: { value: new Vector2() },
     armRelease: { value: new Vector2() },
     palmAt: vectors(2),
     compliance: { value: hero.compliance ?? 0.5 },
@@ -116,9 +116,9 @@ export function motionContact(hero) {
     pelvisFront = new Vector3();
   // A deep fold and a thick abdomen both contribute to the amount of
   // mobile tissue. A slim waist with the fold slider up has little to move.
-  const drape =
-    (hero.apron?.apronFit ?? 0) *
-    MathUtils.smoothstep(fit.foldDepth / hero.height, 0.128, 0.218);
+  const depth = MathUtils.smoothstep(fit.foldDepth / hero.height, 0.128, 0.218);
+  const drape = (hero.apron?.apronFit ?? 0) * depth;
+  const mobility = Math.min(1, depth * (hero.apron?.softness ?? 1));
   const softness = 0.84 + 0.16 * uniforms.compliance.value;
   const padRadius = Math.min(0.105 * hero.height, 0.41 * fit.foldDepth);
   const rotation = new Quaternion(),
@@ -154,13 +154,14 @@ export function motionContact(hero) {
       uniforms.pelvisAcross.value.setFromMatrixColumn(pelvis, 0).normalize();
       const up = uniforms.pelvisUp.value;
       pelvisFront.crossVectors(uniforms.pelvisAcross.value, up);
-      // On the back, gravity settles the projecting surface and spreads
-      // it over the lap. Ease off the drop if the pelvis turns upside down.
-      const settle = MathUtils.smoothstep(pelvisFront.y, 0.1, 0.94);
+      // Gravity acts toward the spine when the pelvis faces up. This
+      // response is independent of knee flexion, spread and leg thickness.
+      const settle = MathUtils.smoothstep(pelvisFront.y, 0.32, 0.91);
+      uniforms.supine.value.set(settle, settle * mobility);
       const gravity =
-        (0.63 + 0.37 * MathUtils.smoothstep(up.y, -0.92, -0.06)) *
-        (0.72 + 0.28 * settle);
-      uniforms.lapSettle.value = settle;
+        (1 - settle) *
+        0.72 *
+        (0.63 + 0.37 * MathUtils.smoothstep(up.y, -0.92, -0.06));
       uniforms.poleRadius.value = state.sample ? hero.height * poleFraction : 0;
       // Measure elevation in the chest frame so a reclining body
       // doesn't relax both underarms just because it has tipped over.
@@ -279,7 +280,6 @@ export function motionContact(hero) {
 // across different skeleton orientations, garments and shadow passes.
 export const contactField = `
 #ifdef USE_SKINNING
-attribute vec4 contactWeights;
 uniform vec4 palmAt[2],lapPad[2];
 uniform float compliance;
 uniform vec4 capsuleA[12], capsuleB[12];
@@ -336,6 +336,8 @@ vec3 poseContact(vec3 p, inout vec3 n) {
   float pad=trunk*(1.-smoothstep(.027,.083,abs(bindPoint.x)))*
     (1.-smoothstep(.04,.095,abs(bindPoint.y-.413)))*
     smoothstep(.009,.049,bindPoint.z)*(1.-smoothstep(.11,.178,bindPoint.z));
+  float settledFold=supine.y*trunk*band(bindPoint.y,.302,.388,.51,.637)*
+      smoothstep(.061,.139,bindPoint.z);
   // Round the outside of the hinge and gather the compressed material
   // into two shoulders either side of a narrow crease on the inside.
   for(int i=0;i<7;i++){
@@ -345,7 +347,7 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     vec3 d=(p-bendAt[i].xyz)/bendAt[i].w;
     float amp=owner*flex*(1.-smoothstep(.56,2.6,dot(d,d)));
     // Do not imprint both hip creases across the middle of the pelvis.
-    if(i==4||i==5)amp*=1.-.88*pad;
+    if(i==4||i==5)amp*=1.-max(.88*pad,settledFold);
     if(amp<=0.)continue;
     vec3 axis=bendAlong[i].xyz;
     vec3 dir=bendIn[i].xyz;
@@ -410,10 +412,11 @@ vec3 poseContact(vec3 p, inout vec3 n) {
       load+=rise*reach*support*(1.-smoothstep(.52,1.62,gap));
     }
     // Redirect opposing thigh pressure into the free surface.
-    shift+=bodyHeight*pad*(.008*(1.-exp(-pressure))*(forward-.45*pelvisUp)
+    shift+=bodyHeight*pad*(1.-settledFold)*(.008*(1.-exp(-pressure))*(forward-.45*pelvisUp)
       +.019*pelvisUp*(1.-exp(-folded))
       -.009*pelvisAcross*squeeze/(1.+pressure));
-    float compression=(1.-exp(-1.6*load))*lip*(1.-.83*lapAt(bindPoint.x));
+    // On the back, allow only local penetration correction below.
+    float compression=(1.-exp(-1.6*load))*lip*(1.-.83*lapAt(bindPoint.x))*(1.-supine.x);
     shift+=bodyHeight*compression*(.052*pelvisUp+
       .011*forward+.014*pelvisAcross*clamp(bindPoint.x*11.,-1.,1.));
   }

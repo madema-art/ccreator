@@ -174,6 +174,7 @@ export function thighFolds(shape, weight, seatSize) {
   return {
     contact,
     apronFit: ease((belly - 0.2) / 0.78),
+    softness,
     active: belly > 0 || seat > 0,
     apply(u, t, v, hip, h, out) {
       const y = t - hip;
