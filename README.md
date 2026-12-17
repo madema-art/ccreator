@@ -85,6 +85,8 @@ In **Body → Pelvis**, use **Edit mound** to focus on the upper pubic mound. Be
 
 In **Body → Pelvis → Labia**, adjust fullness, width, length and definition under fitted briefs or Liquid Gloss. These controls start at 50 and stay with the character when changing outfits. Set **Labia definition** to 0 for a smooth center. **Seam tension** on Liquid Gloss changes the same contour. The controls leave uncovered and loose clothing views unchanged.
 
+Under **Body → Pelvis**, open **Clitoris** for prominence, width, length and position, or **Anus** for depth, width, length and position. These adjust the closed surface of fitted briefs and Liquid Gloss. Position runs from front to back. A value of 50 keeps the original fit for each slider. **Pelvic contour** controls the overall strength. Double-click any slider to reset it. Changes stay with the character and carry over to fitted GLB exports.
+
 Use **Body → Pelvis → Inspect fit** to spread the feet and frame the upper thighs. Choose **Underside** for a closer angle with a soft fill light, then drag to orbit. **Minimal brief** fits a thin, opaque layer to the current shape. **Pelvic contour** adjusts the soft surface beneath it. **Rest**, **Open**, **Wide** and the stance slider affect the studio pose. The Forma save remembers the pose and GLB export keeps the neutral rig. Adjust **Gusset width** for fitted briefs, or use the separate mons and inner-thigh controls to change the body.
 
 **Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 20 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders.

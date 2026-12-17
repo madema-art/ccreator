@@ -871,7 +871,7 @@ test("grading adds ease once and scales repeats with panel width", () => {
 });
 
 import { subdivide, blendWeights, lateral, relief } from "./contour.js";
-import { cutDistances } from "./tailoring.js";
+import { briefCoverage, cutDistances } from "./tailoring.js";
 
 test("adaptive refinement preserves winding and area for every combination of split edges", () => {
   const points = [
@@ -1000,7 +1000,13 @@ test("light maps update for hair and stance, stay cached on repeat, and skip mat
   assert.equal(renderer.shadowMap.enabled, false);
 });
 
-import { basePieces, basicFit, fittingSettings, setTopless } from "./basics.js";
+import {
+  basePieces,
+  basicBrief,
+  basicFit,
+  fittingSettings,
+  setTopless,
+} from "./basics.js";
 import { removeGarment } from "./matte.js";
 
 test("the micro set has independent finishes and a narrower cut than the minimal brief", () => {
@@ -1480,7 +1486,12 @@ test("high mound settings fill a hollow across the seam before fitting the brief
 
 import { detailGroups, sideSliders } from "./face-controls.js";
 import { shapePoint, cutGuides, addBangs, hasFringe } from "./cut.js";
-import { coveredProfile, regionalShape, tissueRegions } from "./mons.js";
+import {
+  coveredDetails,
+  coveredProfile,
+  regionalShape,
+  tissueRegions,
+} from "./mons.js";
 
 test("face details expose every nose, eye, ear and mouth target, with one-sided offsets", () => {
   const ids = new Set(
@@ -1617,6 +1628,74 @@ test("covered controls are searchable, local, independent and survive a save", (
   assert.deepEqual(unpack(preset(data, "Covered"), base).data, data);
   data.tissue[fields[0]] = -0.5;
   assert.throws(() => unpack(preset(data, "Invalid"), base));
+});
+
+test("concealed front and rear edits are independent, symmetric, and neutral on older saves", () => {
+  const { Clitoris, Anus } = tissueRegions;
+  const fields = [...Clitoris, ...Anus];
+  assert.equal(coveredDetails({ "Labia width": 1 }), undefined);
+  assert.equal(
+    coveredDetails(Object.fromEntries(fields.map((k) => [k, 0.5]))),
+    undefined,
+  );
+  assert.equal(
+    coveredDetails({ "Pelvic contour": 0, "Anus depth": 1 }),
+    undefined,
+  );
+  const front = coveredDetails({ "Clitoris prominence": 1 });
+  const rear = coveredDetails({ "Anus depth": 1 });
+  assert(front(0, 0.054) > 0);
+  assert(rear(0, 0.135) < 0);
+  const data = { ...initial, tissue: {} };
+  for (const key of fields) {
+    const isFront = Clitoris.includes(key);
+    const center = isFront ? 0.054 : 0.135;
+    const item = toolIndex().find((i) => i.tab === "Pelvis" && i.title === key);
+    assert.equal(item.action, "focus");
+    if (isFront) assert(item.words.includes("clitorus"));
+    for (const value of [0, 1]) {
+      const at = coveredDetails({ [key]: value });
+      assert.notEqual(at(0.003, center + 0.002), 0, key);
+      assert.equal(at(0.003, center + 0.002), at(-0.003, center + 0.002));
+      for (const depth of [0.025, 0.079, 0.11, 0.155, isFront ? 0.135 : 0.054])
+        assert.equal(Math.abs(at(0, depth)), 0, key);
+      assert.equal(Math.abs(at(0.025, center)), 0);
+    }
+    data.tissue[key] = 0.83;
+  }
+  const combined = coveredDetails(data.tissue);
+  for (let i = 0; i < 200; i++) {
+    const delta = combined(0.002, i * 0.001);
+    assert(Number.isFinite(delta) && Math.abs(delta) < 0.005);
+  }
+  assert.deepEqual(
+    unpack(preset(data, "Local fit"), { ...initial, tissue: {} }).data,
+    data,
+  );
+});
+
+test("fit detail fades inside the fabric edges of narrow and wide briefs", () => {
+  for (const item of [
+    lingerie.minimal,
+    lingerie.thong,
+    lingerie.retro,
+    basicBrief({ coverage: 0.5 }),
+  ]) {
+    for (const width of [0, 0.5, 1]) {
+      const mask = briefCoverage(item, width);
+      for (const z of [0.04, -0.02]) {
+        const sample = (x) => mask({ x, r: { x, y: -0.051, z } }, 0.07);
+        assert(sample(0) > 0);
+        assert.equal(sample(0.065), 0);
+        assert.equal(sample(-0.003), sample(0.003));
+        assert(
+          Array.from({ length: 130 }, (_, i) => sample(i * 0.0005)).some(
+            (v) => v > 0 && v < 1,
+          ),
+        );
+      }
+    }
+  }
 });
 
 test("regional volume is localized and defaults preserve the existing shape", () => {

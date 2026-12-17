@@ -141,6 +141,12 @@ export function pelvisPanel(
         "p",
         "Adjust the outline under fitted briefs or Liquid Gloss. Set definition to 0 for a smooth center.",
       );
+    if (title === "Clitoris" || title === "Anus")
+      el(
+        box,
+        "p",
+        "Fitted briefs and Liquid Gloss only. Position moves the contour from front to back. Pelvic contour sets the overall strength.",
+      );
     for (const k of fields) control(box, data.tissue, k, k);
   }
   el(root, "h3", "Stance & view");

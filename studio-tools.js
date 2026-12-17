@@ -189,7 +189,8 @@ export function toolIndex() {
           Breasts: ["Focus chest", "Areola"],
         }[tab] || []),
       ];
-      for (const n of new Set(names)) add(n, "focus");
+      for (const n of new Set(names))
+        add(n, "focus", n.startsWith("Clitoris ") ? "clitorus clitoral" : "");
       if (sculptedShapes[tab])
         add(sculptedShapes[tab].name, "presets", "shape contour");
       if (tab === "Face") {

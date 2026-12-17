@@ -62,6 +62,9 @@ export function removeExportPanels(json) {
   }
 }
 
+export const briefHalfWidth = (width, front) =>
+  (0.007 + width * 0.021) * (front ? 1 : 0.8);
+
 // Signed distances to each seam. Leg openings climb away from a continuous
 // center strip. A separate back slope gives different seat coverage.
 export function briefCut(item, side, t, front, width, depth) {
@@ -73,7 +76,7 @@ export function briefCut(item, side, t, front, width, depth) {
   const slope = front
     ? (item.leg ?? (item.minimal ? 1.38 : 0.84))
     : (item.back ?? (item.minimal ? 3 : 0.46));
-  const center = (0.007 + width * 0.021) * (front ? 1 : 0.8);
+  const center = briefHalfWidth(width, front);
   const leg = item.short
     ? -(item.length ?? 0.08)
     : Math.min(high - band, -depth + Math.max(0, side - center) * slope);

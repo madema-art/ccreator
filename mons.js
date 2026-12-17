@@ -101,8 +101,15 @@ export const tissueRegions = {
     "Lower mound width",
     "Lower mound projection",
   ],
+  Clitoris: [
+    "Clitoris prominence",
+    "Clitoris width",
+    "Clitoris length",
+    "Clitoris position",
+  ],
   Labia: ["Labia fullness", "Labia width", "Labia length", "Labia definition"],
   Perineum: ["Perineum padding", "Perineum width"],
+  Anus: ["Anus depth", "Anus width", "Anus length", "Anus position"],
   "Inner seat": ["Inner seat fullness", "Seat crease depth"],
 };
 export const localFields = Object.values(tissueRegions).flat();
@@ -131,6 +138,33 @@ export function coveredProfile(tissue, tension = 0) {
       shade: 32 * volume * envelope * dip,
     };
   };
+}
+
+// Closed fabric adjustments in the same welded coordinates as the main
+// profile. Subtract the neutral footprint so a size or position edit works
+// by itself and an old save has exactly zero displacement.
+export function coveredDetails(tissue) {
+  const scale = (tissue?.["Pelvic contour"] ?? 0.5) * 2;
+  if (!scale) return;
+  const envelope = (x, t) => clamp(1 - x * x - t * t) ** 2;
+  function region(fields, center, radius, reach, amount) {
+    const [level, width, length, shift] = fields.map(
+      (key) => (tissue?.[key] ?? 0.5) * 2 - 1,
+    );
+    if (!level && !width && !length && !shift) return;
+    const across = radius * (1 + 0.35 * width);
+    const along = reach * (1 + 0.3 * length);
+    const location = center + 0.0035 * shift;
+    return (x, depth) =>
+      scale *
+      amount *
+      ((1 + level) * envelope(x / across, (depth - location) / along) -
+        envelope(x / radius, (depth - center) / reach));
+  }
+  const front = region(tissueRegions.Clitoris, 0.054, 0.009, 0.01, 0.0022);
+  const rear = region(tissueRegions.Anus, 0.135, 0.008, 0.008, -0.0019);
+  if (!front && !rear) return;
+  return (x, depth) => (depth < 0.1 ? front : rear)?.(x, depth) ?? 0;
 }
 
 export function regionalShape(tissue) {

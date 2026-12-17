@@ -1,7 +1,7 @@
 import { openHem } from "./open-hem.js";
 import { monsVertex } from "./mons.js";
 import { refinePelvis } from "./contour.js";
-import { tailor } from "./tailoring.js";
+import { briefCoverage, tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
 import { basicFit } from "./basics.js";
 import { fitCups } from "./cups.js";
@@ -182,7 +182,7 @@ export async function bodyHair(hero, settings) {
           pos: originalPosition,
           hip,
           suit,
-          brief,
+          coverage: brief && briefCoverage(brief, settings.gusset ?? 0.5),
         });
       const fitted =
         surface &&

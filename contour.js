@@ -1,4 +1,5 @@
 import {
+  coveredDetails,
   coveredProfile,
   monsPad,
   moundProfile,
@@ -105,9 +106,10 @@ export function refinePelvis(hero, settings, source) {
   );
   const local = regionalShape(settings.tissue);
   const covered =
-    source.suit || source.brief
+    source.suit || source.coverage
       ? coveredProfile(settings.tissue, source.suit?.tension)
       : null;
+  const detail = covered && coveredDetails(settings.tissue);
   const points = [],
     verts = [],
     seams = new Map();
@@ -266,12 +268,16 @@ export function refinePelvis(hero, settings, source) {
     for (const v of points) {
       if (v.depth == null || !v.fade) continue;
       const profile = covered(v.spread, v.depth);
-      if (!profile) continue;
-      const d = H * v.fade * profile.lift;
+      let adjustment = detail?.(v.spread, v.depth) ?? 0;
+      if (adjustment && source.coverage) adjustment *= source.coverage(v, span);
+      if (!profile && !adjustment) continue;
+      const d = H * v.fade * ((profile?.lift ?? 0) + adjustment);
       const front = 1 - smooth((v.depth - 0.042) / 0.051);
-      v.p.y -= d * (1 - 0.5 * front);
-      v.p.z += d * front;
-      v.contourShade = v.fade * profile.shade;
+      // Turn the displacement toward the back as the seat rises.
+      const rear = smooth((v.depth - 0.121) / 0.016);
+      v.p.y -= d * (1 - 0.5 * front - 0.35 * rear);
+      v.p.z += d * (front - 0.7 * rear);
+      v.contourShade = v.fade * (profile?.shade ?? 0);
     }
   const edge = new T.Vector3(),
     cross = new T.Vector3();

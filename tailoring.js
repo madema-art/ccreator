@@ -1,6 +1,7 @@
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 import { blendWeights } from "./contour.js";
+import { briefCut, briefHalfWidth } from "./fit.js";
 import { dye, weave } from "./fabric.js";
 
 const smooth = (x) => {
@@ -30,6 +31,30 @@ export function cutDistances(x, y, z, span, width, item) {
       : 0.21 + 0.46 * front;
   const center = -0.061 + (u - bridge) / flare;
   return [high - y, Math.max(y - high + band, (y - center) * flare)];
+}
+
+// Keep local fit changes within the cut, including narrow straps.
+// Printed briefs always cover a central strip, even at minimum width.
+export function briefCoverage(item, width) {
+  if (item.minimal || item.id === "thong")
+    return (point, span) => {
+      const [high, low] = cutDistances(
+        point.x,
+        point.r.y,
+        point.r.z,
+        span,
+        width,
+        item,
+      );
+      return smooth(Math.min(high, low) / 0.003);
+    };
+  return ({ r }) => {
+    const side = Math.abs(r.x);
+    const front = r.z > 0.01;
+    if (!briefCut(item, side, r.y, front, width, 0.062)) return 0;
+    const center = briefHalfWidth(width, front);
+    return smooth((center - side) / 0.003);
+  };
 }
 
 function clip(poly, axis) {
