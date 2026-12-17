@@ -1,3 +1,9 @@
+import {
+  motionContact,
+  contactField,
+  contactPass,
+  contactWeights,
+} from "./motion-contact.js";
 import { MeshDepthMaterial, RGBADepthPacking, Vector3, Vector2 } from "three";
 
 // Evaluate the same continuous displacement on skin, clothes and trims in
@@ -53,10 +59,27 @@ function patch(material, uniforms) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey,
     original = key.call(material);
-  material.customProgramCacheKey = () => original + "-forma-motion";
+  const contact = !!uniforms.capsuleA;
+  material.customProgramCacheKey = () =>
+    original + (contact ? "-forma-contact" : "-forma-motion");
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
+    if (contact) {
+      // The depth pass normally skips normals when displacement maps are
+      // absent. Contact redistribution uses the skinned surface normal too.
+      if (material.isMeshDepthMaterial)
+        shader.vertexShader = shader.vertexShader.replace(
+          "#ifdef USE_DISPLACEMENTMAP",
+          "#if defined(USE_DISPLACEMENTMAP) || defined(USE_SKINNING)",
+        );
+      shader.vertexShader =
+        contactField +
+        shader.vertexShader.replace(
+          "#include <skinning_vertex>",
+          "#include <skinning_vertex>\n" + contactPass,
+        );
+    }
     shader.vertexShader =
       field +
       shader.vertexShader
@@ -91,7 +114,9 @@ function patch(material, uniforms) {
 
 // Depth and color passes must agree, including the existing pore normal shader.
 export function motionSurface(hero, offsets) {
+  const contact = motionContact(hero);
   const uniforms = {
+    ...contact?.uniforms,
     bodyHeight: { value: hero.height },
     inertia: { value: offsets },
     seatSplit: { value: new Vector3() },
@@ -102,6 +127,18 @@ export function motionSurface(hero, offsets) {
   hero.scene.traverse((mesh) => {
     if (!mesh.isMesh || mesh === hero.salon || hero.finery?.includes(mesh))
       return;
+    if (
+      contact &&
+      mesh.isSkinnedMesh &&
+      !mesh.geometry.hasAttribute("contactWeights")
+    ) {
+      const attr = contactWeights(mesh);
+      if (attr) {
+        const geo = mesh.geometry;
+        geo.setAttribute("contactWeights", attr);
+        restore.push(() => geo.deleteAttribute("contactWeights"));
+      }
+    }
     for (const material of [mesh.material].flat()) {
       if (materials.has(material)) continue;
       materials.add(material);
@@ -120,6 +157,7 @@ export function motionSurface(hero, offsets) {
   });
   return {
     setMotion(state) {
+      contact?.update(state);
       uniforms.inertia.value = state.offsets;
       uniforms.seatSplit.value = state.split;
       uniforms.apronDrape.value

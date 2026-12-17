@@ -172,4 +172,12 @@ Open **Motion → Pole** and select a group. Each card shows the current charact
 - Turn off **Rotate around pole** to study limb motion from a fixed side. Drag in the viewport to orbit, scroll to zoom and use **Fit character** to reset the view.
 - Playback speed and regional physics sliders apply to the new loops. **Done** or **Esc** restores the original stance and camera. The pole, pose and motion are preview-only. The saved character and GLB keep their original pose.
 
-The loops use height-relative paths, measured arm and leg lengths, joint targets and procedural secondary motion. Hand contacts approximate the palm with a wrist extension. The rig has no individual finger bones or full-body collision solver. Clipping can occur with bulky clothing, unusual proportions or extreme poses. These are animation references, not physical training instructions.
+### Body contact in Motion and Disco
+
+Contact is automatic. Try **Fireman spin** or **Basic climb** to check the feet against the pole, **Chair spin** for leg separation and **Side lunge** for knee and hip folds. Pause and drag the timeline to check a pose, then orbit the camera. Switching characters recalculates the fit. There are no extra setup steps or changes to saved characters.
+
+- FORMA estimates limb thickness and torso cross sections from each character’s shaped mesh. Clothing fills in measurements where the skin underneath was removed. The rig adjusts torso clearance, steers the limbs apart and bends individual fingers around the pole. Planted limbs swivel around their endpoints.
+- After skinning, the preview compresses overlapping regions, adds volume along their edges and rounds the outside of bent joints. Skin, skinned garments and their shadows share the same contact field. Disco blends the hips around the pole and repositions continuing grips during a change of move.
+- These are real-time approximations using rounded collision shapes and local deformation. Fast transitions, extreme builds and loose cloth can still intersect. The current stage supports the pole and floor. Furniture, independent cloth simulation and full soft-body dynamics are outside this implementation. Use the moves for animation reference only.
+
+Run `node --test character.test.js face-geometry.test.js` to check mesh fitting, planted targets, reach, looping, transition poses and cleanup.

@@ -1,0 +1,231 @@
+import { Quaternion, BufferAttribute, Vector3, Vector4 } from "three";
+import { contactProfile, limbIndex, poleFraction } from "./contact-profile.js";
+
+const vectors = (n) => ({
+  value: Array.from({ length: n }, () => new Vector4()),
+});
+const point = (out, p, r) => out.set(p.x, p.y, p.z, r);
+
+// The four components follow right/left leg and right/left arm. Using the
+// actual skin weights also gives a smooth transition into the torso, even
+// where a raised arm and a chest occupy the same space.
+export function contactWeights(mesh) {
+  const { geometry, skeleton } = mesh;
+  const { skinWeight, skinIndex } = geometry.attributes;
+  if (!skinWeight || !skinIndex || !skeleton) return;
+  const groups = skeleton.bones.map((b) => limbIndex(b.name));
+  const array = new Float32Array(skinWeight.count * 4);
+  for (let i = 0; i < skinWeight.count; i++) {
+    for (let j = 0; j < 4; j++) {
+      const k = groups[skinIndex.getComponent(i, j)];
+      if (k >= 0) array[i * 4 + k] += skinWeight.getComponent(i, j);
+    }
+  }
+  return new BufferAttribute(array, 4);
+}
+
+export function motionContact(hero) {
+  const fit = contactProfile(hero);
+  if (!fit) return;
+  const { limbs, radii, core, rig } = fit;
+  const front = [new Vector3(), new Vector3()];
+  const uniforms = {
+    capsuleA: vectors(12),
+    capsuleB: vectors(12),
+    bendAt: vectors(7),
+    bendIn: vectors(7),
+    bendAlong: vectors(7),
+    torsoContact: { value: new Vector4() },
+    poleRadius: { value: 0 },
+  };
+  const rotation = new Quaternion();
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3();
+  const first = new Vector3(),
+    last = new Vector3(),
+    inward = new Vector3();
+  const at = (v, bone) => v.setFromMatrixPosition(bone.matrixWorld);
+  function capsule(i, start, end, r, s) {
+    point(uniforms.capsuleA.value[i], start, r);
+    point(uniforms.capsuleB.value[i], end, s);
+  }
+  function fold(i, r) {
+    first.subVectors(a, b).normalize();
+    last.subVectors(c, b).normalize();
+    inward.addVectors(first, last);
+    // |u + v| / 2 = sin(flexion / 2). At extension the direction
+    // is undefined so fade it out quadratically.
+    const flex = 0.25 * inward.lengthSq();
+    point(uniforms.bendAt.value[i], b, r);
+    point(uniforms.bendIn.value[i], inward.normalize(), flex);
+    point(uniforms.bendAlong.value[i], first.sub(last).normalize(), 0);
+  }
+  return {
+    uniforms,
+    update(state) {
+      hero.scene.updateMatrixWorld(true);
+      uniforms.poleRadius.value = state.sample ? hero.height * poleFraction : 0;
+      limbs.forEach(([root, mid, end], i) => {
+        at(a, root);
+        at(b, mid);
+        at(c, end);
+        const upper = radii[2 * i],
+          lower = radii[2 * i + 1];
+        const joint = 0.42 * upper + 0.48 * lower;
+        // Trim near the socket. The connected tissue at the shoulder and
+        // pelvis must not collide with its own torso.
+        capsule(2 * i, first.lerpVectors(a, b, 0.26), b, upper, joint);
+        capsule(2 * i + 1, b, c, lower, 0.66 * lower);
+        fold(i, joint);
+        if (i < 2) {
+          c.copy(b);
+          b.copy(a);
+          at(a, rig.Spine2);
+          fold(4 + i, upper);
+        }
+      });
+      at(a, rig.Hips);
+      at(b, rig.Spine1);
+      at(c, rig.Neck);
+      fold(6, core[1].radius);
+      core.forEach(({ bone, radius, left, right }, i) => {
+        a.copy(left).applyMatrix4(bone.matrixWorld);
+        b.copy(right).applyMatrix4(bone.matrixWorld);
+        const shift = state.offsets[[3, 0, 1][i]];
+        if (shift) {
+          first.copy(shift).applyQuaternion(bone.getWorldQuaternion(rotation));
+          a.add(first);
+          b.add(first);
+        }
+        capsule(8 + i, a, b, radius, radius);
+        if (i === 1 || i === 2) {
+          // Track the facing surfaces, including independent inertial travel.
+          front[i - 1]
+            .lerpVectors(a, b, 0.5)
+            .addScaledVector(
+              first
+                .set(0, 0, 1)
+                .applyQuaternion(bone.getWorldQuaternion(rotation)),
+              radius,
+            );
+        }
+      });
+      const along = first.subVectors(front[1], front[0]);
+      // Only oppose closing motion beyond the standing separation.
+      const compression = Math.max(0, fit.frontDistance - along.length());
+      point(
+        uniforms.torsoContact.value,
+        along.normalize(),
+        Math.min(0.026 * hero.height, compression),
+      );
+    },
+  };
+}
+
+// Applied after skinning in scene coordinates, so the same contact applies
+// across different skeleton orientations, garments and shadow passes.
+export const contactField = `
+#ifdef USE_SKINNING
+attribute vec4 contactWeights;
+uniform vec4 capsuleA[12], capsuleB[12];
+uniform vec4 bendAt[7], bendIn[7], bendAlong[7];
+uniform float poleRadius;
+uniform vec4 torsoContact;
+
+vec3 poseContact(vec3 p, inout vec3 n) {
+  vec4 w=contactWeights;
+  float trunk=clamp(1.-dot(w,vec4(1.)),0.,1.);
+  vec3 shift=vec3(0.);
+  // Round the outside of the hinge and gather the compressed material
+  // into two shoulders either side of a narrow crease on the inside.
+  for(int i=0;i<7;i++){
+    float flex=bendIn[i].w;
+    if(flex<.001) continue;
+    float owner=i<4?w[i]:(i<6?w[i-4]+trunk:trunk);
+    vec3 d=(p-bendAt[i].xyz)/bendAt[i].w;
+    float amp=owner*flex*(1.-smoothstep(.56,2.6,dot(d,d)));
+    if(amp<=0.)continue;
+    vec3 axis=bendAlong[i].xyz;
+    vec3 dir=bendIn[i].xyz;
+    float inner=smoothstep(-.18,.58,dot(d,dir));
+    float t=dot(d,axis);
+    float crease=exp(-28.*t*t);
+    float bulge=exp(-4.*t*t);
+    float height=mix(-.22*bulge,.18*bulge-.33*crease,inner);
+    shift+=amp*bendAt[i].w*dir*height;
+    float slope=mix(1.76*bulge,18.48*crease-1.44*bulge,inner)*t;
+    n-=axis*(amp*slope*dot(dir,n));
+  }
+  float heightInBind=position.y/bodyHeight;
+  float frontMask=trunk*smoothstep(.025,.095,position.z/bodyHeight)*
+    (1.-smoothstep(.042,.115,abs(heightInBind-.645)));
+  shift+=frontMask*torsoContact.xyz*torsoContact.w*
+    (smoothstep(.612,.678,heightInBind)-.5);
+  p+=shift;
+  // Blend simultaneous contacts, so two neighbouring proxies cannot
+  // double the push. A low ridge around each contact redistributes volume.
+  vec3 correction=vec3(0.);
+  vec3 flatten=vec3(0.);
+  float total=0.;
+  for(int i=0;i<12;i++){
+    float weight;
+    if(i<8){
+      float own=w[i/2];
+      weight=1.-smoothstep(.01,.62,own);
+      if(i==0||i==2)weight*=1.-trunk*(1.-smoothstep(.49,.565,position.y/bodyHeight));
+      if(i==4||i==6)weight*=1.-trunk*smoothstep(.738,.8,position.y/bodyHeight);
+    }else{
+      weight=1.-trunk;
+      if(i==8)weight*=1.-(w.x+w.y);
+      if(i==9)weight*=1.-(w.x+w.y)*smoothstep(.38,.495,position.y/bodyHeight);
+      if(i==10)weight*=1.-(w.z+w.w)*smoothstep(.70,.79,position.y/bodyHeight);
+    }
+    if(weight<.001)continue;
+    vec4 a=capsuleA[i],b=capsuleB[i];
+    vec3 axis=b.xyz-a.xyz;
+    float u=clamp(dot(p-a.xyz,axis)/max(1.e-8,dot(axis,axis)),0.,1.);
+    vec4 center=mix(a,b,u);
+    vec3 d=p-center.xyz;
+    float radius=center.w;
+    if(dot(d,d)>1.5*radius*radius)continue;
+    float dist=length(d);
+    vec3 normal=d/max(.0001,dist);
+    float depth=1.-dist/radius;
+    float response=weight*smoothstep(-.2,.12,depth);
+    float squeeze=min(.58*max(depth,0.),.20);
+    // Use the same position field on both sides of a split UV/normal seam.
+    vec3 sideways=axis*(.5-u)/max(length(axis),.0001);
+    correction+=response*radius*(normal*squeeze-.052*sideways);
+    flatten-=normal*response*smoothstep(.0,.23,depth)*.72;
+    total+=response;
+  }
+  p+=correction/max(1.,total);
+  n+=flatten/max(1.,total);
+  // Resolve remaining shallow pole and floor contacts last. Preserve a
+  // small separation through the contact layer for fitted garments.
+  if(poleRadius>0.){
+    float r=length(p.xz);
+    vec2 outward=p.xz/max(r,.00001);
+    float overlap=poleRadius-r;
+    float pressure=smoothstep(-.15*poleRadius,.27*poleRadius,overlap);
+    float gather=(w.z+w.w)*(1.-smoothstep(1.18,1.65,r/poleRadius));
+    p.xz+=outward*max(overlap+.012*poleRadius,min(0.,overlap)*.65*gather);
+    n.xz-=outward*(.48*pressure);
+  }
+  p.y=max(p.y,0.);
+  return p;
+}
+#endif
+`;
+export const contactPass = `
+#ifdef USE_SKINNING
+  vec3 contactPoint=(modelMatrix*vec4(transformed,1.)).xyz;
+  mat3 toWorld=mat3(modelMatrix);
+  vec3 contactNormal=normalize(toWorld*objectNormal);
+  transformed+=inverse(toWorld)*(poseContact(contactPoint,contactNormal)-contactPoint);
+  #if defined(STANDARD) && !defined(FLAT_SHADED)
+    vNormal=normalize(mat3(viewMatrix)*contactNormal);
+  #endif
+#endif
+`;

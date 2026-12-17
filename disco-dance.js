@@ -1,4 +1,4 @@
-import { MathUtils } from "three";
+import { MathUtils, Vector3 } from "three";
 import { clips } from "./pole-moves.js";
 import { motionRig } from "./motion-rig.js";
 import { simulation } from "./motion-physics.js";
@@ -103,6 +103,8 @@ export function dancer(hero, data, options) {
           blend && {
             start: beat,
             origin: root.position.clone(),
+            sample: active.sample,
+            hip: rig.bones?.[0].getWorldPosition(new Vector3()),
             rotations: joints.map((o) => o.quaternion.clone()),
           };
         change(name);
@@ -122,12 +124,12 @@ export function dancer(hero, data, options) {
       } else active.advance(delta);
       last = seconds;
       rig.apply(clips[name] ? active.sample : active);
-      surface.setMotion(active);
       if (transition) {
         const t = MathUtils.smootherstep(beat - transition.start, 0, 1.3);
         if (t >= 1 || beat < transition.start) transition = null;
         else {
           const pos = root.position.clone();
+          const hip = rig.bones?.[0].getWorldPosition(new Vector3());
           const rotations = joints.map((o) => o.quaternion.clone());
           undoBlend = () => {
             root.position.copy(pos);
@@ -137,8 +139,16 @@ export function dancer(hero, data, options) {
           joints.forEach((o, i) =>
             o.quaternion.slerp(transition.rotations[i], 1 - t),
           );
+          rig.anchorBlend?.(
+            transition.hip,
+            hip,
+            transition.sample,
+            active.sample,
+            t,
+          );
         }
       }
+      surface.setMotion(active);
     },
     dispose() {
       undoBlend?.();

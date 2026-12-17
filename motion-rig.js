@@ -1,3 +1,4 @@
+import { contactProfile, clearLimbs } from "./contact-profile.js";
 import { poleRig } from "./pole-rig.js";
 import { Vector3, Quaternion, Euler } from "three";
 
@@ -139,6 +140,7 @@ export function motionRig(hero, pole = false) {
       },
     };
   }
+  const fit = contactProfile(hero);
   function bend(index, x, y, z) {
     const item = chain[index];
     if (item)
@@ -227,6 +229,7 @@ export function motionRig(hero, pole = false) {
             .multiply(rest),
         );
       });
+      clearLimbs(fit, hero.height);
     },
     reset() {
       root.position.copy(origin);

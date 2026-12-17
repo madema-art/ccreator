@@ -2245,36 +2245,193 @@ test("Pole library contains distinct loops with continuous endpoints and seekabl
   }
 });
 
+function poleTestHero(scale) {
+  const scene = new Group(),
+    stage = new Scene();
+  stage.add(scene);
+  function add(name, parent, x, y, z) {
+    const b = new Bone();
+    b.name = name;
+    b.position.set(x, y, z).multiplyScalar(scale);
+    parent.add(b);
+    return b;
+  }
+  const hips = add("Hips", scene, 0, 0.818, 0.028);
+  const spine = add("Spine", hips, 0, 0.07, -0.045);
+  const mid = add("Spine1", spine, 0, 0.06, 0.018);
+  const chest = add("Spine2", mid, 0, 0.087, 0.003);
+  const neck = add("Neck", chest, 0, 0.277, 0.034);
+  add("Head", neck, 0, 0.097, 0.033);
+  for (const [side, k] of [
+    ["Right", -1],
+    ["Left", 1],
+  ]) {
+    const thigh = add(side + "UpLeg", hips, k * 0.111, -0.016, -0.008);
+    const knee = add(side + "Leg", thigh, k * 0.016, -0.352, 0.028);
+    add(side + "Foot", knee, k * 0.056, -0.377, -0.026);
+    const arm = add(side + "Arm", chest, k * 0.182, 0.19, 0.05);
+    const elbow = add(side + "ForeArm", arm, k * 0.156, -0.155, 0.014);
+    add(side + "Hand", elbow, k * 0.112, -0.111, 0.144);
+  }
+  return { scene, height: 1.546 * scale };
+}
+import { Skeleton, SkinnedMesh } from "three";
+import { contactProfile } from "./contact-profile.js";
+import { motionContact } from "./motion-contact.js";
+import { dancer } from "./disco-dance.js";
+function fittedHero(size) {
+  const hero = poleTestHero(1);
+  const { scene, height } = hero;
+  for (const side of ["Right", "Left"]) {
+    const hand = scene.getObjectByName(side + "Hand");
+    for (const [i, id] of ["Middle", "Pinky", "Index", "Thumb"].entries()) {
+      let parent = hand;
+      for (let n = 1; n <= 4; n++) {
+        const finger = new Bone();
+        finger.name = hand.name + id + n;
+        finger.position.set(
+          n === 1 ? [0, -0.025, 0.025, 0.04][i] : 0,
+          0,
+          n === 1 ? 0.078 : 0.02,
+        );
+        parent.add(finger);
+        parent = finger;
+      }
+    }
+  }
+  scene.updateMatrixWorld(true);
+  const bones = [];
+  scene.traverse((b) => {
+    if (b.isBone) bones.push(b);
+  });
+  const skeleton = new Skeleton(bones),
+    geo = new BufferGeometry(),
+    body = new SkinnedMesh(geo);
+  const points = [],
+    weights = [],
+    indices = [];
+  for (const name of ["RightUpLeg", "LeftArm", "Spine", "Hips"]) {
+    const bone = scene.getObjectByName(name);
+    const pos = bone.getWorldPosition(new Vector3());
+    if (name === "Spine" || name === "Hips")
+      pos.y = (name === "Spine" ? 0.58 : 0.492) * height;
+    else pos.lerp(bone.children[0].getWorldPosition(new Vector3()), 0.5);
+    for (let i = 0; i < 32; i++) {
+      const r = (name === "LeftArm" ? 0.045 : 0.09) * size;
+      points.push(
+        pos.x + r * Math.sin(i * 0.3),
+        pos.y,
+        pos.z + r * Math.cos(i * 0.3),
+      );
+      indices.push(bones.indexOf(bone), 0, 0, 0);
+      weights.push(1, 0, 0, 0);
+    }
+  }
+  geo.setAttribute("position", new Float32BufferAttribute(points, 3));
+  geo.setAttribute("skinIndex", new Uint16BufferAttribute(indices, 4));
+  geo.setAttribute("skinWeight", new Float32BufferAttribute(weights, 4));
+  body.material.name = "Skin";
+  body.castShadow = true;
+  scene.add(body);
+  body.bind(skeleton);
+  hero.pose = () => {};
+  return { hero, body, bones };
+}
+test("Contact fits shaped meshes, shares depth and skin deformation, and restores the bind state", () => {
+  const { hero, body, bones } = fittedHero(1.7);
+  const thin = contactProfile(fittedHero(0.8).hero);
+  const fit = contactProfile(hero);
+  assert(fit.radii[0] > thin.radii[0] && fit.radii[6] > thin.radii[6]);
+  assert(fit.core[0].radius > thin.core[0].radius);
+  const rig = motionRig(hero, true);
+  const surface = motionSurface(hero, []);
+  const attr = body.geometry.attributes.contactWeights;
+  assert.equal(attr.getX(0), 1);
+  assert.equal(attr.getW(32), 1);
+  assert.equal(attr.getX(96), 0);
+  const shader = () => ({
+    uniforms: {},
+    vertexShader: "#include <begin_vertex>\n#include <skinning_vertex>",
+  });
+  const color = shader(),
+    depth = shader();
+  body.material.onBeforeCompile(color);
+  body.customDepthMaterial.onBeforeCompile(depth);
+  assert.equal(color.vertexShader, depth.vertexShader);
+  assert(
+    color.vertexShader.indexOf("transformed+=inverse") >
+      color.vertexShader.indexOf("#include <skinning_vertex>"),
+  );
+  assert.equal(color.uniforms.capsuleA, depth.uniforms.capsuleA);
+  const sim = simulation(
+    { weight: 1.6, height: hero.height },
+    motionDefaults,
+    "Side lunge",
+  );
+  sim.seek(0);
+  rig.apply(sim.sample);
+  surface.setMotion(sim);
+  assert(color.uniforms.poleRadius.value > 0);
+  assert(color.uniforms.bendIn.value.some((v) => v.w > 0.12));
+  surface.setMotion(
+    simulation({ weight: 1.6, height: hero.height }, motionDefaults, "Sway"),
+  );
+  assert.equal(color.uniforms.poleRadius.value, 0);
+  rig.reset();
+  surface.dispose();
+  assert(!body.geometry.hasAttribute("contactWeights"));
+  assert(!body.customDepthMaterial);
+  assert(bones.every((b) => b.quaternion.w === 1));
+});
+test("Body-aware motions keep plants fixed, loop without history, and maintain finger clearance", () => {
+  for (const size of [0.8, 1.7]) {
+    const { hero, bones } = fittedHero(size);
+    const rig = motionRig(hero, true);
+    const solver = motionContact(hero);
+    const pos = (b) => b.getWorldPosition(new Vector3());
+    for (const name of Object.keys(clips)) {
+      let start;
+      for (let i = 0; i <= 24; i++) {
+        const p = sequence(name, i / 24, size - 1 > 0 ? 1 : 0);
+        rig.apply(p);
+        solver.update({ sample: p, offsets: [] });
+        const frame = bones.map(pos);
+        if (i === 0) start = frame;
+        if (i === 24)
+          frame.forEach((v, j) => assert(v.distanceTo(start[j]) < 1e-6, name));
+        for (const [j, l] of p.legs.entries())
+          if (l.floor) {
+            const leg = rig.legs[j];
+            assert(
+              Math.abs(pos(leg.c).y - leg.sole - l.floor[1] * hero.height) <
+                1e-5,
+              name,
+            );
+          }
+        for (const [j, a] of p.arms.entries())
+          if (typeof a === "number") {
+            const hand = rig.arms[j].c;
+            const v = pos(hand.getObjectByName(hand.name + "Middle1"));
+            assert(Math.hypot(v.x, v.z) > 0.014 * hero.height, name);
+          }
+      }
+    }
+    rig.reset();
+    const dance = dancer(hero, { weight: size, stance: 0 }, motionDefaults);
+    for (const beat of [15.9, 16, 16.4, 16.7, 17.3, 18, 85, 230, 231]) {
+      dance.pose(danceFrame("Auto mix", beat), beat, true);
+      assert(bones.every((b) => Number.isFinite(pos(b).length())));
+    }
+    dance.dispose();
+    assert(bones.every((b) => b.quaternion.w === 1));
+  }
+});
+
 test("Pole grips, foot plants, looping transforms and reset at two scales", () => {
   for (const scale of [0.92, 1.27]) {
-    const scene = new Group(),
-      stage = new Scene();
-    stage.add(scene);
-    function add(name, parent, x, y, z) {
-      const b = new Bone();
-      b.name = name;
-      b.position.set(x, y, z).multiplyScalar(scale);
-      parent.add(b);
-      return b;
-    }
-    const hips = add("Hips", scene, 0, 0.818, 0.028);
-    const spine = add("Spine", hips, 0, 0.07, -0.045);
-    const mid = add("Spine1", spine, 0, 0.06, 0.018);
-    const chest = add("Spine2", mid, 0, 0.087, 0.003);
-    const neck = add("Neck", chest, 0, 0.277, 0.034);
-    add("Head", neck, 0, 0.097, 0.033);
-    for (const [side, k] of [
-      ["Right", -1],
-      ["Left", 1],
-    ]) {
-      const thigh = add(side + "UpLeg", hips, k * 0.111, -0.016, -0.008);
-      const knee = add(side + "Leg", thigh, k * 0.016, -0.352, 0.028);
-      add(side + "Foot", knee, k * 0.056, -0.377, -0.026);
-      const arm = add(side + "Arm", chest, k * 0.182, 0.19, 0.05);
-      const elbow = add(side + "ForeArm", arm, k * 0.156, -0.155, 0.014);
-      add(side + "Hand", elbow, k * 0.112, -0.111, 0.144);
-    }
-    const hero = { scene, height: 1.546 * scale },
+    const hero = poleTestHero(scale),
+      { scene } = hero,
+      stage = scene.parent,
       rig = motionRig(hero, true);
     const release = poleStage(hero);
     assert.equal(stage.children.length, 2);

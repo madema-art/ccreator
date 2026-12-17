@@ -1,5 +1,6 @@
 import {
   Euler,
+  Matrix4,
   Quaternion,
   Vector3,
   Group,
@@ -8,6 +9,12 @@ import {
   MeshStandardMaterial,
   MathUtils,
 } from "three";
+import {
+  contactProfile,
+  poleClearance,
+  poleFraction,
+  clearLimbs,
+} from "./contact-profile.js";
 const V = (...a) => new Vector3(...a),
   Q = () => new Quaternion();
 const pos = (b) => b.getWorldPosition(V()),
@@ -40,7 +47,86 @@ export function joint(start, end, hint, a, b) {
   ];
 }
 
-function limb(scene, side, arm, h) {
+// Orient the knuckles tangent to the cylinder. The wrist is solved with
+// the actual hand length, then the fingers curl around the far side.
+function gripFrame(hand, sign, h, thickness) {
+  const find = (name) => hand.getObjectByName(hand.name + name);
+  const middle = find("Middle1"),
+    index = find("Index1"),
+    pinky = find("Pinky1");
+  if (!middle || !index || !pinky) return;
+  const forward = pos(middle).sub(pos(hand));
+  const length = forward.length();
+  function frame(x, y) {
+    const z = V().crossVectors(x, y).normalize();
+    return Q().setFromRotationMatrix(
+      new Matrix4().makeBasis(x, V().crossVectors(z, x), z),
+    );
+  }
+  const inverse = frame(forward.normalize(), pos(index).sub(pos(pinky)))
+    .invert()
+    .multiply(rot(hand));
+  const fingers = ["Index", "Middle", "Ring", "Pinky", "Thumb"].flatMap(
+    (name) =>
+      [1, 2, 3]
+        .map((j) => find(name + j))
+        .filter(Boolean)
+        .map((b, i) => ({
+          b,
+          q: b.quaternion.clone(),
+          thumb: name === "Thumb",
+        })),
+  );
+  const up = V(0, 1, 0);
+  const pad = MathUtils.clamp(0.4 * thickness, 0.00885 * h, 0.0168 * h);
+  const radius = h * poleFraction + pad;
+  return {
+    reset() {
+      for (const { b, q } of fingers) b.quaternion.copy(q);
+    },
+    target(start, height) {
+      const axis = V(start.x, 0, start.z).normalize();
+      const pitch = 0.66 * Math.tanh((height - start.y) / (0.16 * h));
+      const radial = axis
+        .clone()
+        .applyAxisAngle(
+          up,
+          sign * Math.atan2(length * Math.cos(pitch), radius),
+        );
+      const tangent = V(radial.z, 0, -radial.x)
+        .multiplyScalar(sign * Math.cos(pitch))
+        .addScaledVector(up, Math.sin(pitch));
+      return {
+        wrist: radial
+          .multiplyScalar(radius + 0.0015 * h)
+          .addScaledVector(tangent, -length),
+        rotation: frame(tangent, up).multiply(inverse),
+      };
+    },
+    close(rotation) {
+      world(hand, rotation);
+      // A chord between consecutive knuckles stays outside the pole.
+      for (const { b, thumb } of fingers) {
+        if (!b.children[0]) continue;
+        const at = pos(b),
+          delta = pos(b.children[0]).sub(at);
+        const length = delta.length();
+        const r = Math.max(1e-6, Math.hypot(at.x, at.z));
+        const inward = MathUtils.clamp(
+          (r * r + length * length - radius * radius) / (2 * r * length),
+          -0.85,
+          0.97,
+        );
+        const dir = V(-at.x, 0, -at.z)
+          .normalize()
+          .applyAxisAngle(up, (thumb ? sign : -sign) * Math.acos(inward));
+        world(b, swing(delta, dir).multiply(rot(b)));
+      }
+    },
+  };
+}
+
+function limb(scene, side, arm, h, fit) {
   const bones = (
     arm ? ["Arm", "ForeArm", "Hand"] : ["UpLeg", "Leg", "Foot"]
   ).map((id) => scene.getObjectByName(side + id));
@@ -50,11 +136,12 @@ function limb(scene, side, arm, h) {
     end = pos(c);
   const upper = middle.clone().sub(origin),
     lower = end.clone().sub(middle);
-  const palm = arm ? 0.045 * h : 0;
+  const sign = side === "Left" ? 1 : -1;
+  const grip = arm && fit && gripFrame(c, sign, h, fit.radii[sign < 0 ? 5 : 7]);
+  const palm = arm && !grip ? 0.045 * h : 0;
   const l = upper.length(),
     r = lower.length() + palm;
   const base = bones.map(rot);
-  const sign = side === "Left" ? 1 : -1;
   function direct(first, second, body, foot) {
     // Carry the bind-frame twist through the two segments. This keeps a bent
     // elbow or knee on the same side when the whole body rotates upside down.
@@ -83,6 +170,7 @@ function limb(scene, side, arm, h) {
     r,
     sole: end.y,
     sign,
+    grip,
     leg(desc, body, yaw) {
       const forward = V(sign * 0.28, 0, 1).applyAxisAngle(V(0, 1, 0), yaw);
       if (desc.floor) {
@@ -94,11 +182,44 @@ function limb(scene, side, arm, h) {
           body,
           Q().setFromAxisAngle(V(0, 1, 0), yaw + sign * 0.13),
         );
-      } else if (desc.ankle)
-        solve(V(...desc.ankle).multiplyScalar(h), unit(desc.knee), body);
-      else if (desc.hook) {
+      } else if (desc.ankle) {
+        const ankle = V(...desc.ankle).multiplyScalar(h);
+        if (fit) {
+          const clearance =
+            h * poleFraction +
+            Math.max(0.036 * h, 0.85 * fit.radii[sign < 0 ? 1 : 3]);
+          const r = Math.hypot(ankle.x, ankle.z);
+          const scale = Math.max(1, clearance / Math.max(r, 1e-6));
+          ankle.x *= scale;
+          ankle.z *= scale;
+        }
+        solve(ankle, unit(desc.knee), body);
+        // Ankle-only targeting can still send the toes through the pole.
+        // Preserve the foot pitch and take the inward component out of the
+        // longest toe ray while keeping the ankle fixed.
+        const toes = fit?.rig[side + "Toe_End"];
+        if (toes) {
+          const actual = pos(c),
+            ray = pos(toes).sub(actual);
+          const radial = V(actual.x, 0, actual.z);
+          const dist = radial.length();
+          radial.normalize();
+          const inward = ray.dot(radial);
+          const adjust = Math.max(0, 0.045 * h - dist - inward);
+          if (adjust > 0) {
+            const target = ray.clone().addScaledVector(radial, adjust);
+            target.y -= 0.4 * adjust;
+            world(c, swing(ray, target).multiply(rot(c)));
+          }
+        }
+      } else if (desc.hook) {
         const start = pos(a),
           goal = V(0.024 * h * desc.side, start.y, -0.032 * h);
+        if (fit)
+          goal.z = -Math.max(
+            0.032 * h,
+            0.78 * fit.radii[sign < 0 ? 1 : 3] + 0.008 * h,
+          );
         goal.y +=
           desc.hook *
           Math.sqrt(Math.max(0, l * l - goal.distanceToSquared(start)));
@@ -106,24 +227,30 @@ function limb(scene, side, arm, h) {
       } else direct(unit(desc.thigh), unit(desc.shin), body);
     },
     arm(goal, body, elbow) {
+      grip?.reset();
       if (Array.isArray(goal)) {
         const aim = unit(goal);
         direct(aim, aim.clone().add(V(0, -0.15, 0.17)), body);
         return;
       }
       const start = pos(a);
+      const hold = grip?.target(start, goal * h);
+      const target = hold?.wrist ?? V();
       const dy = Math.sqrt(
-        Math.max(0, (l + r - 0.001) ** 2 - start.x ** 2 - start.z ** 2),
+        Math.max(
+          0,
+          (l + r - 0.001) ** 2 -
+            (start.x - target.x) ** 2 -
+            (start.z - target.z) ** 2,
+        ),
       );
-      const target = V(
-        0,
-        start.y + MathUtils.clamp(goal * h - start.y, -dy, dy),
-        0,
-      );
+      target.y =
+        start.y + MathUtils.clamp(goal * h + target.y - start.y, -dy, dy);
       const hint = elbow
         ? unit(elbow)
         : V(sign * 0.96, -0.33, -0.42).applyQuaternion(body);
       solve(target, hint, body);
+      if (hold) grip.close(hold.rotation);
     },
     tip() {
       const hand = pos(c);
@@ -142,8 +269,11 @@ export function poleRig(hero) {
   );
   const hips = bones[0],
     center = pos(hips);
-  const legs = ["Right", "Left"].map((side) => limb(scene, side, false, h));
-  const arms = ["Right", "Left"].map((side) => limb(scene, side, true, h));
+  const fit = contactProfile(hero);
+  const legs = ["Right", "Left"].map((side) =>
+    limb(scene, side, false, h, fit),
+  );
+  const arms = ["Right", "Left"].map((side) => limb(scene, side, true, h, fit));
   const base = bones.map(rot);
   const rest = new Map();
   for (const bone of [
@@ -169,6 +299,7 @@ export function poleRig(hero) {
       world(bone, q.multiply(base[i]));
     });
     const hip = V(...p.hip).multiplyScalar(h);
+    if (fit) hip.add(poleClearance(fit.core, hip.clone().sub(center), hip, h));
     if (p.ground) {
       // Preserve each dancer's inseam and the shoe soles' rest height.
       hip.y = center.y + (p.hip[1] - 0.51) * h;
@@ -191,18 +322,61 @@ export function poleRig(hero) {
       legs[i].leg(p.legs[i], body, p.yaw);
       arms[i].arm(p.arms[i], chest, p.elbows?.[i]);
     }
+    clearLimbs(fit, h, p);
     if (spin) {
       const turn = Q().setFromAxisAngle(V(0, 1, 0), p.turn);
       scene.position.applyQuaternion(turn);
       scene.quaternion.premultiply(turn);
     }
   }
+  // Disco blends bone rotations, but linear interpolation of root offsets
+  // cuts through the pole, particularly on the way into inverted moves.
+  // Interpolate the actual hip orbit and re-solve any continuing grips.
+  function anchorBlend(from, to, oldPose, newPose, t) {
+    if (!fit || !oldPose || !newPose) return;
+    const mix = (a, b) => a + (b - a) * t;
+    const orbit = from.clone().setY(0);
+    const dest = to.clone().setY(0);
+    const angle = Math.atan2(
+      orbit.z * dest.x - orbit.x * dest.z,
+      orbit.dot(dest),
+    );
+    orbit
+      .setLength(mix(orbit.length(), dest.length()))
+      .applyAxisAngle(V(0, 1, 0), angle * t);
+    orbit.y = mix(from.y, to.y);
+    const correction = orbit.clone().sub(pos(hips));
+    const fade = Math.sin(Math.PI * t);
+    correction.addScaledVector(
+      poleClearance(fit.core, correction, orbit, h),
+      fade,
+    );
+    scene.position.add(correction);
+    for (let i = 0; i < 2; i++) {
+      const a = oldPose.arms[i],
+        b = newPose.arms[i];
+      if (typeof a !== "number" || typeof b !== "number") continue;
+      const arm = arms[i];
+      const chain = [arm.a, arm.b, arm.c];
+      arm.c.traverse((child) => {
+        if (child !== arm.c && child.isBone) chain.push(child);
+      });
+      const prior = chain.map((b) => b.quaternion.clone());
+      const chest = rot(bones[3]).multiply(base[3].clone().invert());
+      const hint = pos(arm.b).sub(pos(arm.a)).normalize();
+      arm.arm(mix(a, b), chest, hint.toArray());
+      const blend = MathUtils.smoothstep(fade, 0, 0.36);
+      chain.forEach((b, j) => b.quaternion.slerp(prior[j], 1 - blend));
+    }
+  }
   return {
+    anchorBlend,
     apply,
     arms,
     legs,
     bones,
     reset() {
+      for (const arm of arms) arm.grip?.reset();
       for (const [bone, q] of rest) bone.quaternion.copy(q);
       scene.position.copy(origin);
       scene.quaternion.copy(initial);
@@ -215,7 +389,7 @@ export function poleStage(hero) {
     h = hero.height;
   group.name = "Dance pole";
   for (const [radius, height, y, color, roughness] of [
-    [0.014, 1.86, 0.93, 0xc6d2dc, 0.28],
+    [poleFraction, 1.86, 0.93, 0xc6d2dc, 0.28],
     [0.099, 0.008, 0.004, 0x485761, 0.42],
     [0.082, 0.003, 0.009, 0xd4b579, 0.29],
     [0.028, 0.025, 0.022, 0x677b84, 0.27],

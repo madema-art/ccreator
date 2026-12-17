@@ -157,10 +157,10 @@ export function sequence(name, phase, build = 0) {
       p.turn = -t;
       p.hip = [0.202 + room, 0.581 + 0.031 * s, 0];
       p.roll = 0.045 + 0.11 * c;
-      p.yaw = 0.48;
+      p.yaw = 1.29;
       p.arms = [1.03, [0.89, 0.52 * s, 0.42]];
       p.legs = [-1, 1].map((k) =>
-        reach(1, 0.08 + 0.18 * s, 0.34 * k, [-0.21 + 0.31 * c, -1, 0.06 * k]),
+        reach(1, 0.08 + 0.18 * s, -0.27 * k, [-0.21 + 0.31 * c, -1, -0.06 * k]),
       );
       break;
     case "Stag spin":
@@ -200,7 +200,7 @@ export function sequence(name, phase, build = 0) {
       p.yaw = -1.48;
       p.roll = 0.14 + 0.075 * s;
       p.arms = [1.154, 1.045];
-      p.legs = [-1, 1].map((k) => reach(0.14 + 0.23 * s, -1, -k * 0.14));
+      p.legs = [-1, 1].map((k) => reach(0.14 + 0.23 * s, -1, k * 0.14));
       break;
     case "Basic climb": {
       const y = 0.59 + 0.081 * c;
@@ -267,7 +267,7 @@ export function sequence(name, phase, build = 0) {
         [1, -0.19 + 0.53 * c, -0.17],
         [-1, -0.19 + 0.53 * c, -0.17],
       ];
-      p.legs = [-1, 1].map((k) => tuck(k * 0.024, 1.154, 0.0, [0, 0.1, 1]));
+      p.legs = [-1, 1].map((k) => tuck(-k * 0.024, 1.154, 0.0, [0, 0.1, 1]));
       break;
     case "Outside leg hang":
       p.hip = [0.117 + room, 0.684 + 0.029 * c, -0.096];
