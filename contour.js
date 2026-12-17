@@ -374,7 +374,7 @@ export function refinePelvis(hero, settings, source) {
   original.dispose();
   const panels =
     source.suit &&
-    splitSuit(mesh, H, blendWeights, source.suit.cut ?? "strapless");
+    splitSuit(mesh, H, blendWeights, source.suit.cut, source.suit.feet);
   hero.refinedSkin = geo;
   if (hero.atlas.fitted)
     hero.poseSkin = poseNormals(

@@ -5,7 +5,7 @@ import { deformation, refitRig } from "./tissue.js";
 import { openHem, clearSkirt, skirtNormals } from "./open-hem.js";
 import { bindBottom, copyFittedGarment } from "./bikini.js";
 import { thighFolds } from "./folds.js";
-import { heelStyle } from "./intimates.js";
+import { chestSupport, heelStyle, liquidSuit } from "./intimates.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
@@ -14,6 +14,9 @@ export function addVolume(hero, weight, settings = {}) {
   const heel = heelStyle(settings);
   const shape = { ...defaults, ...settings };
   const chestSize = settings.breastSize ?? 0.5;
+  const support = (hero.chestSupport = chestSupport(settings, hero.params));
+  const bustFit = !!liquidSuit(settings, hero.params) || support > 0;
+  const fullness = Math.min(1, chestSize) + 0.35 * Math.max(0, chestSize - 1);
   const seatSize =
     ((settings.modifiers?.["buttocks/buttocks-volume"] ?? 0) + 1) / 2;
   const chestExtra = Math.max(0, chestSize - 1) / 2;
@@ -23,6 +26,7 @@ export function addVolume(hero, weight, settings = {}) {
   if (folds.apronFit) hero.apron = folds;
   if (
     !Object.keys(settings.portrait ?? {}).length &&
+    !bustFit &&
     !lined &&
     !heel &&
     !folds.active &&
@@ -182,6 +186,25 @@ export function addVolume(hero, weight, settings = {}) {
       (0.87 + 0.13 * bell((side - 0.047) / 0.038));
     out[2] += h * (0.145 * chest - 0.155 * back + 0.022 * flatten * seat);
     out[0] += x * (0.67 * chest + 0.68 * back);
+    // Gather from the sides, keep the sternum fixed and lift from below.
+    // Work in rest coordinates so skin, cup and cloth share the same field.
+    if (bustFit && t > 0.595 && t < 0.835 && v > 0.01 && side < 0.13) {
+      const footprint =
+        Math.max(0, 1 - ((t - 0.715) / 0.12) ** 2) ** 2 *
+        (1 - (side / 0.13) ** 4) ** 2 *
+        (1 - Math.exp(-(((v - 0.01) / 0.043) ** 2)));
+      const center = bell(side / (0.016 + 0.009 * (1 - support)));
+      const gather = footprint * support * (0.13 + fullness * 0.87);
+      out[0] -= out[0] * gather * (0.16 + 0.15 * center);
+      out[1] +=
+        h * gather * (0.006 + 0.009 * bell((t - 0.681) / 0.048)) * (1 - center);
+      out[2] +=
+        h *
+        footprint *
+        fullness *
+        (0.005 * support * (1 - center) -
+          (0.003 + 0.004 * support + 0.008 * chestExtra) * center);
+    }
     sculpt?.(x, y, z, out, globe);
     if (tissue.active) tissue.apply(u, t, v, h, out);
     out[1] += h * (chest * (t - 0.728) * 0.66 + back * (t - center) * 0.54);

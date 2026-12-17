@@ -83,7 +83,13 @@ export function dancer(hero, data, options) {
     if (pole) removePole = poleStage(hero);
     mode = name;
     active = simulation(
-      { ...data, stance, height: hero.height, freeChest: !!hero.suit },
+      {
+        ...data,
+        stance,
+        height: hero.height,
+        freeChest: !!hero.suit,
+        chestSupport: hero.chestSupport,
+      },
       { ...options, speed: 100 },
       name,
     );

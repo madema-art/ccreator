@@ -2627,7 +2627,7 @@ test("Pole grips, foot plants, looping transforms and reset at two scales", () =
   }
 });
 
-import { liquidSuit } from "./intimates.js";
+import { liquidSuit, chestSupport } from "./intimates.js";
 test("Liquid Gloss replaces conflicting layers, preserves shoes and restores custom finishes", () => {
   const base = {
     ...initial,
@@ -2696,7 +2696,7 @@ test("four new makeup palettes have distinct lipstick and shadow with full gloss
     assert.equal(new Set(looks.map((style) => style[key])).size, 4);
 });
 
-import { splitSuit } from "./liquid.js";
+import { splitSuit, plungeEdge, toeUV } from "./liquid.js";
 test("collar cuts share normalized joints on both sides without losing triangle area", () => {
   const g = new BufferGeometry();
   g.setAttribute(
@@ -3038,4 +3038,87 @@ test("Strapless panels exclude the upper arm and keep the bust", () => {
   }
   assert.deepEqual(panels("strapless"), { skin: [3, 4, 5], fabric: [0, 1, 2] });
   assert.equal(panels("long sleeves").fabric.length, 6);
+});
+test("Liquid Gloss keeps cut, foot and support choices independent of body edits", () => {
+  const base = {
+    ...initial,
+    modifiers: { "breast/breast-dist": 0.15 },
+    layers: {},
+    outfit: "none",
+    weight: 0.6,
+    shoes: "none",
+    breastSize: 0.5,
+    breastFirmness: 0.38,
+  };
+  const data = structuredClone(base);
+  wear(data, ["liquid"]);
+  const { cut, feet, bra } = liquidSuit(data);
+  assert.deepEqual([cut, feet, bra], ["plunge", "footed", "braless"]);
+  for (const size of [0.15, 0.75, 3]) {
+    data.breastSize = size;
+    const fits = [];
+    for (const bra of ["braless", "bra", "push-up"]) {
+      data.layers.finishes = {
+        liquid: { cut, feet: bra === "bra" ? "ankle" : "footed", bra },
+      };
+      const saved = unpack(preset(data, "Suit"), base).data;
+      const params = buildParams(saved, catalog);
+      assert.deepEqual(saved, data);
+      assert.equal(data.breastFirmness, base.breastFirmness);
+      assert.deepEqual(data.modifiers, base.modifiers);
+      const support = chestSupport(saved, params);
+      const sim = simulation(
+        {
+          height: 1.65,
+          weight: 1.2,
+          freeChest: true,
+          chestSupport: support,
+          breastSize: size,
+        },
+        motionDefaults,
+        "Hop",
+      );
+      let energy = 0;
+      for (let i = 0; i < 160; i++) {
+        sim.advance(1 / 60);
+        energy += sim.offsets[1].lengthSq();
+      }
+      fits.push([
+        params.breastFirmness,
+        params.modifiers["breast/breast-trans"] ?? 0,
+        -params.modifiers["breast/breast-dist"],
+        -energy,
+      ]);
+    }
+    for (let i = 0; i < 4; i++)
+      assert(fits[0][i] < fits[1][i] && fits[1][i] < fits[2][i]);
+  }
+  for (const key of ["bra", "feet", "cut"]) {
+    data.layers.finishes = { liquid: { [key]: "invalid" } };
+    assert.throws(() => unpack(preset(data, "Invalid"), base));
+  }
+});
+test("Plunge curves around paired landmarks and returns to the side hem", () => {
+  const edge = (x, y) => plungeEdge((779.33 + x) / 2048, y / 2048, 0.02);
+  assert(edge(0, 619) < 0 && edge(0, 745) > 0);
+  for (const x of [-113, 113]) assert(edge(x, 619) > 0 && edge(x, 560) < 0);
+  assert.equal(edge(290, 620), 0.02);
+});
+test("Toe binding is local to each foot, leaving the skin UVs intact", () => {
+  const g = new BufferGeometry();
+  g.setAttribute(
+    "position",
+    new Float32BufferAttribute(
+      [
+        0.1, 0.012, 0.12, 0.1, 0.012, 0.091, 0.1, 0.7, 0.1, -0.1, 0.01, 0.078,
+        -0.1, 0.01, 0.049, -0.1, 0.68, 0.07,
+      ],
+      3,
+    ),
+  );
+  g.setIndex([0, 1, 2, 3, 4, 5]);
+  const uv = toeUV(g, 1, [0.12, 0.078]);
+  assert(!g.attributes.uv);
+  for (const i of [1, 4]) assert(Math.abs(uv.getX(i) - 0.5) < 0.0001);
+  for (const i of [2, 5]) assert.equal(uv.getX(i), 0);
 });

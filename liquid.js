@@ -1,5 +1,8 @@
+import { ConvexHull } from "three/addons/math/ConvexHull.js";
 import {
   BufferAttribute,
+  CanvasTexture,
+  SRGBColorSpace,
   BufferGeometry,
   SkinnedMesh,
   MeshPhysicalMaterial,
@@ -7,9 +10,33 @@ import {
   MathUtils,
 } from "three";
 
+// The paired bust landmarks sit at ±113, 619 in the 2048 skin atlas.
+// Cut around the landmarks, so the neckline follows changes in lift,
+// spacing and projection without relying on a fixed height above the floor.
+export function plungeEdge(u, v, fallback) {
+  const x = Math.abs(u * 2048 - 779.33),
+    y = v * 2048;
+  const blend =
+    (1 - MathUtils.smoothstep(x, 150, 257)) *
+    MathUtils.smoothstep(y, 380, 470) *
+    (1 - MathUtils.smoothstep(y, 790, 890));
+  const hem =
+    578 +
+    123 * (1 - MathUtils.smoothstep(x, 0, 99)) +
+    30 * (1 - MathUtils.smoothstep(x, 0, 38)) +
+    16 * MathUtils.smoothstep(x, 122, 198);
+  return MathUtils.lerp(fallback, (y - hem) * 0.0005, blend);
+}
+
 // Clip triangles at bind-space cuff planes. Both materials share the cut
 // vertices and interpolated joint weights, even when the wrists rotate.
-export function splitSuit(mesh, h, blendWeights, cut = "long sleeves") {
+export function splitSuit(
+  mesh,
+  h,
+  blendWeights,
+  cut = "long sleeves",
+  feet = "footed",
+) {
   const g = mesh.geometry,
     { skinIndex, skinWeight, position } = g.attributes;
   const bones = mesh.skeleton.bones;
@@ -25,7 +52,7 @@ export function splitSuit(mesh, h, blendWeights, cut = "long sleeves") {
         .normalize();
     return { wrist, axis, ankle: joint(side + "Foot").y + 0.007 * h };
   });
-  const strapless = cut === "strapless";
+  const strapless = cut !== "long sleeves";
   const arms = bones.map((b) =>
     (strapless ? /Arm|Hand/ : /ForeArm|Hand/).test(b.name),
   );
@@ -44,11 +71,34 @@ export function splitSuit(mesh, h, blendWeights, cut = "long sleeves") {
     const front = MathUtils.smoothstep(v.z / h, 0.0, 0.09);
     const scallop = Math.exp(-(((x - 0.059) / 0.048) ** 2));
     const edge = collar + h * (-0.126 + front * (0.015 + 0.022 * scallop));
+    const uv = g.attributes.uv;
+    const upper =
+      cut === "plunge" && uv
+        ? h * plungeEdge(uv.getX(i), uv.getY(i), (collar - v.y) / h - 0.139)
+        : edge - v.y;
+    const lower = feet === "ankle" ? v.y - ankle : Infinity;
     mask[i] = strapless
-      ? Math.min(edge - v.y, v.y - ankle, (0.34 - arm) * 0.09 * h)
+      ? Math.min(upper, lower, (0.34 - arm) * 0.09 * h)
       : arm > 0.5
         ? v.sub(wrist).dot(axis) - 0.005 * h
-        : Math.min(collar - v.y, v.y - ankle);
+        : Math.min(collar - v.y, lower);
+  }
+  // Smooth the cutting field across the irregularly spaced torso grid.
+  // This rounds the binding without moving any underlying skin vertices.
+  if (cut === "plunge") {
+    const sum = new Float32Array(mask.length),
+      count = new Uint16Array(mask.length);
+    const idx = g.index.array;
+    for (let i = 0; i < idx.length; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = idx[i + j];
+        if (Math.abs(mask[a]) > 0.025 * h) continue;
+        sum[a] += mask[idx[i + ((j + 1) % 3)]] + mask[idx[i + ((j + 2) % 3)]];
+        count[a] += 2;
+      }
+    }
+    for (let i = 0; i < mask.length; i++)
+      if (count[i]) mask[i] = MathUtils.lerp(mask[i], sum[i] / count[i], 0.44);
   }
   const skin = [],
     fabric = [],
@@ -154,6 +204,95 @@ export function updateSuit(hero, item) {
   m.clearcoatRoughness = 0.37 - 0.26 * item.shine;
 }
 
+// Locate each toe cap on the pitched foot itself. Shoe height changes
+// the forefoot position before binding, so ankle height is not a reliable guide.
+function bindFeet(geometry, h, lining) {
+  const { position: p } = geometry.attributes;
+  const tips = [-Infinity, -Infinity];
+
+  for (const i of geometry.index.array) {
+    if (p.getY(i) > 0.065 * h) continue;
+    const side = Number(p.getX(i) < 0);
+    tips[side] = Math.max(tips[side], p.getZ(i));
+  }
+  geometry.setAttribute("uv", toeUV(geometry, h, tips));
+  // Bridge the gaps between toes with a taut cap. Its outer surface
+  // uses the existing rig vertices, so it bends with the foot. Keep
+  // the original underlay intact and leave closed shoes alone.
+  const caps = [[], []];
+  for (const i of new Set(geometry.index.array)) {
+    const side = Number(p.getX(i) < 0);
+    if (
+      p.getY(i) > 0.055 * h ||
+      tips[side] < 0.09 * h ||
+      p.getZ(i) < tips[side] - 0.042 * h
+    )
+      continue;
+    const point = new Vector3().fromBufferAttribute(p, i);
+    point.index = i;
+    caps[side].push(point);
+    if (lining) lining[i] = 1;
+  }
+  const original = geometry.index.array;
+  const faceId = (a, b, c) => [a, b, c].sort((i, j) => i - j).join("/");
+  const faces = new Set();
+  for (let i = 0; i < original.length; i += 3) {
+    const a = original[i];
+    if (p.getY(a) < 0.055 * h)
+      faces.add(faceId(a, original[i + 1], original[i + 2]));
+  }
+  const bridges = [];
+  for (const points of caps) {
+    if (points.length < 4) continue;
+    const hull = new ConvexHull().setFromPoints(points);
+    for (const { edge, normal } of hull.faces) {
+      if (normal.z < -0.35) continue;
+      const a = edge.tail().point.index,
+        b = edge.head().point.index,
+        c = edge.next.head().point.index;
+      if (!faces.has(faceId(a, b, c))) bridges.push(a, b, c);
+    }
+  }
+  if (bridges.length) geometry.setIndex([...geometry.index.array, ...bridges]);
+}
+export function toeUV(geometry, h, tips) {
+  const p = geometry.attributes.position;
+  const tex = new BufferAttribute(new Float32Array(p.count * 2), 2);
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > 0.09 * h) continue;
+    const side = Number(p.getX(i) < 0);
+    if (!Number.isFinite(tips[side])) continue;
+    const x = Math.abs(p.getX(i)) / h;
+    const d = (p.getZ(i) - tips[side]) / h + 0.029 + 0.14 * (x - 0.1);
+    tex.setXY(
+      i,
+      MathUtils.clamp(0.5 + d / 0.04, 0, 1),
+      MathUtils.clamp(x / 0.2, 0, 1),
+    );
+  }
+  return tex;
+}
+
+function toeBinding() {
+  const tile = document.createElement("canvas");
+  tile.width = 256;
+  tile.height = 1024;
+  const ctx = tile.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 256, 1024);
+  ctx.fillStyle = "#9e9e9e";
+  ctx.fillRect(120, 0, 16, 1024);
+  ctx.fillStyle = "#555555";
+  ctx.fillRect(125, 0, 4, 1024);
+  ctx.fillStyle = "#ededed";
+  for (let y = 0; y < 1024; y += 16) ctx.fillRect(130, y, 4, 10);
+  const texture = new CanvasTexture(tile);
+  texture.colorSpace = SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 export function dressSuit(hero, mesh, item, panels) {
   const g = mesh.geometry;
   const { skin, fabric } = panels;
@@ -162,6 +301,8 @@ export function dressSuit(hero, mesh, item, panels) {
     if (g.attributes[name]) cloth.setAttribute(name, g.attributes[name]);
   }
   cloth.setIndex(fabric);
+  const footed = item.feet !== "ankle";
+
   // Use the same cut topology in both passes. The skin depth occludes
   // hidden fabric on the far side, even during strong bends.
   g.setIndex(skin.concat(fabric));
@@ -183,7 +324,16 @@ export function dressSuit(hero, mesh, item, panels) {
       smooth(y, 0.345, 0.39) *
       (1 - smooth(y, 0.478, 0.521)) *
       (1 - smooth(x, 0.055 + 0.97 * (y - 0.38), 0.102 + 0.97 * (y - 0.38)));
-    lining[i] = arm[g.attributes.skinIndex.getX(i)] ? 0 : Math.max(brief, bust);
+    const uv = g.attributes.uv;
+    const cup =
+      uv &&
+      Math.abs(uv.getX(i) * 2048 - 779.33) < 187 &&
+      Math.abs(uv.getY(i) * 2048 - 619) < 72;
+    lining[i] = arm[g.attributes.skinIndex.getX(i)]
+      ? 0
+      : cup
+        ? 1
+        : Math.max(brief, bust);
     rgba.setXYZW(
       i,
       color?.getX(i) ?? 1,
@@ -192,9 +342,11 @@ export function dressSuit(hero, mesh, item, panels) {
       1,
     );
   }
+  if (footed) bindFeet(cloth, hero.height, lining);
   cloth.setAttribute("color", rgba);
   const material = new MeshPhysicalMaterial({
     name: "Liquid Gloss",
+    map: footed ? toeBinding() : null,
     metalness: 0.12,
     vertexColors: true,
     polygonOffset: true,
@@ -228,6 +380,7 @@ export function dressSuit(hero, mesh, item, panels) {
   suit.frustumCulled = false;
   suit.castShadow = suit.receiveShadow = true;
   mesh.parent.add(suit);
+  suit.userData.skinCount = skin.length;
   hero.suit = suit;
   updateSuit(hero, item);
 }
@@ -267,7 +420,30 @@ export function exportSuit(suit, skin, json, append) {
   // export. Translucent exports need the lining alpha and a sub-mm offset
   // because GLB has no polygon offset material setting.
   const attributes = { ...skin.attributes };
-  if (!m.transparent) json.accessors[skin.indices].count -= idx.length;
+  if (m.map) {
+    const uv = suit.geometry.attributes.uv;
+    attributes.TEXCOORD_0 =
+      json.accessors.push({
+        bufferView: append(new Uint8Array(uv.array.buffer)),
+        componentType: 5126,
+        count: uv.count,
+        type: "VEC2",
+      }) - 1;
+    const png = atob(m.map.image.toDataURL("image/png").split(",")[1]);
+    const source =
+      json.images.push({
+        name: "Toe binding",
+        mimeType: "image/png",
+        bufferView: append(Uint8Array.from(png, (c) => c.charCodeAt(0))),
+      }) - 1;
+    const sampler =
+      (json.samplers ??= []).push({ wrapS: 33071, wrapT: 33071 }) - 1;
+    json.materials[material].pbrMetallicRoughness.baseColorTexture = {
+      index: json.textures.push({ source, sampler }) - 1,
+    };
+  }
+  if (!m.transparent)
+    json.accessors[skin.indices].count = suit.userData.skinCount;
   else {
     const { position, normal, color } = suit.geometry.attributes;
     const points = position.clone(),

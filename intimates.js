@@ -29,6 +29,11 @@ export const textiles = [
   "Rib knit",
   "Diamond",
 ];
+export const suitChoices = {
+  cut: ["plunge", "strapless", "long sleeves"],
+  feet: ["footed", "ankle"],
+  bra: ["braless", "bra", "push-up"],
+};
 export const pieces = {};
 function group(slot, rows) {
   for (const [id, name, fabric, shade, opacity = 1, cut = {}] of rows)
@@ -247,7 +252,14 @@ group("body", [
     "Patent",
     "Garnet",
     1,
-    { suit: true, shine: 0.9, tension: 0.85 },
+    {
+      suit: true,
+      shine: 0.9,
+      tension: 0.85,
+      cut: "plunge",
+      feet: "footed",
+      bra: "braless",
+    },
   ],
   ["sleeve", "Long sleeve", "Lace", "Noir", 0.76, { sleeve: true }],
   ["halter", "Halter mesh", "Fishnet", "Garnet", 0.85, { halter: true }],
@@ -460,6 +472,20 @@ export function liquidSuit(data, params) {
   )
     return item;
 }
+// The suit uses a built-in support layer so no second cup mesh can
+// intersect its surface. Catalogue bras feed the same fit and motion scale.
+export function chestSupport(data, params) {
+  if (
+    data.layers?.topless ||
+    data.outfit === "no_clothing" ||
+    (params && params.top !== "bikini_top")
+  )
+    return 0;
+  const suit = liquidSuit(data, params);
+  if (suit) return suit.bra === "push-up" ? 1 : suit.bra === "bra" ? 0.46 : 0;
+  const bra = selection(data, "bra");
+  return bra ? 0.38 + 0.62 * (bra.support ?? bra.lift ?? 0) : 0;
+}
 export function nightie(data, params) {
   if (params.top !== "bikini_top" || params.bottom !== "bikini_bottom") return;
   const slip = selection(data, "slip");
@@ -513,6 +539,24 @@ export function fitIntimates(p, data) {
       number: heel.type * 16 + heel.height,
     };
   }
+  const support = chestSupport(data, p);
+  if (support) {
+    const size = Math.max(0, Math.min(1, p.breastSize ?? 0.5));
+    const strength = support * (0.24 + 0.76 * Math.sqrt(size));
+    const firmness = p.breastFirmness ?? 0.5;
+    const bra = selection(data, "bra");
+    const lift = Math.max(strength * 0.72, bra?.support ?? bra?.lift ?? 0);
+    p.breastFirmness = firmness + (1 - firmness) * lift;
+    const modifiers = (p.modifiers ??= {});
+    for (const [key, target] of [
+      ["breast/breast-trans", 0.47],
+      ["breast/breast-dist", -0.61],
+    ]) {
+      const original = modifiers[key] ?? 0;
+      modifiers[key] =
+        original + strength * target * (1 - Math.sign(target) * original);
+    }
+  }
   for (const [slot, id] of [
     ["bra", "bikini_top"],
     ["brief", "bikini_bottom"],
@@ -528,9 +572,6 @@ export function fitIntimates(p, data) {
       continue;
     }
     const lift = item.support ?? item.lift;
-    if (lift)
-      p.breastFirmness =
-        (p.breastFirmness ?? 0.5) + (1 - (p.breastFirmness ?? 0.5)) * lift;
     styles[id] = {
       number: 1 + Math.round((lift || 0) * 95),
       color: lining(item),

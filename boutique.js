@@ -7,6 +7,7 @@ import {
   heels,
   heelStyle,
   liquidSuit,
+  suitChoices,
   wear,
 } from "./intimates.js";
 import { equip } from "./wardrobe.js";
@@ -53,6 +54,7 @@ function colors(ui, parent, style, initial, title) {
 function select(ui, parent, name, items, style, field, initial) {
   const label = ui.el(parent, "label", name),
     menu = ui.el(label, "select");
+  menu.setAttribute("aria-label", name);
   for (const value of items)
     menu.add(new Option(value[0].toUpperCase() + value.slice(1), value));
   menu.value = style[field] ?? initial;
@@ -60,15 +62,12 @@ function select(ui, parent, name, items, style, field, initial) {
 }
 function suitOptions(ui, editor, finish, data) {
   const item = pieces.liquid;
-  select(
-    ui,
-    editor,
-    "Cut",
-    ["strapless", "long sleeves"],
-    finish,
-    "cut",
-    "strapless",
-  );
+  for (const [key, title] of [
+    ["cut", "Cut"],
+    ["bra", "Bust support"],
+    ["feet", "Feet"],
+  ])
+    select(ui, editor, title, suitChoices[key], finish, key, item[key]);
   ui.control(
     editor,
     finish,
@@ -83,7 +82,7 @@ function suitOptions(ui, editor, finish, data) {
   ui.el(
     editor,
     "p",
-    "The bust and brief stay lined. Adjust movement in Motion → Adjust by region → Chest.",
+    "The built-in bra lifts and gathers the bust. Push-up gives the most lift. The bust and brief stay lined.",
   );
   ui.button(editor, "Match stilettos", () =>
     ui.change(() => {

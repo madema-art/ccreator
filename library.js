@@ -1,7 +1,7 @@
 import { validPortrait } from "./portrait-panel.js";
 import { validGroom } from "./grooming.js";
 import { defaults as areolaDefaults } from "./areola.js";
-import { pieces, textiles, heels } from "./intimates.js";
+import { pieces, textiles, heels, suitChoices } from "./intimates.js";
 export const preset = (data, title) => ({
   format: "forma",
   version: 2,
@@ -157,8 +157,8 @@ export function unpack(file, base) {
         if (
           !(key === "color" || key === "trim"
             ? hex(v)
-            : key === "cut" && id === "liquid"
-              ? ["strapless", "long sleeves"].includes(v)
+            : id === "liquid" && Object.hasOwn(suitChoices, key)
+              ? suitChoices[key].includes(v)
               : key === "fabric"
                 ? textiles.includes(v)
                 : (["opacity", "support"].includes(key) ||

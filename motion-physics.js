@@ -203,15 +203,22 @@ export function simulation(data, options, mode) {
   const springs = regions.map(([name, hz, response, travel]) => {
     // Unsupportive stretch fabric moves with the chest. Keep strength and
     // per-region controls in the normal signal path, including a zero setting.
+    const support = name === "Chest" ? (data.chestSupport ?? 0) : 0;
     const loose =
       name === "Chest" && data.freeChest
-        ? 0.7 + 0.3 * MathUtils.clamp(data.breastSize ?? 0.5, 0, 1)
+        ? (1 - support) *
+          (0.7 + 0.3 * MathUtils.clamp(data.breastSize ?? 0.5, 0, 1))
         : 0;
     return {
       name,
-      omega: 2 * Math.PI * hz * (1.13 - 0.27 * mass) * (1 - 0.18 * loose),
-      response,
-      limit: height * travel * (1 + 0.4 * loose),
+      omega:
+        2 *
+        Math.PI *
+        hz *
+        (1.13 - 0.27 * mass) *
+        (1 - 0.18 * loose + 0.21 * support),
+      response: response * (1 - 0.44 * support),
+      limit: height * travel * (1 + 0.4 * loose - 0.42 * support),
       offset: new Vector3(),
       velocity: new Vector3(),
       output: new Vector3(),
