@@ -4052,3 +4052,118 @@ test("brow spacing tapers at the temples on preset mesh and painted strands", ()
     assert(wide[0][0] - natural[0][0] > wide.at(-1)[0] - natural.at(-1)[0]);
   }
 });
+
+test("Blush nightie and Vintage pantyhose keep regular skin in either order and across save/load", () => {
+  const base = {
+    ...initial,
+    weight: 1.73,
+    outfit: "none",
+    layers: {},
+    shoes: "heels",
+  };
+  for (const ids of [
+    ["vintage", "blushNightie"],
+    ["blushNightie", "vintage"],
+  ]) {
+    const d = structuredClone(base);
+    for (const id of ids) wear(d, [id]);
+    assert.deepEqual(d.layers.lingerie, {
+      slip: "blushNightie",
+      hose: "vintage",
+    });
+    const saved = unpack(preset(d, "Paired"), base).data;
+    const fit = () => basicFit(saved, buildParams(saved, catalog));
+    assert(
+      fit().stockings && fit().removeTop && fit().removeBottom && !fit().matte,
+    );
+    const material = {
+      name: "Skin",
+      normalTexture: { index: 1 },
+      pbrMetallicRoughness: { metallicRoughnessTexture: { index: 2 } },
+    };
+    const json = {
+      materials: [structuredClone(material), { name: "Bikini top" }],
+      meshes: [],
+    };
+    exportMatte(json, fit());
+    assert.deepEqual(json.materials, [material]);
+    saved.layers.hideslip = true;
+    assert(fit().matte);
+    delete saved.layers.hideslip;
+    saved.layers.solo = "slip";
+    assert(fit().matte);
+    delete saved.layers.solo;
+    saved.layers.finishes = { blushNightie: { opacity: 0 } };
+    assert(fit().matte);
+    saved.layers.finishes.blushNightie.opacity = 0.8;
+    assert(!fit().matte);
+    saved.layers.finishes.vintage = { gussetOpacity: 0 };
+    assert(fit().matte);
+    wear(saved, ["softcup", "hip"]);
+    saved.layers.finishes.softcup = { opacity: 0.42 };
+    assert.equal(fit().braOpacity, 0.42);
+    assert(!fit().matte);
+  }
+});
+
+test("Knees up anchors a low abdominal fold during playback and restores the original influences", () => {
+  const { hero, body } = fittedHero(1.7);
+  const g = body.geometry,
+    h = hero.height;
+  const { position, skinIndex, skinWeight } = g.attributes;
+  position.setXYZ(0, 0, 0.401 * h, 0.288 * h);
+  hero.apron = { apronFit: 0.95 };
+  const view = poseModel(
+    hero,
+    poses.find((p) => p.id === "back"),
+    { weight: 1.7, stance: 0.8 },
+  );
+  const at = () =>
+    hero.scene.getObjectByName("LeftHand").getWorldPosition(new Vector3());
+  assert.equal(g.attributes.contactWeights.getX(0), 0);
+  assert.equal(g.attributes.contactWeights.getX(4), 1);
+  const before = at();
+  view.animate(0, 100, 115, 0.31);
+  assert(at().distanceTo(before) > 0.001);
+  assert.equal(g.attributes.contactWeights.getX(0), 0);
+  view.reset();
+  assert.equal(g.attributes.skinIndex, skinIndex);
+  assert.equal(g.attributes.skinWeight, skinWeight);
+  assert.equal(g.attributes.contactWeights, undefined);
+});
+
+import { hemContact } from "./motion-surface.js";
+test("Nightie tracks the two moving knees in skirt space independently of world rotation", () => {
+  const { hero } = fittedHero(1.5),
+    h = hero.height;
+  const skirt = new Mesh(new BufferGeometry());
+  skirt.geometry.setAttribute(
+    "position",
+    new Float32BufferAttribute([-0.2, 0.4, -0.1, 0.2, 0.6, 0.1], 3),
+  );
+  skirt.morphTargetDictionary = { lap: 1 };
+  skirt.morphTargetInfluences = [0, 0.27];
+  hero.scene.add(skirt);
+  hero.scene.rotation.x = 1.27;
+  hero.scene.position.set(0.9, 1, 0.2);
+  const contact = motionContact(hero),
+    cloth = hemContact(skirt, h);
+  contact.update({ offsets: [] });
+  cloth.update(contact.uniforms);
+  const { hemKnee, hemRange } = cloth.uniforms;
+  assert.equal(hemRange.value.z, 0.27);
+  for (const [i, side] of ["Right", "Left"].entries()) {
+    const knee = hero.scene
+      .getObjectByName(side + "Leg")
+      .getWorldPosition(new Vector3());
+    const local = skirt.worldToLocal(knee).divideScalar(h);
+    assert(local.distanceTo(new Vector3().copy(hemKnee.value[i])) < 1e-6);
+    assert(hemKnee.value[i].w > 0);
+  }
+  const original = hemKnee.value.map((p) => p.clone());
+  hero.scene.getObjectByName("RightUpLeg").rotation.z += 0.32;
+  contact.update({ offsets: [] });
+  cloth.update(contact.uniforms);
+  assert(!hemKnee.value[0].equals(original[0]));
+  assert(hemKnee.value[1].equals(original[1]));
+});

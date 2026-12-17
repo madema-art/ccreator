@@ -222,6 +222,46 @@ uniform float poleRadius;
 uniform vec3 poleFacing,pelvisUp,pelvisAcross;
 uniform vec4 torsoContact;
 
+// Each opposing surface gets one side of a common compression plane.
+// Evaluate along the tapered limb at the vertex, not just at the joint.
+// A thigh pushing up against the abdomen and the abdomen pushing back
+// therefore agree on where to meet, even when one is much larger.
+vec4 sectionAt(int i,vec3 p) {
+  vec4 a=capsuleA[i],b=capsuleB[i];
+  vec3 axis=b.xyz-a.xyz;
+  return mix(a,b,clamp(dot(p-a.xyz,axis)/max(1.e-8,dot(axis,axis)),0.,1.));
+}
+void shareContact(inout vec3 p, inout vec3 n, vec4 a, vec4 b, float owner){
+  if(abs(owner)<.01)return;
+  vec3 delta=b.xyz-a.xyz;
+  float span=length(delta), sum=a.w+b.w, r=min(a.w,b.w);
+  if(span>sum+.15*r || span<.0001)return;
+  vec3 axis=delta/span;
+  // Smaller parts yield proportionally less. Fade through the ends
+  // of the contact patch and near connected joints.
+  vec3 middle=mix(a.xyz,b.xyz,a.w/sum);
+  float d=dot(p-middle,axis);
+  vec3 radial=p-middle-d*axis;
+  float u=length(radial)/r;
+  float load=smoothstep(-.13,.085,(sum-span)/r)*
+             smoothstep(.17,.55,span/sum)*abs(owner);
+  float patchWeight=load*(1.-smoothstep(.46,1.28,u))*
+                 (1.-smoothstep(.48,1.12,abs(d)/r));
+  if(patchWeight<=0.)return;
+  vec3 toward=sign(owner)*axis;
+  float intrusion=d*sign(owner);
+  // Smooth positive part keeps a small amount of thickness at contact.
+  float push=.5*(intrusion+sqrt(intrusion*intrusion+.000625*r*r));
+  float dent=patchWeight*min(.57*r,push);
+  p-=toward*dent;
+  // Move displaced volume out along the rim. The response vanishes
+  // into the same untouched surface on either side of the joint.
+  float rim=smoothstep(.12,.78,u)*(1.-smoothstep(.8,1.35,u));
+  p+=radial*(.21+.24*compliance)*rim*(dent/r+.045*patchWeight);
+  float face=smoothstep(-.16,.55,dot(n,toward));
+  n=mix(n,toward,.76*face*patchWeight*smoothstep(-.19,.04,intrusion/r));
+}
+
 vec3 poseContact(vec3 p, inout vec3 n) {
   vec4 w=contactWeights;
   float trunk=clamp(1.-dot(w,vec4(1.)),0.,1.);
@@ -366,6 +406,25 @@ vec3 poseContact(vec3 p, inout vec3 n) {
   }
   p+=correction/max(1.,total);
   n+=flatten/max(1.,total);
+  // Resolve the active pairs after inertia, hinge rounding and the
+  // broad collision pass. Ignore the sockets where surfaces are joined.
+  float bellyZone=trunk*smoothstep(.40,.52,bindPoint.y);
+  float legZone=1.-smoothstep(.405,.49,bindPoint.y);
+  float shoulder=1.-smoothstep(.69,.795,bindPoint.y);
+  vec4 abdomen=sectionAt(9,p);
+  for(int side=0;side<2;side++){
+    float leg=w[side]*legZone;
+    float arm=w[side+2];
+    vec4 thigh=sectionAt(side*2,p);
+    float folded=smoothstep(.12,.56,bendIn[side+4].w);
+    shareContact(p,n,thigh,abdomen,folded*(leg-bellyZone));
+    if(arm+leg+trunk<.01)continue;
+    vec4 forearm=sectionAt(5+side*2,p);
+    shareContact(p,n,forearm,thigh,arm-leg);
+    shareContact(p,n,forearm,abdomen,arm-trunk);
+    shareContact(p,n,sectionAt(4+side*2,p),sectionAt(10,p),shoulder*(arm-trunk));
+  }
+  shareContact(p,n,sectionAt(0,p),sectionAt(2,p),legZone*(w.x-w.y));
   // Resolve remaining shallow pole and floor contacts last. Preserve a
   // small separation through the contact layer for fitted garments.
   if(poleRadius>0.){

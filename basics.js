@@ -1,4 +1,4 @@
-import { liquidSuit, pieces, selection } from "./intimates.js";
+import { liquidSuit, nightie, pieces, selection } from "./intimates.js";
 import { looks, noClothing, outfitParts } from "./wardrobe.js";
 
 export const baseStyle = {
@@ -83,6 +83,16 @@ export function basicFit(settings, params) {
   const soloBottom = overlay && params.bottom === "bikini_bottom" && !brief;
   const removeTop =
     !!suit || soloTop || bare || !!settings.layers?.topless || !!upper;
+  // The sewn bodice and the stockings are a complete outfit even
+  // without Ara's template cups. Check the effective visible panels so
+  // hidden layers or a removed lining don't count as coverage.
+  const slip = stockings && nightie(settings, params);
+  const lined =
+    slip &&
+    slip.opacity >= pieces.blushNightie.opacity &&
+    hose.opacity > 0 &&
+    (brief?.opacity === 1 ||
+      hose.gussetOpacity >= pieces.vintage.gussetOpacity);
   const sheer =
     upper?.opacity < 1 ||
     lower?.opacity < 1 ||
@@ -100,6 +110,9 @@ export function basicFit(settings, params) {
     // A pair of stockings isn't a request to replace the skin under a
     // complete outfit. Exposed previews keep their diffuse art direction.
     stockings,
-    matte: bare || (soloTop && !suit) || !!settings.layers?.topless || sheer,
+    matte:
+      bare ||
+      !!settings.layers?.topless ||
+      (!lined && ((soloTop && !suit) || sheer)),
   };
 }

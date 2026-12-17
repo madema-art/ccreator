@@ -5,7 +5,15 @@ import {
   contactWeights,
   anchorApron,
 } from "./motion-contact.js";
-import { MeshDepthMaterial, RGBADepthPacking, Vector3, Vector2 } from "three";
+import {
+  MeshDepthMaterial,
+  RGBADepthPacking,
+  Vector3,
+  Vector2,
+  Vector4,
+  Matrix4,
+  Box3,
+} from "three";
 
 // Evaluate the same continuous displacement on skin, clothes and trims in
 // bind space before skinning. A smooth falloff pins the neck, joints and feet.
@@ -17,6 +25,45 @@ uniform vec2 apronDrape;
 float band(float y, float a, float b, float c, float d) {
   return smoothstep(a,b,y)*(1.-smoothstep(c,d,y));
 }
+#ifdef FORMA_NIGHTIE
+uniform vec4 hemJoint[2], hemKnee[2];
+uniform vec4 hemRange;
+// The loose skirt is attached to the spine. Test each panel in its
+// own local frame so rolling onto the back cannot reverse the lift.
+// Gather the side over the rising thigh instead of stretching a tube
+// across both knees. The waistband and rear seam remain anchored.
+vec3 gatherHem(vec3 q){
+  float fall=clamp((hemRange.x-q.y)/hemRange.y,0.,1.);
+  vec2 dir=normalize(q.xz);
+  float lift=0., gather=0.;
+  for(int i=0;i<2;i++){
+    vec3 hip=hemJoint[i].xyz;
+    vec3 axis=hemKnee[i].xyz-hip;
+    float reach=length(axis.xz);
+    float flex=smoothstep(-.87,-.04,axis.y/max(length(axis),.001));
+    vec2 ray=axis.xz/max(.001,reach);
+    // Follow a whole column of fabric rather than bending each
+    // pleat in opposite directions where the thigh crosses a ring.
+    vec2 local=dir*hemRange.w-hip.xz;
+    float along=dot(local,ray);
+    float t=clamp(along/max(.001,reach),0.,1.);
+    float r=mix(hemJoint[i].w,hemKnee[i].w,t);
+    float gap=length(local-t*axis.xz);
+    float overlap=(1.-smoothstep(.67,2.28,gap/r))*smoothstep(-.024,.046,along);
+    float crest=hip.y+t*axis.y+r;
+    float rise=clamp((crest-hemRange.x+hemRange.y)/hemRange.y,0.,.88);
+    lift=max(lift,rise*overlap*flex);
+    gather+=rise*flex*smoothstep(-.2,.8,ray.y);
+  }
+  // Draw the adjoining fabric up too. Under deep flexion the hem
+  // bunches against the waist instead of fanning out over the knees.
+  float front=gather*(.12+.17*smoothstep(-.86,.83,dir.y));
+  float fold=(lift+(1.-lift)*front)*fall*(1.-hemRange.z);
+  float side=abs(dir.x);
+  float tuck=smoothstep(.30,.86,lift)*(1.-hemRange.z);
+  return vec3((.003-.049*tuck)*dir.x,hemRange.y*(1.-.063*side),(.018-.04*tuck)*dir.y)*fold;
+}
+#endif
 vec3 tissueOffset(vec3 p) {
   vec3 q=p/bodyHeight;
   float y=q.y, x=abs(q.x);
@@ -52,20 +99,26 @@ vec3 tissueOffset(vec3 p) {
     shift.y-=bodyHeight*apronDrape.x*lip*(1.-smoothstep(.405,.62,y));
     shift.z-=bodyHeight*apronDrape.y*lip*(1.-smoothstep(.389,.486,y));
   }
+  #ifdef FORMA_NIGHTIE
+    shift+=bodyHeight*gatherHem(q);
+  #endif
   return shift;
 }
 `;
 
-function patch(material, uniforms) {
+function patch(material, uniforms, hem) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey,
     original = key.call(material);
   const contact = !!uniforms.capsuleA;
   material.customProgramCacheKey = () =>
-    original + (contact ? "-forma-contact" : "-forma-motion");
+    original +
+    (hem ? "-drape" : "") +
+    (contact ? "-forma-contact" : "-forma-motion");
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
+    if (hem) Object.assign(shader.uniforms, hem.uniforms);
     if (contact) {
       // The depth pass normally skips normals when displacement maps are
       // absent. Contact redistribution uses the skinned surface normal too.
@@ -82,6 +135,7 @@ function patch(material, uniforms) {
         );
     }
     shader.vertexShader =
+      (hem ? "#define FORMA_NIGHTIE\n" : "") +
       field +
       shader.vertexShader
         .replace(
@@ -113,6 +167,45 @@ function patch(material, uniforms) {
   };
 }
 
+// Supply the two independently moving thighs in the coordinates of
+// the skirt. Keep the original mesh and bind-pose export untouched.
+export function hemContact(mesh, h) {
+  const lap = mesh?.morphTargetDictionary?.lap;
+  if (lap === undefined || !mesh.geometry.attributes.position) return;
+  const g = mesh.geometry;
+  // Use the neutral waistband. The lap target rises above it in a squat.
+  const box = new Box3().setFromBufferAttribute(g.attributes.position);
+  const bounds = new Vector4(
+    box.max.y / h,
+    (box.max.y - box.min.y) / h,
+    0,
+    (box.max.x - box.min.x) / (2 * h),
+  );
+  const pair = () => ({ value: [new Vector4(), new Vector4()] });
+  const uniforms = {
+    hemRange: { value: bounds },
+    hemJoint: pair(),
+    hemKnee: pair(),
+  };
+  const inverse = new Matrix4(),
+    local = new Vector3();
+  function write(dst, src) {
+    local.set(src.x, src.y, src.z).applyMatrix4(inverse).divideScalar(h);
+    dst.set(local.x, local.y, local.z, src.w / h);
+  }
+  return {
+    uniforms,
+    update({ bendAt, capsuleB }) {
+      inverse.copy(mesh.matrixWorld).invert();
+      bounds.z = mesh.morphTargetInfluences[lap];
+      for (let i = 0; i < 2; i++) {
+        write(uniforms.hemJoint.value[i], bendAt.value[i + 4]);
+        write(uniforms.hemKnee.value[i], capsuleB.value[2 * i]);
+      }
+    },
+  };
+}
+
 // Depth and color passes must agree, including the existing pore normal shader.
 export function motionSurface(hero, offsets, { anchor = true } = {}) {
   const contact = motionContact(hero);
@@ -123,6 +216,7 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
     seatSplit: { value: new Vector3() },
     apronDrape: { value: new Vector2() },
   };
+  const hem = contact && hemContact(hero.drape, hero.height);
   const materials = new Set(),
     restore = [];
   hero.scene.traverse((mesh) => {
@@ -142,15 +236,16 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
         restore.push(() => geo.deleteAttribute("contactWeights"));
       }
     }
+    const skirt = mesh === hero.drape && hem;
     for (const material of [mesh.material].flat()) {
       if (materials.has(material)) continue;
       materials.add(material);
-      restore.push(patch(material, uniforms));
+      restore.push(patch(material, uniforms, skirt));
     }
     if (mesh.castShadow) {
       const previous = mesh.customDepthMaterial;
       const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
-      patch(depth, uniforms);
+      patch(depth, uniforms, skirt);
       mesh.customDepthMaterial = depth;
       restore.push(() => {
         mesh.customDepthMaterial = previous;
@@ -161,6 +256,7 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
   return {
     setMotion(state) {
       contact?.update(state);
+      hem?.update(uniforms);
       uniforms.inertia.value = state.offsets;
       uniforms.seatSplit.value = state.split;
       uniforms.apronDrape.value

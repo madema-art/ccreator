@@ -1,6 +1,7 @@
 import { Vector2, Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { motionSurface } from "./motion-surface.js";
 import { simulation, defaults as springDefaults } from "./motion-physics.js";
+import { clearLimbs, contactProfile } from "./contact-profile.js";
 import { motionRig } from "./motion-rig.js";
 
 const v = (...a) => new Vector3(...a);
@@ -42,7 +43,7 @@ export function poseDrive(id, height, time, out) {
     .multiplyScalar(height);
 }
 
-function recline({ rig, h, size, stance, move }) {
+function recline({ rig, h, size, stance, move, fit }) {
   const rock = move.x / (0.013 * h),
     curl = move.y / h;
   const [hips, chest] = torso(
@@ -69,10 +70,25 @@ function recline({ rig, h, size, stance, move }) {
       hips,
       turn(-1.04, s * 0.25),
     );
-    const grip = pos(leg.b)
-      .lerp(pos(leg.c), 0.18)
-      .addScaledVector(v(s * (0.046 + 0.036 * size), 0.032, -0.034), h);
-    rig.arms[i].solve(grip, v(s, -0.6, -0.24), chest);
+  });
+  // A swivel about the ankle can shift a knee several centimetres.
+  // Resolve it before targeting the hands, including during the rock.
+  clearLimbs(fit, h, null, { region: "legs" });
+  rig.legs.forEach((leg, i) => {
+    const s = leg.sign;
+    // Place the wrist outside the measured knee. The wrist target has to
+    // be reachable or IK straightens the elbow and buries the fingers.
+    const knee = pos(leg.b);
+    const arm = rig.arms[i];
+    const radius = fit
+      ? 0.42 * fit.radii[2 * i] + 0.48 * fit.radii[2 * i + 1]
+      : h * (0.04 + 0.023 * size);
+    const reach = pos(arm.a).sub(knee).normalize();
+    const outer = v(s, 0.38, -0.24).normalize();
+    const grip = knee.clone().addScaledVector(outer, radius + 0.003 * h);
+    const excess = grip.distanceTo(pos(arm.a)) - 0.98 * (arm.l + arm.r);
+    grip.addScaledVector(reach, Math.max(0, excess) + 0.002 * h);
+    arm.solve(grip, v(s, -0.6, -0.24), chest);
     rig.arms[i].grip?.point(v(-0.36 * s, 0.22, 1), v(-s, 1, -0.25));
   });
 }
@@ -247,7 +263,10 @@ export function poseModel(hero, pose, data) {
   const rig = motionRig(hero, true);
   const size = MathUtils.smoothstep(data.weight ?? 0.5, 0.58, 1.85);
   const offsets = Array.from({ length: 8 }, () => v());
-  const surface = motionSurface(hero, offsets, { anchor: false });
+  const fit = contactProfile(hero);
+  const surface = motionSurface(hero, offsets, {
+    anchor: !!hero.apron?.apronFit,
+  });
   const reset = () => {
     surface.dispose();
     rig.reset();
@@ -280,9 +299,20 @@ export function poseModel(hero, pose, data) {
       size,
       stance,
       move: physics.root,
+      fit,
       anchors: [],
     };
-    pose.apply(ctx);
+    function place() {
+      pose.apply(ctx);
+      // Keep the authored wrists and ankles fixed while elbows and
+      // knees swivel away from the torso, including on animated frames.
+      clearLimbs(fit, h, null, {
+        pinHands: true,
+        // In tabletop the knees are planted. In recline they were solved first.
+        region: pose.id === "back" || pose.id === "four" ? "arms" : "all",
+      });
+    }
+    place();
     scene.updateMatrixWorld(true);
     // Resolve normals and cloth offsets across the spread hip joints.
     scene.traverse((mesh) => mesh.skeleton?.update());
@@ -362,7 +392,7 @@ export function poseModel(hero, pose, data) {
       physics.advance(dt);
       scene.position.copy(origin);
       rest.forEach(([bone, q]) => bone.quaternion.copy(q));
-      pose.apply(ctx);
+      place();
       scene.position.y -= floor;
       scene.updateMatrixWorld(true);
       surface.setMotion(physics);

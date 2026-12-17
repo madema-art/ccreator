@@ -215,7 +215,8 @@ export async function bodyHair(hero, settings) {
           hip,
           cup: top && attr(top.indices),
         });
-      if (fit.removeTop || fit.matte) applyMatte(hero, fit);
+      if (fit.removeTop || fit.matte || fit.braOpacity < 1)
+        applyMatte(hero, fit);
       if (fit.upper && fit.upper.opacity > 0) fitCups(hero, fit.upper);
     };
     for (let i = 0; i < idx.length; i += 3) {
@@ -400,7 +401,11 @@ export async function bake(hero) {
     );
   }
   const sourceAtlas = json.bufferViews[image.bufferView];
-  if (hero.atlas.fit.removeTop || hero.atlas.fit.matte)
+  if (
+    hero.atlas.fit.removeTop ||
+    hero.atlas.fit.matte ||
+    hero.atlas.fit.braOpacity < 1
+  )
     exportMatte(json, hero.atlas.fit);
   if (hero.atlas.fitted) removeExportPanels(json);
   image.bufferView = append(png);

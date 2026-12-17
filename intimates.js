@@ -445,9 +445,14 @@ export function wear(data, ids, replace = false) {
     if (slot === "bra") delete l.hidetop;
     if (slot === "brief") delete l.hidebottom;
     if (pieces[id].pantyhose) {
-      // Start with a single layer. Keep shoes, accessories and saved dyes.
+      // Adding hosiery under a visible nightie must work in either order.
+      // A standalone pair still starts with no other base layers.
+      const underSlip = selection(data, "slip")?.nightie && !l.topless;
       data.outfit = "none";
-      for (const k of Object.keys(chosen)) delete chosen[k];
+      for (const k of Object.keys(chosen)) {
+        if (underSlip && ["slip", "bra", "brief"].includes(k)) continue;
+        delete chosen[k];
+      }
       for (const k of [
         "top",
         "bottom",

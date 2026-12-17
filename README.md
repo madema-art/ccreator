@@ -130,9 +130,11 @@ Choose **Topless** in **Clothing → Looks → Base layers** or **Body → Breas
 
 **Clothing → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. Color, trim, fabric and transparency are editable. The embroidery and panels fade with the fabric. The lace hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
 
+Pair **Blush nightie** with **Vintage pantyhose** in either order. The default combination keeps the regular studio skin material without requiring a bra or briefs. A hidden nightie, chiffon sheerer than the original lining or a reduced gusset without briefs can still use the stylized preview.
+
 ### Vintage pantyhose
 
-Choose **Clothing → Looks → Vintage pantyhose** or search for **pantyhose** with **Ctrl+K**. These high-waisted nylons start in nude beige with a reinforced top, waistband and toes. Selecting the look clears the other garments and keeps the shoes. The stocking weave and studio shadows remain active. A bra or covering top keeps the regular clothed skin material. A topless preview retains a stylized diffuse finish.
+Choose **Clothing → Looks → Vintage pantyhose** or search for **pantyhose** with **Ctrl+K**. These high-waisted nylons start in nude beige with a reinforced top, waistband and toes. Selecting the look keeps shoes and an active Blush nightie. On its own it clears other garments. The stocking weave and studio shadows remain active. A bra or covering top keeps the regular clothed skin material. A topless preview retains a stylized diffuse finish.
 
 Use the color wheel and **Pantyhose transparency** for the main fabric. **Gusset color** and **Gusset transparency** affect just the insert. At 0 the fabric is opaque and at 100 it is clear. **Add bra** and **Add briefs** work independently. Pick other styles under **Lingerie → Bras** or **Briefs**. The briefs sit underneath the hosiery. The same fabric controls are available in **Lingerie → Stockings**.
 
@@ -205,7 +207,9 @@ Open **Motion → Pole** and select a group. Each card shows the current charact
 - Turn off **Rotate around pole** to study limb motion from a fixed side. Drag in the viewport to orbit, scroll to zoom and use **Fit character** to reset the view.
 - Playback speed and regional physics sliders apply to the new loops. **Done** or **Esc** restores the original stance and camera. The pole, pose and motion are preview-only. The saved character and GLB keep their original pose.
 
-### Body contact in Motion and Disco
+### Body contact in Poses, Motion and Disco
+
+Studio poses use the same joint clearance and surface compression during playback and while paused. Knees up places the hands after positioning the knees. The nightie gathers independently above each raised thigh. These are real-time approximations based on the character’s measurements. Very deep bends and overlapping layers can still intersect.
 
 Contact is automatic. Try **Fireman spin** or **Basic climb** to check the feet against the pole, **Chair spin** for leg separation and **Side lunge** for knee and hip folds. Pause and drag the timeline to check a pose, then orbit the camera. Switching characters recalculates the fit. There are no extra setup steps or changes to saved characters.
 

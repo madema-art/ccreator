@@ -248,7 +248,12 @@ export function poleClearance(fit, translation, hip, h) {
 // response. A planted limb can swivel about the line through its endpoints,
 // leaving the hand/sole transform intact. A free limb can swing at the socket.
 // Always start from the authored pose so seeking/looping needs no history.
-export function clearLimbs(fit, h, pose) {
+export function clearLimbs(
+  fit,
+  h,
+  pose,
+  { pinHands = false, region = "all" } = {},
+) {
   if (!fit) return;
   const { limbs, radii, core } = fit;
   const bodies = core.map(({ bone, left, right, radius }) => {
@@ -282,11 +287,13 @@ export function clearLimbs(fit, h, pose) {
     for (let i = 0; i < 4; i++)
       limbs[i].forEach((bone, j) => bone.getWorldPosition(points[i][j]));
     for (let i = 0; i < 4; i++) {
+      if ((i < 2 && region === "arms") || (i >= 2 && region === "legs"))
+        continue;
       if (i < 2 && pose?.legs[i].hook) continue;
       const pinned =
         i < 2
           ? !pose || !pose.legs[i].thigh
-          : typeof pose?.arms[i - 2] === "number";
+          : pinHands || typeof pose?.arms[i - 2] === "number";
       const [start, , end] = points[i];
       torque.setScalar(0);
       for (let j = 0; j < 2; j++) {
@@ -306,7 +313,7 @@ export function clearLimbs(fit, h, pose) {
               );
           }
           for (let k = 0; k < 4; k++) {
-            if (k === i) continue;
+            if (k === i || (region === "legs" && k >= 2)) continue;
             for (let n = 0; n < 2; n++)
               repel(
                 points[k][n],
