@@ -217,18 +217,23 @@ export function simulation(data, options, mode) {
         hz *
         (1.13 - 0.27 * mass) *
         (1 - 0.18 * loose + 0.21 * support),
-      response: response * (1 - 0.44 * support),
+      response:
+        response *
+        (1 - 0.44 * support) *
+        (name === "Belly" ? 1 + ((data.bellySize ?? 0.5) - 0.5) * 0.85 : 1),
       limit: height * travel * (1 + 0.4 * loose - 0.42 * support),
       offset: new Vector3(),
       velocity: new Vector3(),
       output: new Vector3(),
     };
   });
-  const clip = clips[mode];
+  const driver = typeof mode === "function" ? mode : null;
+  const clip = driver ? null : clips[mode];
   const build = MathUtils.smoothstep(weight, 0.72, 1.8);
   const yAxis = new Vector3(0, 1, 0);
   let sample;
   function at(time, target) {
+    if (driver) return driver(time, target);
     sample = sequence(mode, time / clip.duration, build);
     target
       .fromArray(sample.hip)
@@ -240,7 +245,7 @@ export function simulation(data, options, mode) {
     at(time, root);
     velocity.subVectors(root, previous).multiplyScalar(1 / step);
   }
-  if (clip) prime(0);
+  if (clip || driver) prime(0);
   let elapsed = 0,
     tick = 0,
     air = 0;
@@ -252,22 +257,28 @@ export function simulation(data, options, mode) {
     get sample() {
       return sample;
     },
+    get time() {
+      return tick * step;
+    },
     get phase() {
       return clip ? ((tick * step) / clip.duration) % 1 : 0;
     },
     seek(fraction) {
-      if (!clip) return;
+      if (!clip && !driver) return;
       // Integrate a short pre-roll, so the paused secondary motion at a
       // frame is independent of the direction of the previous seek.
-      const target = Math.round((fraction * clip.duration) / step);
-      tick = target - 120;
+      const target = Math.round((fraction * (clip?.duration ?? 1)) / step);
+      // A pose starts at rest, so an early edit must not add motion
+      // from the part of a loop before playback started.
+      const steps = driver ? Math.min(target, 360) : 120;
+      tick = target - steps;
       elapsed = tick * step;
       prime(elapsed);
       for (const spring of springs) {
         spring.velocity.setScalar(0);
         spring.offset.setScalar(0);
       }
-      this.advance((120 * step * 100) / options.speed);
+      this.advance((steps * step * 100) / options.speed);
     },
     get impact() {
       return impact;
@@ -299,7 +310,7 @@ export function simulation(data, options, mode) {
             (100 * (options.depth / 100 - pose.depth) - 20 * pose.depthSpeed);
           pose.depth += step * pose.depthSpeed;
           dance(time, height, stance, root, pose);
-        } else if (clip) at(time, root);
+        } else if (clip || driver) at(time, root);
         else air = drive(mode, time, height, stance, root);
         delta.subVectors(root, previous).multiplyScalar(1 / step);
         acceleration.subVectors(delta, velocity).multiplyScalar(1 / step);

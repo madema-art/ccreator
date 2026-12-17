@@ -160,6 +160,7 @@ export function viewport({
     if (!hit) return fit();
     const key = identify(hit);
     if (key) select(key);
+    if (current().studioPose) return;
     const dir = camera.position.clone().sub(orbit.target);
     const h = current().height;
     const head = hit.point.y > h + current().scene.position.y - 0.27;
@@ -171,6 +172,7 @@ export function viewport({
   let pending;
   function refresh(oldHeight) {
     const h = current().height;
+    if (oldHeight && current().studioPose) return render();
     if (!oldHeight && pending) return refresh.focus(pending);
     if (!oldHeight) {
       frame(

@@ -94,6 +94,8 @@ export function motionContact(hero) {
   const { limbs, radii, core, rig } = fit;
   const front = [new Vector3(), new Vector3()];
   const uniforms = {
+    palmAt: vectors(2),
+    compliance: { value: hero.compliance ?? 0.5 },
     capsuleA: vectors(12),
     capsuleB: vectors(12),
     bendAt: vectors(7),
@@ -154,6 +156,19 @@ export function motionContact(hero) {
           b.copy(a);
           at(a, rig.Spine2);
           fold(4 + i, upper);
+        } else {
+          const knuckle = rig[end.name + "Middle1"];
+          if (knuckle) at(first, knuckle).lerp(c, 0.34);
+          else first.lerpVectors(b, c, 1.18);
+          point(
+            uniforms.palmAt.value[i - 2],
+            first,
+            MathUtils.clamp(
+              0.76 * lower,
+              0.018 * hero.height,
+              0.029 * hero.height,
+            ),
+          );
         }
       });
       at(a, rig.Hips);
@@ -199,6 +214,8 @@ export function motionContact(hero) {
 export const contactField = `
 #ifdef USE_SKINNING
 attribute vec4 contactWeights;
+uniform vec4 palmAt[2];
+uniform float compliance;
 uniform vec4 capsuleA[12], capsuleB[12];
 uniform vec4 bendAt[7], bendIn[7], bendAlong[7];
 uniform float poleRadius;
@@ -325,12 +342,27 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     vec3 normal=d/max(.0001,dist);
     float depth=1.-dist/radius;
     float response=weight*smoothstep(-.2,.12,depth);
-    float squeeze=min(.58*max(depth,0.),.20);
+    // Yield progressively as tissue compresses. Spread the displacement
+    // along the limb instead of capping the dent at a hard threshold.
+    float squeeze=.35*(1.-exp(-max(depth,0.)*2.65))*mix(1.,.83,compliance);
     // Use the same position field on both sides of a split UV/normal seam.
     vec3 sideways=axis*(.5-u)/max(length(axis),.0001);
-    correction+=response*radius*(normal*squeeze-.052*sideways);
+    correction+=response*radius*(normal*squeeze-(.04+.105*compliance)*sideways*smoothstep(-.18,.24,depth));
     flatten-=normal*response*smoothstep(.0,.23,depth)*.72;
     total+=response;
+  }
+  // The wrist capsules stop before the palm. Add pressure under each
+  // hand, excluding its own arm and attenuating around the boundary.
+  for(int j=0;j<2;j++){
+    vec4 palm=palmAt[j];
+    vec3 d=p-palm.xyz;
+    float dist=length(d);
+    float r=dist/max(.0001,palm.w);
+    float press=(1.-smoothstep(.02,.46,w[j+2]))*(1.-smoothstep(.62,1.22,r));
+    vec3 away=d/max(.0001,dist);
+    correction+=press*palm.w*away*(.36+.12*compliance)*(1.-r);
+    flatten-=away*press*.51;
+    total+=press;
   }
   p+=correction/max(1.,total);
   n+=flatten/max(1.,total);
@@ -354,7 +386,12 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     p.xz+=outward*max(overlap+margin*poleRadius,min(0.,overlap)*.65*gather);
     n.xz-=outward*(.48*pressure);
   }
-  p.y=max(p.y,0.);
+  // Flatten knees and hands gradually into the floor. Use the same
+  // field for skin, clothes and shadow geometry.
+  float band=bodyHeight*(.006+.01*compliance);
+  float grounded=1.-smoothstep(0.,band,p.y);
+  p.y=max(p.y,0.)*(1.-.62*grounded);
+  n=mix(n,vec3(0.,-1.,0.),.65*grounded*max(0.,-n.y));
   return p;
 }
 #endif

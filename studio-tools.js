@@ -58,6 +58,8 @@ const categories = [
       "Breasts",
       "Glutes",
       "Pelvis",
+      "Arms",
+      "Legs",
     ],
   ],
   ["Hair", "waves", ["Hair", "Facial hair", "Body hair", "Pubic hair"]],
@@ -110,6 +112,14 @@ export function toolIndex() {
           Breasts: "chest",
         }[tab],
       );
+      if (tab === "Abdomen")
+        add("Belly size", "focus", "stomach size overall belly volume");
+      if (tab === "Body")
+        add(
+          "Aging intensity",
+          "focus",
+          "age slider age level wrinkles grey gray hairs spots skin tightness",
+        );
       const names = [
         ...Object.values(portraitFields[tab] ?? {}),
         ...(tab === "Jewelry"
@@ -198,8 +208,15 @@ export function toolIndex() {
       if (tab === "Pelvis") add("Mons pubis", "focus", "pubic mound fat pad");
       for (const n of new Set(names)) {
         // Distribution mirrors these fields. Send searches to the dedicated panel.
-        if (tab === "Distribution" && n.startsWith("Mons ")) continue;
-        let aliases = "";
+        if (
+          (tab === "Distribution" || tab === "Abdomen") &&
+          n.startsWith("Mons ")
+        )
+          continue;
+        let aliases =
+          n === "Facial feature height"
+            ? "move face up down vertical position eyes nose mouth"
+            : "";
         if (n === "Vintage pantyhose")
           aliases =
             "old fashioned high waist tights hosiery stockings gusset nylon";
@@ -258,18 +275,40 @@ export function setupTools(openTab, focus) {
       "motion animation bounce jiggle physics sway hop deep twerk dance squat clap contact soft body fat speed settling",
     action: "motion",
   });
+  const trigger = $("#areaChooser"),
+    menu = $("#areaMenu");
+  function showCategories(on) {
+    menu.hidden = !on;
+    trigger.setAttribute("aria-expanded", String(on));
+    if (on) menu.querySelector(".active")?.focus();
+  }
+  trigger.onclick = () => showCategories(menu.hidden);
+  document.addEventListener("pointerdown", (e) => {
+    if (!menu.hidden && !menu.contains(e.target) && !trigger.contains(e.target))
+      showCategories(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) {
+      showCategories(false);
+      trigger.focus();
+    }
+  });
   for (const [category, icon, [first]] of categories) {
     const b = document.createElement("button");
     b.innerHTML = '<i data-lucide="' + icon + '"></i>' + category;
-    b.onclick = () => openTab(first);
+    b.onclick = () => {
+      openTab(first);
+      trigger.focus({ preventScroll: true });
+    };
     $("nav").append(b);
   }
   let current;
   function navigation(tab) {
+    showCategories(false);
     const [cat, , tabs] = categories.find(([, , keys]) => keys.includes(tab));
     if (current !== cat) {
       current = cat;
-      $("#switcher h1").textContent = cat;
+      $("#areaChooser span").textContent = cat;
       const region = $("#regions");
       region.replaceChildren();
       region.dataset.category = cat;

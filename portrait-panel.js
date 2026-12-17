@@ -1,5 +1,6 @@
 export const portraitFields = {
   Face: {
+    featureHeight: "Facial feature height",
     breadth: "Facial breadth",
     smile: "Smile",
     partLips: "Lip separation",
@@ -144,6 +145,7 @@ export function portraitPanel(
       k,
       title,
       {
+        featureHeight: 0.5,
         cheekLift: 0.5,
         elasticity: 0.5,
         arch: 0.5,

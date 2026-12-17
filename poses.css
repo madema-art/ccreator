@@ -185,3 +185,42 @@ body:has(#motionPanel:not([hidden])) #poses {
     display: none;
   }
 }
+#posePanel .posePlayback {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+#posePanel .posePlayback button {
+  flex: 1;
+  padding: 8px 12px;
+  justify-content: center;
+  background: #24343d;
+  border-radius: 9px;
+  color: var(--paper);
+}
+#posePanel #playPose:enabled {
+  background: var(--gold);
+  color: #10211e;
+}
+#posePanel .posePlayback button:disabled {
+  opacity: 0.5;
+}
+#posePanel .poseDial {
+  display: grid;
+  grid-template-columns: 48px 1fr 45px;
+}
+#posePanel .poseDial input {
+  width: 100%;
+}
+#posePanel .poseDial output {
+  text-align: right;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#poses.playing::after {
+  content: "";
+  height: 7px;
+  width: 7px;
+  background: var(--gold);
+  border-radius: 50%;
+}

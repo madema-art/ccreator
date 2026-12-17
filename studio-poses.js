@@ -1,5 +1,6 @@
 import { Vector2, Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { motionSurface } from "./motion-surface.js";
+import { simulation, defaults as springDefaults } from "./motion-physics.js";
 import { motionRig } from "./motion-rig.js";
 
 const v = (...a) => new Vector3(...a);
@@ -21,42 +22,88 @@ function torso(rig, pitches, yaws = [], rolls = []) {
   return [angles[0], angles[3]];
 }
 
-function recline({ rig, h, size, stance }) {
-  const [hips, chest] = torso(rig, [-1.73, -1.66, -1.58, -1.51, -1.35, -1.22]);
+// A continuous weight transfer with a second, faster settling beat. The
+// same sample drives the joint targets and the fixed-step inertia solver.
+export function poseDrive(id, height, time, out) {
+  const phase = time * Math.PI * 1.48;
+  const sway = Math.sin(phase);
+  const dip = (1 - Math.cos(2 * phase)) * 0.5;
+  const breath = Math.sin(phase * 0.5);
+  if (id === "four")
+    return out
+      .set(0.009 * sway, -0.006 * dip, 0.024 * sway)
+      .multiplyScalar(height);
+  if (id === "back")
+    return out
+      .set(0.013 * sway, -0.012 * dip, 0.009 * breath)
+      .multiplyScalar(height);
+  return out
+    .set((id === "hip" ? 0.024 : 0.017) * sway, -0.022 * dip, 0.008 * breath)
+    .multiplyScalar(height);
+}
+
+function recline({ rig, h, size, stance, move }) {
+  const rock = move.x / (0.013 * h),
+    curl = move.y / h;
+  const [hips, chest] = torso(
+    rig,
+    [
+      -1.73 + curl * 4,
+      -1.66,
+      -1.58,
+      -1.51 - curl * 3,
+      -1.35 - curl * 4,
+      -1.22 - curl * 4,
+    ],
+    [rock * 0.051, rock * 0.022, 0, -rock * 0.024],
+  );
   rig.legs.forEach((leg, i) => {
     const s = leg.sign;
     leg.direct(
-      v(s * (0.83 + 0.45 * size + 0.28 * stance), 1, -0.55 + 0.22 * size),
+      v(
+        s * (0.83 + 0.45 * size + 0.28 * stance) + 0.125 * rock,
+        1,
+        -0.55 + 0.22 * size + 10 * curl,
+      ),
       v(-s * 0.32, 0.48, 1),
       hips,
       turn(-1.04, s * 0.25),
     );
     const grip = pos(leg.b)
       .lerp(pos(leg.c), 0.18)
-      .addScaledVector(v(s * (0.044 + 0.026 * size), 0.032, -0.034), h);
+      .addScaledVector(v(s * (0.046 + 0.036 * size), 0.032, -0.034), h);
     rig.arms[i].solve(grip, v(s, -0.6, -0.24), chest);
     rig.arms[i].grip?.point(v(-0.36 * s, 0.22, 1), v(-s, 1, -0.25));
   });
 }
-function tabletop({ rig, h, size, stance }) {
-  const [hips, chest] = torso(rig, [1.83, 1.61, 1.45, 1.41, 1.12, 0.82]);
+function tabletop({ rig, h, size, stance, move, scene, anchors }) {
+  scene.position.add(move);
+  const rock = move.z / h;
+  const [hips, chest] = torso(rig, [
+    1.83 + rock * 2,
+    1.61 + rock,
+    1.45,
+    1.41 - rock,
+    1.12,
+    0.82 - rock * 2,
+  ]);
   rig.legs.forEach((leg, i) => {
     const s = leg.sign;
-    leg.direct(
-      v(s * (0.34 + 0.31 * size + 0.3 * stance), -1, 0.13),
-      v(-s * 0.21, 0.025, -1),
-      hips,
-      turn(2.66, s * 0.16),
-    );
+    // Aim at fixed knee and hand contacts, even as the pelvis rocks.
+    const toward = anchors[i]
+      ? anchors[i].knee.clone().sub(pos(leg.a))
+      : v(s * (0.34 + 0.31 * size + 0.3 * stance), -1, 0.13);
+    leg.direct(toward, v(-s * 0.21, 0.025, -1), hips, turn(2.66, s * 0.16));
     const arm = rig.arms[i],
       wrist = pos(arm.a).addScaledVector(v(s * 0.039, 0, 0.073), h);
     wrist.y = pos(leg.b).y - h * (0.022 + 0.015 * size);
-    arm.solve(wrist, v(s * 0.54, 0, -1), chest);
+    anchors[i] ??= { knee: pos(leg.b), wrist };
+    arm.solve(anchors[i].wrist, v(s * 0.54, 0, -1), chest);
     // Turn the fingers along the floor rather than into it.
     arm.grip?.point(v(0.13 * s, -0.12, 1), v(-s, 0, 0));
   });
 }
-function standing({ rig, h, size, scene }, mode) {
+function standing({ rig, h, size, scene, move, stance }, mode) {
   const hip = mode === "hip";
   const feet = rig.legs.map(({ c, sign: s }) =>
     pos(c).addScaledVector(
@@ -64,18 +111,40 @@ function standing({ rig, h, size, scene }, mode) {
         ? s < 0
           ? v(-0.098, 0, 0.118)
           : v(-0.044, 0, 0)
-        : v(s * (mode === "wide" ? 0.187 + 0.035 * size : 0.034), 0, 0),
+        : v(
+            s *
+              (mode === "wide"
+                ? 0.15 + 0.035 * size + 0.058 * stance
+                : 0.034 + 0.068 * stance),
+            0,
+            0,
+          ),
       h,
     ),
   );
+  const lean = move.x / h;
+  scene.position.x += move.x;
+  scene.position.z += move.z;
   const [hips, chest] = hip
     ? torso(
         rig,
         [-0.12, -0.04, 0.04, 0.02, -0.06, 0.01],
         [0.25, 0.17, 0.05, -0.14, -0.13, 0.04],
-        [0.141, 0.076, -0.045, -0.108, -0.056, 0.09],
+        [
+          0.141 + 3 * lean,
+          0.076 + lean,
+          -0.045,
+          -0.108 - 2 * lean,
+          -0.056,
+          0.09,
+        ],
       )
-    : [turn(), turn()];
+    : torso(
+        rig,
+        [0, 0, 0, -move.y / h, 0, 0],
+        [],
+        [2 * lean, lean, 0, -2 * lean, -lean, 0],
+      );
   // Lower the pelvis until both heels can reach the ground.
   scene.position.y += Math.min(
     ...rig.legs.map(({ a, l, r }, i) => {
@@ -86,6 +155,7 @@ function standing({ rig, h, size, scene }, mode) {
       );
     }),
   );
+  scene.position.y += move.y;
   rig.legs.forEach((leg, i) => {
     const s = leg.sign;
     leg.solve(
@@ -192,7 +262,27 @@ export function poseModel(hero, pose, data) {
     if (b.isBone) rest.push([b, b.quaternion.clone()]);
   });
   try {
-    pose.apply({ rig, h, scene, size, stance });
+    const options = { ...springDefaults };
+    const physics = simulation(
+      {
+        ...data,
+        height: h,
+        chestSupport: hero.chestSupport,
+        freeChest: !!hero.suit,
+      },
+      options,
+      (time, out) => poseDrive(pose.id, h, time, out),
+    );
+    const ctx = {
+      rig,
+      h,
+      scene,
+      size,
+      stance,
+      move: physics.root,
+      anchors: [],
+    };
+    pose.apply(ctx);
     scene.updateMatrixWorld(true);
     // Resolve normals and cloth offsets across the spread hip joints.
     scene.traverse((mesh) => mesh.skeleton?.update());
@@ -265,7 +355,20 @@ export function poseModel(hero, pose, data) {
           (0.56 * span) / Math.tan(MathUtils.degToRad(camera.fov / 2)),
       ];
     }
-    return { reset, frame, focus, portrait };
+    function animate(dt, speed, strength, phase) {
+      options.speed = speed;
+      options.strength = strength;
+      if (phase != null) physics.seek(phase);
+      physics.advance(dt);
+      scene.position.copy(origin);
+      rest.forEach(([bone, q]) => bone.quaternion.copy(q));
+      pose.apply(ctx);
+      scene.position.y -= floor;
+      scene.updateMatrixWorld(true);
+      surface.setMotion(physics);
+      return physics.time;
+    }
+    return { reset, frame, focus, portrait, animate };
   } catch (e) {
     reset();
     throw e;

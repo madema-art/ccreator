@@ -1858,7 +1858,7 @@ test("find includes every region, individual controls and deep refinements", () 
   assert(
     index.some((i) => i.title === "Feathered Pixie" && i.action === "cut"),
   );
-  assert.equal(index.filter((i) => i.action === "page").length, 27);
+  assert.equal(index.filter((i) => i.action === "page").length, 29);
   for (const title of [
     "Upper mound size",
     "Mons fullness",
@@ -2432,6 +2432,22 @@ test("Soft facial fields are symmetric, smile-sensitive and localized above the 
     sculpt(landmarks, d)(x, y, z, output);
     return output;
   };
+  for (const anchor of [
+    landmarks.eye,
+    landmarks.tip,
+    landmarks.lip,
+    [0.032, 1.537, 0.15],
+  ]) {
+    assert.deepEqual(sample({ featureHeight: 0.5 }, ...anchor), anchor);
+    for (const level of [0, 1]) {
+      const dy = sample({ featureHeight: level }, ...anchor)[1] - anchor[1];
+      assert(Math.abs(dy - (level - 0.5) * 0.022) < 1e-6);
+    }
+  }
+  assert.deepEqual(
+    sample({ featureHeight: 1 }, ...landmarks.chin),
+    landmarks.chin,
+  );
   const d = {
     smile: 0.85,
     cheekLift: 0.93,
@@ -3226,7 +3242,7 @@ test("Toe binding is local to each foot, leaving the skin UVs intact", () => {
   for (const i of [2, 5]) assert.equal(uv.getX(i), 0);
 });
 
-import { poses, poseModel } from "./studio-poses.js";
+import { poses, poseModel, poseDrive } from "./studio-poses.js";
 
 test("Studio poses are reversible across builds and keep the preview skeleton intact", () => {
   assert.equal(new Set(poses.map((p) => p.id)).size, poses.length);
@@ -3271,6 +3287,15 @@ test("Studio poses are reversible across builds and keep the preview skeleton in
       if (pose.id === "reach") assert(at("LeftHand").y > at("Head").y);
       view.portrait(() => assert.deepEqual(snapshot(), before));
       assert.deepEqual(snapshot(), posed);
+      const time = view.animate(0.28, 100, 115);
+      const moving = snapshot();
+      assert.notDeepEqual(moving, posed);
+      assert(moving.flat().every(Number.isFinite));
+      assert(
+        Math.abs(at("RightUpLeg").distanceTo(at("RightLeg")) - distance) < 1e-6,
+      );
+      view.animate(0, 100, 115, time);
+      assert.deepEqual(snapshot(), moving);
       view.reset();
       assert.deepEqual(snapshot(), before);
       assert.deepEqual(root, hero.scene.position);
@@ -3549,5 +3574,79 @@ test("heavier builds pad the seat and hamstring without widening the center", ()
   for (const y of [-0.035, -0.115]) {
     assert(depth(1.8, 0.06, y) < depth(0.65, 0.06, y) - 0.005);
     assert.equal(depth(1.8, 0, y), depth(0.65, 0, y));
+  }
+});
+
+import { ageLook } from "./aging.js";
+test("Aging is reversible at 50 and does not overwrite hair, skin or body settings", () => {
+  const saved = {
+    age: 0.42,
+    weight: 1.68,
+    hairTint: "#261902",
+    hairDesign: { gray: 0.35 },
+    portrait: { featureHeight: 0.75 },
+    surface: { details: { "Age spots": 0.3 } },
+    tissue: { Firmness: 0.48 },
+  };
+  const original = structuredClone(saved);
+  const low = ageLook({ ...saved, aging: 0.01 }),
+    high = ageLook({ ...saved, aging: 1 });
+  assert(high.surface.details["Age spots"] > low.surface.details["Age spots"]);
+  assert(high.hairDesign.gray > low.hairDesign.gray);
+  assert(high.tissue.Firmness < low.tissue.Firmness);
+  assert(high.portrait.elasticity < low.portrait.elasticity);
+  assert.notEqual(high.hairTint, saved.hairTint);
+  assert.equal(high.age, saved.age);
+  assert.equal(high.weight, saved.weight);
+  assert.equal(high.portrait.featureHeight, saved.portrait.featureHeight);
+  assert.deepEqual(ageLook({ ...saved, aging: 0.5 }), {
+    ...original,
+    aging: 0.5,
+  });
+  assert.deepEqual(saved, original);
+});
+
+test("Every pose drives the springs and keeps its paused jiggle through a rebuild", () => {
+  for (const { id, apply } of poses) {
+    if (!apply) continue;
+    const options = { ...motionDefaults };
+    const create = () =>
+      simulation(
+        { weight: 1.7, height: 1.65, bellySize: 0.95 },
+        options,
+        (t, out) => poseDrive(id, 1.65, t, out),
+      );
+    const first = create(),
+      next = create();
+    first.advance(0.35);
+    next.seek(first.time);
+    assert(first.offsets.every((v) => v.length() > 0));
+    assert.deepEqual(next.offsets, first.offsets);
+    options.strength = 0;
+    next.advance(0);
+    assert(next.offsets.every((v) => v.length() === 0));
+    assert.deepEqual(next.root, first.root);
+  }
+});
+
+test("Appearance scales round trip and default to neutral for older files", () => {
+  const base = {
+    modifiers: {},
+    tissue: {},
+    surface: {},
+    layers: {},
+    portrait: {},
+    bellySize: 0.5,
+    aging: 0.5,
+  };
+  assert.deepEqual(unpack(preset({}, "Legacy"), base).data, base);
+  for (const key of ["bellySize", "aging"]) {
+    for (const value of [0.01, 1])
+      assert.equal(
+        unpack(preset({ [key]: value }, "Range"), base).data[key],
+        value,
+      );
+    for (const value of [0, 1.01, NaN])
+      assert.throws(() => unpack(preset({ [key]: value }, "Bad"), base));
   }
 });

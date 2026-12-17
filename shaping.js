@@ -1,4 +1,6 @@
 export const defaults = {
+  bellySize: 0.5,
+  aging: 0.5,
   bellyDepth: 0.5,
   hang: 0.66,
   pelvis: 0.57,
@@ -23,6 +25,14 @@ export const defaults = {
   bodyTint: "#502f21",
 };
 export const sections = {
+  Arms: [
+    ["Upper arm fullness", 29, 8, 30],
+    ["Hand size", 23, 3, 24],
+  ],
+  Legs: [
+    ["Thigh fullness", 31, 8, 32],
+    ["Hip width", 20, 1],
+  ],
   Abdomen: [
     ["Belly projection", "bellyDepth"],
     ["Lower belly hang", "hang"],

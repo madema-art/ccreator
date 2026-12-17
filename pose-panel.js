@@ -8,12 +8,58 @@ export function posePanel({ current, data, refresh, renderer, lighting }) {
   const label = toggle.querySelector("span");
   let selected = poses[0],
     restore;
+  const play = panel.querySelector("#playPose"),
+    rewind = panel.querySelector("#resetPose");
+  const speed = panel.querySelector("#poseSpeed"),
+    jiggle = panel.querySelector("#poseJiggle");
+  let running = false,
+    frame,
+    last,
+    phase = 0;
+  function stopLoop() {
+    cancelAnimationFrame(frame);
+    last = undefined;
+  }
+  function draw(dt, seek) {
+    const view = current()?.studioPose;
+    if (!view) return;
+    phase = view.animate(dt, +speed.value, +jiggle.value, seek);
+    renderer.shadowMap.needsUpdate = true;
+    refresh.render();
+  }
+  function tick(now) {
+    if (!running || !current()?.studioPose) return;
+    draw(last == null ? 0 : Math.min(0.1, (now - last) / 1000));
+    last = now;
+    frame = requestAnimationFrame(tick);
+  }
+  function playback(on) {
+    stopLoop();
+    running = on;
+    play.textContent = on ? "Pause pose" : "Play pose";
+    play.setAttribute("aria-pressed", String(on));
+    toggle.classList.toggle("playing", on);
+    if (on) frame = requestAnimationFrame(tick);
+  }
+  play.onclick = () => playback(!running);
+  rewind.onclick = () => {
+    playback(false);
+    phase = 0;
+    suspend(false);
+    resume();
+  };
+  for (const dial of [speed, jiggle])
+    dial.oninput = () => {
+      dial.nextElementSibling.value = dial.value + "%";
+      if (phase && !running) draw(0);
+    };
   function close() {
     panel.hidden = true;
     toggle.setAttribute("aria-expanded", "false");
   }
-  function suspend() {
-    close();
+  function suspend(hide = true) {
+    stopLoop();
+    if (hide) close();
     const hero = current();
     if (!hero?.studioPose) return;
     hero.studioPose.reset();
@@ -24,6 +70,8 @@ export function posePanel({ current, data, refresh, renderer, lighting }) {
     const hero = current();
     if (!hero || hero.studioPose || !selected.apply) return;
     hero.studioPose = poseModel(hero, selected, data);
+    if (phase) draw(0, phase);
+    if (running) playback(true);
     renderer.shadowMap.needsUpdate = true;
     refresh.render();
   }
@@ -31,8 +79,11 @@ export function posePanel({ current, data, refresh, renderer, lighting }) {
     const hero = current();
     if (!hero) return;
     if (!selected.apply && pose.apply) restore = refresh.bookmark();
-    suspend();
+    suspend(!pose.apply);
     selected = pose;
+    phase = 0;
+    play.disabled = rewind.disabled = !pose.apply;
+    if (!pose.apply) playback(false);
     for (const card of grid.children)
       card.setAttribute("aria-pressed", card.dataset.pose === pose.id);
     label.textContent = pose.apply ? pose.title : "Poses";
@@ -51,7 +102,7 @@ export function posePanel({ current, data, refresh, renderer, lighting }) {
     card.innerHTML = `<svg viewBox="0 0 64 48" aria-hidden="true"><circle cx="${pose.head[0]}" cy="${pose.head[1]}" r="5"/><path d="${pose.path}"/></svg>${pose.title}`;
     card.onclick = () => {
       choose(pose);
-      toggle.focus({ preventScroll: true });
+      (panel.hidden ? toggle : card).focus({ preventScroll: true });
     };
     grid.append(card);
   }

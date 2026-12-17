@@ -62,6 +62,10 @@ export function ui(root, { remember, sync, change }) {
   return { root, button, el, control, section, change, remember, sync };
 }
 export function regions(tab) {
+  if (tab === "Arms") return ["Arms & hands"];
+  if (tab === "Legs") return ["Legs & feet"];
+  if (tab === "Abdomen") return ["Abdomen & pelvis"];
+  if (tab === "Glutes") return ["Lower back & sacrum"];
   return tab === "Distribution"
     ? fatGroups
     : tab === "Jaw"
@@ -81,7 +85,9 @@ export function anatomyPanel(tab, { section, control, root, el }, data) {
   }
   regions(tab).forEach((region, i) => {
     const parent =
-      region === tab ? root : section(region, !i && tab === "Distribution");
+      region === tab
+        ? root
+        : section(region, !i && ["Distribution", "Arms", "Legs"].includes(tab));
     if (parent === root)
       el(root, "h3", tab === "Shoulders" ? "Skeletal frame" : "Contour");
     for (const key in anatomy[region]) control(parent, data.tissue, key, key);

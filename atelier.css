@@ -14,7 +14,7 @@ body.guided {
   --tint: #213b39;
   --pad: clamp(19px, 1.8vw, 32px);
   --panel: clamp(364px, 29vw, 482px);
-  grid-template: 68px minmax(0, 1fr) / 88px minmax(0, 1fr) var(--panel);
+  grid-template: 68px minmax(0, 1fr) / minmax(0, 1fr) var(--panel);
   background: #10151a;
   color: var(--paper);
   overflow: hidden;
@@ -854,7 +854,7 @@ body.guided #top .tracker {
   body,
   body.guided {
     --pad: 18px;
-    grid-template: 54px 38dvh 56px minmax(0, 1fr) / 100%;
+    grid-template: 54px 38dvh minmax(0, 1fr) / 100%;
   }
   body.guided {
     grid-template: 54px 38dvh minmax(0, 1fr) / 100%;
@@ -1755,5 +1755,113 @@ body.lighting :is(#inspector, #motionPanel) {
   }
   #motionPanel #poleSpin {
     padding: 4px 9px;
+  }
+}
+
+/* Region inspector */
+#switcher {
+  position: relative;
+}
+#areaChooser {
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  gap: 14px;
+}
+#areaChooser::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-top: -7px;
+  border: solid var(--gold);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#areaChooser[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+#areaMenu {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  position: absolute;
+  inset: 65px var(--pad) auto;
+  z-index: 12;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 15px;
+  border: 1px solid #374750;
+  background: #10181f;
+  box-shadow: 0 15px 40px #0008;
+}
+#areaMenu button {
+  height: auto;
+  min-height: 38px;
+  flex-direction: row;
+  justify-content: flex-start;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+#areaMenu button svg:not(.shape) {
+  width: 17px;
+  height: 17px;
+}
+#regions[data-category="Body"] {
+  grid-template-columns: repeat(3, 1fr);
+}
+#regions[data-category="Body"] button:nth-child(n) {
+  grid-column: auto;
+}
+#inspector .areaTools,
+.areaBar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 15px;
+}
+#inspector .areaTools button,
+.areaBar button {
+  background: transparent;
+  border: 1px solid #37464d;
+  flex: 1;
+  font-size: 12px;
+  color: #c8d3d4;
+  min-height: 31px;
+  padding: 5px 6px;
+  border-radius: 9px;
+}
+#inspector .areaTools button:is(:hover, [aria-pressed="true"]),
+.areaBar button {
+  color: var(--gold);
+  border-color: #518176;
+  background: var(--tint);
+}
+#inspector .areaEditor {
+  padding: 14px 0;
+  border-block: 1px solid #405159;
+  margin-bottom: 20px;
+}
+.areaBar {
+  justify-content: space-between;
+}
+.areaBar button {
+  flex: 0 0 auto;
+  padding-inline: 12px;
+}
+@media (max-width: 800px), (max-height: 760px) {
+  #areaMenu {
+    top: 48px;
+  }
+  #switcher {
+    padding-block: 10px;
+  }
+  #switcher .heading {
+    margin-bottom: 9px;
+  }
+  #regions button {
+    padding-block: 4px;
   }
 }

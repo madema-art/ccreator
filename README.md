@@ -18,7 +18,7 @@ Open the address printed by Vite. Installation runs `node setup.js` to copy the 
 New visitors start in a 19-step guide. Choose a frame, then a build, proportions, facial features and style. **Surprise me** changes just the current step. Use **Back** or a completed chapter to revisit choices. The final screen lets you review your character and give them a name. Choose **Open full editor** at any point to skip ahead. From an existing draft, use **+ New** to start again.
 
 - Drag to orbit, right-drag or middle-drag to pan, and scroll to zoom toward the pointer. Touch supports one-finger orbit, two-finger pan and pinch.
-- In the editor, pause over a feature for a label. Double-click a feature to open its controls and focus the camera. Single clicks and drags keep your current controls open. Double-click the background to fit the whole character. Use the framing icon between the zoom controls to reset the camera.
+- In the editor, pause over a feature for a label. Double-click a feature to open its controls. The camera moves closer in Editor stance and holds its angle in other poses. Single clicks and drags keep your current controls open. Double-click the background to fit the whole character. Use the framing icon between the zoom controls to reset the camera.
 - Try a starting shape before adjusting individual sliders. Double-click a slider to reset it. Undo and redo apply to character settings. Camera and name changes have separate behavior.
 - Open **Gallery** to see saved characters. Save named copies in this browser, download an editable `.forma.json` file or import one to continue working. The current draft autosaves locally. **Restore** returns to the single previous character saved by New or opening another draft. Save a file before clearing browser storage or moving to another device or site.
 - **Export GLB** downloads the current rigged model and its visible materials once generation finishes. Keep the Forma file for editing. GLB import and animation clips are outside the current editor.
@@ -37,7 +37,9 @@ Choose **Poses** just above **Motion** or search for **Poses** with Ctrl+K. Pick
 
 **Frame pose automatically** starts each pose with a full view. Uncheck it to keep your camera while switching. Use the fit button to frame the current pose again. **Editor stance** restores the original camera and uses your saved stance width. Motion and Disco temporarily take over the rig, then return to the selected pose.
 
-Poses are still previews for the current editing session. They do not change gallery data, undo history or the neutral GLB rig. Switching characters or reloading clears the preview. Hand placement and limb spread adapt to proportions, but deep bends can still stretch garments or cause intersections. To add a pose, register its identifier, label, line drawing, starting camera direction and rig function in `studio-poses.js`.
+Choose **Play pose** for a looping weight shift. Adjust **Speed** and **Jiggle**, or turn jiggle down to zero to isolate the joint movement. **Pause pose** holds a frame through edits, and **Rewind** restores the starting position. Reopen the active pose button for playback controls. Skin and fitted clothes share the contact response. Limb and palm volumes approximate pressure and the floor compresses the underside of contacts. This is a real-time approximation, so check deep bends and extreme builds from several angles.
+
+Poses are previews for the current editing session. They do not change gallery data, undo history or the neutral GLB rig. Switching characters or reloading clears the preview. Hand placement and limb spread adapt to proportions, but deep bends can still stretch garments or cause intersections. To add a pose, register its identifier, label, line drawing, starting camera direction and rig function in `studio-poses.js`.
 
 ## Scene 01 · Discothèque
 
@@ -65,7 +67,13 @@ Choose **Done** or press **Esc** to restore the camera and stance. Motion settin
 
 ## Explore the full editor
 
-Select **Face**, **Body**, **Hair**, **Skin** or **Outfit**. The feature list stays above your settings. Try **Presets** for a starting point and **Adjust** for individual sliders. Click a numeric readout to enter a precise value. Press Enter to apply or Escape to cancel. Use **Skin → Makeup** and **Outfit → Jewelry** for finishing touches.
+Double-click the character to edit an area. Open the category name above the controls to switch between **Face**, **Body**, **Hair**, **Skin** and **Outfit**. Use **Clothes**, **Layers** or **Jewelry** within a body region, and **Makeup** or **Jewelry** within facial regions. **Done** closes that group. **Skin** opens in the same panel. Changes to tone, aging and general soft tissue apply across the character.
+
+- **Body → Abdomen → Belly size** goes from 1 to 100. At 50 the original shape stays intact. Projection, hang and folds still work independently.
+- **Face → Shape → Adjust → Expression & silhouette → Facial feature height** shifts brows, eyes, nose and mouth together. At 50 their positions stay unchanged.
+- **Face → Shape → Adjust → Aging intensity** ranges from 1 to 100. It also appears in Build and Skin. At 50 your own skin, hair and tissue settings are unchanged. Move higher for deeper lines and folds, less firmness, more pigmentation and grayer hair. Move lower for the reverse. The underlying settings and adult age in years are preserved.
+
+The feature list stays above your settings. Try **Presets** for a starting point and **Adjust** for individual sliders. Click a numeric readout to enter a precise value. Press Enter to apply or Escape to cancel. Use **Skin → Makeup** and **Outfit → Jewelry** for finishing touches.
 
 In **Face → Presets**, each of these options is the second card in its own feature list. Pick one or combine them. They preserve colors, makeup and expression. Fine-tune each under **Adjust → Soft contours**.
 

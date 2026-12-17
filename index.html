@@ -57,7 +57,6 @@
         <i data-lucide="download"></i>Export GLB
       </button>
     </header>
-    <nav aria-label="Edit character"></nav>
     <main aria-label="3D studio">
       <div id="modelView"></div>
       <div id="historyTools" class="glass">
@@ -113,7 +112,13 @@
         <div class="poseHeading"><b>Studio poses</b><button class="poseClose" aria-label="Close poses">×</button></div>
         <div class="poseGrid"></div>
         <label><input type="checkbox" checked /> Frame pose automatically</label>
-        <p>Preview only. Editor stance restores your stance width and camera.</p>
+        <div class="posePlayback">
+          <button id="playPose" aria-pressed="false" disabled>Play pose</button>
+          <button id="resetPose" disabled>Rewind</button>
+        </div>
+        <label class="poseDial">Speed <input id="poseSpeed" type="range" min="25" max="175" value="100"/><output>100%</output></label>
+        <label class="poseDial">Jiggle <input id="poseJiggle" type="range" min="0" max="200" value="115"/><output>115%</output></label>
+        <p>Choose a pose to play. Edit while moving or pause to inspect. GLB uses the neutral rig.</p>
       </div>
       <button
         id="motion"
@@ -290,7 +295,8 @@
     <div id="inspector">
       <div id="switcher">
         <div class="heading">
-          <h1></h1>
+          <h1><button id="areaChooser" aria-controls="areaMenu" aria-expanded="false" title="Switch category"><span></span></button></h1>
+          <nav id="areaMenu" aria-label="Edit character" hidden></nav>
           <button id="find" title="Find a control (Ctrl K)">
             <i data-lucide="search"></i>Find a control <kbd>/</kbd>
           </button>

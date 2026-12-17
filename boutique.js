@@ -17,7 +17,7 @@ import "./boutique.css";
 let department = "sets";
 export function editPiece(slot, openTab) {
   department = slot;
-  openTab("Lingerie");
+  openTab?.("Lingerie");
 }
 function card(ui, parent, id, name, caption, active, choose) {
   const b = ui.button(parent, "", choose, active);

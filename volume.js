@@ -9,6 +9,7 @@ import { chestSupport, heelStyle, liquidSuit } from "./intimates.js";
 import { gradePanel, garmentMaterial } from "./grading.js";
 import { defaults } from "./shaping.js";
 export function addVolume(hero, weight, settings = {}) {
+  hero.compliance = 1 - (settings.tissue?.Firmness ?? 0.5);
   const lined = openHem(hero.params?.outfit);
   const tissue = deformation(settings.tissue);
   const heel = heelStyle(settings);
@@ -26,6 +27,7 @@ export function addVolume(hero, weight, settings = {}) {
   if (folds.apronFit) hero.apron = folds;
   if (
     !Object.keys(settings.portrait ?? {}).length &&
+    shape.bellySize === 0.5 &&
     !bustFit &&
     !lined &&
     !heel &&
@@ -116,6 +118,9 @@ export function addVolume(hero, weight, settings = {}) {
   // without multiplying its projection by the existing stomach depth.
   const bell = (x) => Math.exp(-x * x);
   const gate = (x) => 0.5 + 0.5 * Math.tanh(x);
+  // Size is relative to the saved build. The small end can take out
+  // existing depth without flattening the lumbar spine or the hip joint.
+  const belly = (shape.bellySize - 0.5) * 2;
   const reach = intensity * (0.6 + 0.8 * shape.bellyDepth);
   // Ara packs all primitives into one position stream in GLB. Isolate
   // the eyeballs from lid shaping in both that stream and the live meshes.
@@ -204,6 +209,20 @@ export function addVolume(hero, weight, settings = {}) {
         fullness *
         (0.005 * support * (1 - center) -
           (0.003 + 0.004 * support + 0.008 * chestExtra) * center);
+    }
+    if (belly && t > 0.435 && t < 0.714 && v > 0 && side < 0.17) {
+      const vertical = (t - 0.57) / (t < 0.57 ? 0.135 : 0.144);
+      const pad =
+        (1 - vertical ** 2) ** 2 *
+        (1 - (side / 0.17) ** 4) ** 2 *
+        (1 - Math.exp(-((v / 0.04) ** 2)));
+      const depth =
+        belly > 0
+          ? 0.097 * (0.68 + 0.64 * shape.bellyDepth)
+          : Math.min(0.094, Math.max(0, out[2] / h - 0.027) * 0.66);
+      out[2] += h * belly * pad * depth;
+      out[0] += x * 0.24 * belly * pad;
+      out[1] -= h * 0.032 * belly * pad * shape.hang;
     }
     sculpt?.(x, y, z, out, globe);
     if (tissue.active) tissue.apply(u, t, v, h, out);

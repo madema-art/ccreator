@@ -20,7 +20,8 @@ export function thighFolds(shape, weight, seatSize) {
   const definition = 1 + 0.38 * tissue("Fold definition");
   const softness = 1 + 0.18 * tissue("Gravity") - 0.14 * tissue("Firmness");
   const frontLoad = clamp(
-    mass * (0.44 + 0.69 * shape.hang + 0.19 * shape.bellyDepth) +
+    1.05 * ((shape.bellySize ?? 0.5) - 0.5) +
+      mass * (0.44 + 0.69 * shape.hang + 0.19 * shape.bellyDepth) +
       0.48 * apron +
       0.32 * overhang +
       0.15 * tissue("Lower abdomen"),

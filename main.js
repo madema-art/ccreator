@@ -52,6 +52,7 @@ import { bodyHair, bake } from "./fur.js";
 import { fittingSettings, setTopless } from "./basics.js";
 import { areolaPanel } from "./areola-panel.js";
 import { drape } from "./drape.js";
+import { ageLook } from "./aging.js";
 import { addVolume } from "./volume.js";
 import { createCharacter } from "ara3d";
 import { structures, heritagePanel } from "./heritage.js";
@@ -264,7 +265,7 @@ function dispose(root) {
     }
   });
 }
-function shapeKey(settings = fittingSettings(data)) {
+function shapeKey(settings = ageLook(fittingSettings(data))) {
   const { surface, skinTint, portraits, stance, hairDesign, ...shape } =
     settings;
   if (Object.hasOwn(salon, shape.hair)) {
@@ -321,7 +322,7 @@ async function update() {
     current = revision;
     try {
       const portraitKey = JSON.stringify(data);
-      const settings = fittingSettings(snapshot());
+      const settings = ageLook(fittingSettings(snapshot()));
       const { stance } = settings;
       const key = shapeKey(settings);
       if (hero?.key === key) {
@@ -332,6 +333,7 @@ async function update() {
         syncLights(hero, stance);
         finishSkin(hero, settings);
         hero.portraitKey = portraitKey;
+        poses.resume();
         refresh(hero.height);
         status.textContent = "";
         $("#export").disabled = current !== revision;
@@ -370,6 +372,7 @@ async function update() {
       scene.add(hero.scene);
       syncLights(hero, stance);
       lighting.refresh();
+      poses.resume();
       refresh(oldHeight);
       status.textContent = "";
       $("#export").disabled = current !== revision;
@@ -545,8 +548,9 @@ $("#random").onclick = () =>
     }
   });
 const navigate = setupTools(openTab, refresh.focus);
-let mode;
+let mode, areaTool;
 function openTab(k, action) {
+  areaTool = null;
   mode =
     action === "presets" || action === "describe" || action === "blend"
       ? "presets"
@@ -746,7 +750,7 @@ function extraPanel(aside, fields) {
   if (tab === "Abdomen")
     aside.insertAdjacentHTML(
       "beforeend",
-      "<p>The apron fold deepens as the belly grows. Try a Body size above 68 in Build, then adjust the fold below.</p>",
+      "<p>50 keeps your original size. Shape the curve and fold below.</p>",
     );
   if (options[tab]) {
     const box = document.createElement("div");
@@ -822,6 +826,8 @@ function panel() {
     '"><i data-lucide="rotate-ccw"></i></button></h2>';
   $("aside button").onclick = () =>
     change(() => {
+      if (tab === "Abdomen") data.bellySize = 0.5;
+      if (["Face", "Body", "Skin"].includes(tab)) data.aging = 0.5;
       if (tab === "Jewelry") {
         data.earrings = "none";
         data.earringMetal = "gold";
@@ -866,9 +872,21 @@ function panel() {
       if (tab === "Brows") data.eyebrows = base.eyebrows;
       if (tab === "Facial hair") data.facialHair = "none";
     });
+  if (tab === "Abdomen")
+    slider(field(["Belly size", "bellySize"]), "Belly", aside);
+  if (["Face", "Body", "Skin"].includes(tab)) {
+    slider(field(["Aging intensity", "aging"]), "Aging", aside);
+    aside.insertAdjacentHTML(
+      "beforeend",
+      "<p>50 keeps your original look. Adjust lines, skin firmness, age spots and gray hair together. Age in years stays fixed.</p>",
+    );
+  }
   extraPanel(aside, fields);
   const kit = ui(aside, { change, remember, sync });
-  if (tab === "Outfit") featuredLooks(kit, data, refresh.focus);
+  if (tab === "Outfit")
+    featuredLooks(kit, data, (...args) => {
+      if (!hero?.studioPose) refresh.focus(...args);
+    });
   if (["Outfit", "Wardrobe", "Lingerie"].includes(tab)) {
     function inspectChest() {
       openTab("Breasts");
@@ -1098,6 +1116,7 @@ function panel() {
         '<div class="ends">Minimal<span>100 · Natural limit</span>Extreme</div>',
       );
     }
+    if (f.name === "Belly size" || f.name === "Aging intensity") range.min = 1;
     if (mass) {
       range.min = -50;
       range.max = 180;
@@ -1218,7 +1237,12 @@ function panel() {
     const applyMode = (next) => {
       mode = next;
       for (const node of aside.children) {
-        if (node === heading || node === toggle) continue;
+        if (
+          node === heading ||
+          node === toggle ||
+          node.matches(".areaTools,.areaEditor")
+        )
+          continue;
         node.hidden = node === start ? next !== "presets" : next === "presets";
       }
       for (const b of toggle.children)
@@ -1250,6 +1274,7 @@ function panel() {
     }
     applyMode(mode);
   }
+  areaOptions(tab, kit);
   if (prevTab === tab)
     for (const e of aside.querySelectorAll(".fold"))
       e.open = openFolds.get(e.firstChild.textContent) ?? e.open;
@@ -1257,10 +1282,133 @@ function panel() {
   createIcons({ icons });
   previews(hero, data);
 }
+// Keep the anatomical selection while opening related tools in place.
+// Build only the requested group (the garment galleries are fairly large).
+function areaOptions(key, kit) {
+  const face = [
+    "Face",
+    "Eyes",
+    "Brows",
+    "Nose",
+    "Mouth",
+    "Ears",
+    "Cheeks",
+    "Jaw",
+    "Forehead",
+    "Hair",
+    "Facial hair",
+  ].includes(key);
+  const body = [
+    "Body",
+    "Abdomen",
+    "Shoulders",
+    "Arms",
+    "Legs",
+    "Glutes",
+    "Pelvis",
+    "Breasts",
+    "Distribution",
+    "Body hair",
+    "Pubic hair",
+    "Shoes",
+  ].includes(key);
+  if (!face && !body) return;
+  const { root, el, button } = kit;
+  const tools = el(root, "div", null, "areaTools");
+  const heading = root.querySelector("h2");
+  heading.after(tools);
+  const choices = face
+    ? ["Makeup", "Jewelry", "Skin"]
+    : ["Clothes", "Layers", "Jewelry", "Skin"];
+  if (!choices.includes(areaTool)) areaTool = null;
+  const show = (tool, slot) => {
+    areaTool = tool;
+    if (slot) editPiece(slot);
+    panel();
+    $("aside").scrollTop = 0;
+  };
+  for (const name of choices) {
+    const b = button(
+      tools,
+      name,
+      () =>
+        show(
+          areaTool === name ? null : name,
+          name === "Layers" && areaTool !== name
+            ? ["Pelvis", "Glutes"].includes(key)
+              ? "brief"
+              : ["Legs", "Shoes"].includes(key)
+                ? "hose"
+                : key === "Breasts"
+                  ? "bra"
+                  : "body"
+            : null,
+        ),
+      areaTool === name,
+    );
+    b.setAttribute("aria-expanded", String(areaTool === name));
+  }
+  if (!areaTool) return;
+  const box = el(root, "div", null, "areaEditor");
+  tools.after(box);
+  const local = ui(box, { change, remember, sync });
+  const bar = el(box, "div", null, "areaBar");
+  el(bar, "b", areaTool);
+  button(bar, "Done", () => show(null));
+  if (areaTool === "Skin") {
+    el(box, "p", "Skin tone and aging affect the whole character.");
+    if (!["Body", "Face"].includes(key)) {
+      const input = local.control(box, data, "aging", "Aging intensity", 0.5);
+      input.min = 1;
+      input.ondblclick = () => change(() => (data.aging = 0.5));
+    }
+    if (body && key !== "Distribution") {
+      const soft = local.section("Soft tissue · whole body");
+      anatomyPanel("Soft tissue", ui(soft, { change, remember, sync }), data);
+    }
+    if (body && key !== "Body hair") {
+      const hair = local.section("Body hair");
+      for (const [title, field] of sections["Body hair"])
+        local.control(hair, data, field, title, base[field]);
+      local.control(hair, data, "bodyTint", "Hair color", base.bodyTint, true);
+    }
+    skinPanel(local, data);
+    portraitPanel("Skin", local, data);
+  } else if (areaTool === "Jewelry") {
+    jewelryFit(local, data);
+    jewelryPanel(local, data);
+  } else if (areaTool === "Makeup") {
+    makeupPanel(local, data);
+    const name = key === "Mouth" ? "Lips" : key;
+    const section = [...box.querySelectorAll("details")].find(
+      (e) => e.firstChild.textContent === name,
+    );
+    if (section) {
+      section.open = true;
+      bar.after(section);
+    }
+  } else if (areaTool === "Clothes") {
+    const baseLayers = local.section("Base layers");
+    basicPanel(ui(baseLayers, { change, remember, sync }), data, () =>
+      openTab("Breasts", "focus"),
+    );
+    featuredLooks(local, data, () => {});
+    wardrobePanel(local, data, gallery, (slot) => {
+      if (slot === "Shoes") {
+        const shoes = box.querySelector(".areaShoes");
+        shoes.open = true;
+        shoes.scrollIntoView({ block: "start" });
+      } else show("Layers", slot);
+    });
+    const shoes = local.section("Footwear");
+    shoes.classList.add("areaShoes");
+    shoePanel(ui(shoes, { change, remember, sync }), data);
+  } else boutique(local, data, panel);
+}
 function pickFeature(hit) {
   if (step >= 0) return;
   const point = hero.scene.worldToLocal(hit.point.clone());
-  if (hero.studioPose && hit.object.isSkinnedMesh && hit.face)
+  if (hit.object.isSkinnedMesh && hit.face)
     point.fromBufferAttribute(
       hit.object.geometry.attributes.position,
       hit.face.a,
@@ -1270,8 +1418,7 @@ function pickFeature(hit) {
   let key = "Face";
   const material = hit.object.material.name;
   if (hero.finery?.includes(hit.object)) return "Jewelry";
-  if (hit.object === hero.suit) return "Outfit";
-  if (hit.object === hero.drape) return "Lingerie";
+
   if (hit.object === hero.cups) return "Breasts";
   if (hit.object === hero.brief) return "Pelvis";
   if (/brow/i.test(material)) return "Brows";
@@ -1293,9 +1440,15 @@ function pickFeature(hit) {
   if (/beard|mustache/i.test(material)) key = "Facial hair";
   else if (/hair/i.test(hit.object.name + hit.object.material.name))
     key = "Hair";
-  else if (!/skin|bikini|brief/i.test(material)) return "Wardrobe";
   else if (d > 0.27) {
     const t = point.y / hero.height;
+    if (
+      t > 0.44 &&
+      t < 0.67 &&
+      point.z > hero.height * 0.13 &&
+      x < hero.height * 0.165
+    )
+      return "Abdomen";
     const { skinIndex, skinWeight } = hit.object.geometry.attributes;
     if (skinIndex && skinWeight && hit.face) {
       const i = hit.face.a;
@@ -1314,7 +1467,12 @@ function pickFeature(hit) {
       if (t > 0.35 && t < 0.52 && x < hero.height * 0.09 && point.z >= 0)
         return "Pelvis";
       if (/Foot|Toe/.test(bone)) return "Shoes";
-      if (/Hand|ForeArm|Arm|Leg/.test(bone)) return "Distribution";
+      if (/Hand|ForeArm|Arm/.test(bone)) return "Arms";
+      if (
+        /Leg/.test(bone) &&
+        !(t > 0.413 && point.z < 0 && x < hero.height * 0.127)
+      )
+        return "Legs";
       if (/Neck/.test(bone)) return "Jaw";
     }
     key =
@@ -1380,7 +1538,7 @@ async function galleryPortrait(entry, liveOnly) {
   if (liveOnly) return;
   // Earlier saves have no thumbnail. Render them on demand without
   // replacing the active character or touching their draft.
-  const settings = unpack(entry, base).data;
+  const settings = ageLook(fittingSettings(unpack(entry, base).data));
   settings.age = Math.max(ageValue(18), settings.age);
   const model = await createCharacter(
     buildParams(fittingSettings(settings), catalog),

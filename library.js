@@ -34,6 +34,12 @@ export function unpack(file, base) {
   for (const key of ["stance", "gusset"])
     if (key in copy && !(copy[key] >= 0 && copy[key] <= 1))
       throw Error("Invalid fit");
+  for (const key of ["aging", "bellySize"])
+    if (
+      key in copy &&
+      !(Number.isFinite(copy[key]) && copy[key] >= 0.01 && copy[key] <= 1)
+    )
+      throw Error("Invalid appearance slider");
   if (!validPortrait(copy.portrait, copy.adornments))
     throw Error("Invalid portrait");
   if (

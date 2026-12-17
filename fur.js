@@ -405,6 +405,19 @@ export async function bake(hero) {
   image.bufferView = append(png);
   image.mimeType = "image/png";
   image.name = "skin-hair.png";
+  const cut = json.materials.find((m) => m.name === "Hair")
+    ?.pbrMetallicRoughness?.baseColorTexture;
+  if (hero.grayCut && cut) {
+    const blob = await new Promise((resolve) => hero.grayCut.toBlob(resolve));
+    const texture = json.textures[cut.index];
+    const source =
+      json.images.push({
+        bufferView: append(new Uint8Array(await blob.arrayBuffer())),
+        mimeType: "image/png",
+        name: "silver-cut.png",
+      }) - 1;
+    cut.index = json.textures.push({ ...texture, source }) - 1;
+  }
   // Match the studio lip mask in the green roughness channel of the GLB.
   if (gloss > 0 && !hero.atlas.fit.matte && !skin.metallicRoughnessTexture) {
     const tile = document.createElement("canvas");

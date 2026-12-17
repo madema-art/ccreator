@@ -44,6 +44,39 @@ export function scalp(scene) {
   };
 }
 
+// Classic cuts have pigment baked into their diffuse texture. A pale
+// multiplier alone cannot take dark strands to gray. Lighten the source
+// once on a fresh character, keeping strand contrast and alpha intact.
+function silverCut(hero, strength) {
+  hero.scene.traverse(({ material }) => {
+    if (material?.name !== "Hair" || !material.map?.image || hero.grayCut)
+      return;
+    const src = material.map.image;
+    const tile = document.createElement("canvas");
+    tile.width = src.width;
+    tile.height = src.height;
+    const ctx = tile.getContext("2d");
+    ctx.drawImage(src, 0, 0);
+    const img = ctx.getImageData(0, 0, tile.width, tile.height),
+      p = img.data;
+    for (let i = 0; i < p.length; i += 4) {
+      if (!p[i + 3]) continue;
+      const luma = 0.2126 * p[i] + 0.7152 * p[i + 1] + 0.0722 * p[i + 2];
+      const silver = 85 + 0.65 * luma;
+      for (let j = i; j < i + 3; j++) p[j] += strength * (silver - p[j]);
+    }
+    ctx.putImageData(img, 0, 0);
+    const map = new T.CanvasTexture(tile);
+    map.flipY = material.map.flipY;
+    map.colorSpace = material.map.colorSpace;
+    map.wrapS = material.map.wrapS;
+    map.wrapT = material.map.wrapT;
+    map.anisotropy = material.map.anisotropy;
+    material.map.dispose();
+    material.map = map;
+    hero.grayCut = tile;
+  });
+}
 export function coiffure(hero, data) {
   const styled = Object.hasOwn(salon, data.hair);
   const head = scalp(hero.scene);
@@ -62,6 +95,7 @@ export function coiffure(hero, data) {
     return;
   }
   if (!styled) {
+    if (data.aging > 0.5) silverCut(hero, 2 * data.aging - 1);
     editMeshHair(hero, head, data);
     if (!enabled || hasFringe(data.hair) || data.hair === "none") return;
   }

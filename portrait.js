@@ -110,6 +110,20 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
       m = (y - lip[1]) / s,
       c = (y - chin[1]) / s,
       n = (y - tip[1]) / s;
+    // Translate brows, sockets, eyeballs, nose and mouth together. Taper
+    // into the temples, hairline and chin so the skull stays fixed.
+    if (d.featureHeight != null) {
+      const ease = (t) => {
+        const a = Math.max(0, Math.min(1, t));
+        return a * a * (3 - 2 * a);
+      };
+      const mask =
+        ease((0.052 - v) / 0.028) *
+        ease(c / 0.022) *
+        ease((0.088 - u) / 0.029) *
+        ease(((z - eye[2]) / s + 0.055) / 0.033);
+      out[1] += (d.featureHeight - 0.5) * 0.022 * s * mask;
+    }
     const cheek = bell((u - 0.049) / 0.026) * bell((v + 0.033) / 0.024);
     const apple = bell((u - 0.041) / 0.02) * bell((v + 0.023) / 0.014);
     const jaw = bell((u - 0.046) / 0.027) * bell((c - 0.014) / 0.024);
