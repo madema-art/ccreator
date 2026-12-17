@@ -5,6 +5,7 @@ import {
 } from "./pelvic-contact.js";
 import {
   coveredDetails,
+  stylizedProfile,
   coveredProfile,
   monsPad,
   moundLift,
@@ -122,6 +123,8 @@ export function refinePelvis(hero, settings, source) {
     settings.gender,
   );
   const detail = covered && coveredDetails(settings.tissue);
+  const exposure = smooth((source.exposure ?? 0) / 0.45);
+  const preview = exposure && stylizedProfile(settings.tissue);
   const points = [],
     verts = [],
     seams = new Map();
@@ -146,7 +149,10 @@ export function refinePelvis(hero, settings, source) {
     }
     if (point.depth == null) {
       const chart = monsVertex(tex.x, tex.y);
-      if (chart) point.depth = -chart[1];
+      if (chart) {
+        point.depth = -chart[1];
+        point.across = chart[0];
+      }
     }
     if (padShape)
       point.upperPad = Math.max(point.upperPad ?? 0, padShape(tex.x, tex.y));
@@ -325,6 +331,15 @@ export function refinePelvis(hero, settings, source) {
       if (v.depth == null || !v.fade) continue;
       const profile = covered(v.spread, v.depth);
       let adjustment = detail?.(v.spread, v.depth) ?? 0;
+      if (preview && v.depth < 0.1 && Math.abs(v.across) < 0.05) {
+        // Cross-fade from cloth to the diffuse preview, never stack peaks.
+        adjustment *= 1 - exposure;
+        const shape = preview(v.across, v.depth);
+        const strength = exposure * v.fade;
+        v.p.y += H * strength * shape.y;
+        v.p.z += H * strength * shape.z;
+        v.recess = strength * shape.shade;
+      }
       if (adjustment && source.coverage && !source.stylized)
         adjustment *= source.coverage(v, span);
       if (!profile && !adjustment) continue;
@@ -361,9 +376,10 @@ export function refinePelvis(hero, settings, source) {
   const g = geo.attributes;
   const patches =
     hero.atlas.fitted && hero.apron ? new Float32Array(count) : null;
-  if (patches) {
-    for (const q of points)
-      q.contact = hero.apron.contact(Math.abs(q.r.x), q.r.y, q.r.z);
+  if (patches || (preview && settings.tissue?.["Vaginal opening"])) {
+    if (patches)
+      for (const q of points)
+        q.contact = hero.apron.contact(Math.abs(q.r.x), q.r.y, q.r.z);
     geo.setAttribute(
       "color",
       new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3),
@@ -391,6 +407,15 @@ export function refinePelvis(hero, settings, source) {
     }
     if (q.contact)
       g.color.setXYZ(i, 1 - q.contact * 0.92, 1 - q.contact, 1 - q.contact);
+    if (q.recess) {
+      const light = 1 - q.recess;
+      g.color.setXYZ(
+        i,
+        light * g.color.getX(i),
+        light * g.color.getY(i),
+        light * g.color.getZ(i),
+      );
+    }
     region[i] = q.fade;
     const n =
       i >= position.count

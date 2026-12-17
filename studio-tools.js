@@ -295,6 +295,9 @@ export function toolIndex() {
           aliases =
             "old fashioned high waist tights hosiery stockings gusset nylon";
         if (/^Clitor(is|al) /.test(n)) aliases = "clitoris clitorus clitoral";
+        if (n === "Vaginal opening")
+          aliases = "vagina opening width labia separation";
+        if (n === "Clitoral glans size") aliases += " visibility";
         if (n.startsWith("Mons "))
           aliases = "mons pubis pubic mound upper mound";
         if (n === "Upper mound size")

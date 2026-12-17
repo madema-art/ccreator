@@ -107,6 +107,7 @@ const pelvisSections = {
     "Mons projection",
   ],
   ...tissueRegions,
+  Opening: ["Vaginal opening"],
   "Pelvis & upper thighs": [
     "Pelvic contour",
     "Pelvic softness",
@@ -161,10 +162,19 @@ export function pelvisPanel(
         box,
         "p",
         title === "Clitoris"
-          ? "Glans size changes the local contour. More hood coverage softens it. Pelvic contour sets the overall strength."
+          ? "In the stylized view, size 0 hides the glans and 100 gives the largest projection. Hood coverage softens it. Fitted fabric has a smaller range."
           : "Position moves the contour from front to back. Pelvic contour sets the overall strength.",
       );
     for (const k of fields) control(box, data.tissue, k, k);
+    if (title === "Labia") {
+      const [key] = pelvisSections.Opening;
+      control(box, data.tissue, key, key, 0);
+      el(
+        box,
+        "p",
+        "0 keeps the original surface. Raise the slider to widen the recessed contour in the stylized view. Opaque fabric stays closed.",
+      );
+    }
   }
   el(root, "h3", "Stance & view");
   const row = el(root, "div", null, "chips");

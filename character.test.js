@@ -1537,6 +1537,7 @@ import { detailGroups, sideSliders } from "./face-controls.js";
 import { shapePoint, cutGuides, addBangs, hasFringe } from "./cut.js";
 import {
   coveredDetails,
+  stylizedProfile,
   coveredProfile,
   regionalShape,
   tissueRegions,
@@ -1723,6 +1724,62 @@ test("concealed front and rear edits are independent, symmetric, and neutral on 
   );
 });
 
+test("stylized size has a true zero and rises through the entire range at minimum width", () => {
+  for (const fullness of [0.5, 0.95, 1]) {
+    const tissue = {
+      "Clitoris width": 0,
+      "Clitoris prominence": 0.97,
+      "Clitoris position": 1,
+      "Clitoral hood coverage": 0.06,
+      "Mons fullness": fullness,
+    };
+    const depth = 0.061 + 0.008 * (2 * fullness - 1) + 0.0045;
+    const at = (size, extra = {}) =>
+      stylizedProfile({ ...tissue, "Clitoral glans size": size, ...extra });
+    for (const hood of [0, 0.5, 1]) {
+      const hidden = at(0, { "Clitoral hood coverage": hood });
+      for (let i = 0; i < 100; i++)
+        assert.equal(Math.hypot(...Object.values(hidden(0.002, i / 1000))), 0);
+    }
+    let last = 0;
+    for (let i = 1; i <= 100; i++) {
+      const p = at(i / 100)(0, depth);
+      const amount = Math.hypot(p.y, p.z);
+      assert(amount > last && amount < 0.027);
+      last = amount;
+    }
+    assert(last > 0.018);
+    assert(-at(1, { "Clitoral hood coverage": 1 })(0, depth).y < last * 0.5);
+    assert.deepEqual(at(1)(0.005, depth), at(1)(-0.005, depth));
+    assert.equal(Math.hypot(...Object.values(at(1)(0, 0.135))), 0);
+  }
+});
+
+test("opening starts closed, widens locally and round-trips independently", () => {
+  const key = "Vaginal opening";
+  assert(
+    toolIndex().some(
+      (i) => i.title === key && i.tab === "Pelvis" && i.action === "focus",
+    ),
+  );
+  const at = (value) => stylizedProfile({ [key]: value });
+  assert.deepEqual(stylizedProfile()(0, 0.087), at(0)(0, 0.087));
+  assert.equal(at(0)(0, 0.087).shade, 0);
+  assert(at(1)(0, 0.087).y > at(0.5)(0, 0.087).y);
+  assert(at(1)(0.008, 0.087).shade > 0);
+  assert.equal(at(0.5)(0.008, 0.087).shade, 0);
+  assert.deepEqual(at(1)(-0.006, 0.089), at(1)(0.006, 0.089));
+  for (const depth of [0.061, 0.075, 0.098, 0.135])
+    assert.deepEqual(at(1)(0, depth), at(0)(0, depth));
+  const data = {
+    ...initial,
+    tissue: { [key]: 0.79, "Clitoral glans size": 0 },
+  };
+  assert.deepEqual(
+    unpack(preset(data, "Profile"), { ...initial, tissue: {} }).data,
+    data,
+  );
+});
 test("glans size and hood coverage follow position and leave the old fit intact at 50", () => {
   const controls = {
     "Clitoral glans size": 0.5,

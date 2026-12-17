@@ -162,6 +162,49 @@ export function coveredProfile(tissue, tension = 0) {
   };
 }
 
+// Diffuse preview only. Work in the welded chart rather than leg weights:
+// the latter collapse toward the centre when the thighs touch. The narrowest
+// footprint still spans several rows of the refined mesh. A single, fixed
+// direction over each patch keeps adjacent rows from crossing at high lift.
+export function stylizedProfile(tissue) {
+  const value = (key) => clamp(tissue?.[key] ?? 0.5);
+  const size = value("Clitoral glans size");
+  const hood = value("Clitoral hood coverage");
+  const fullness = moundLift(tissue);
+  const center =
+    0.061 + 0.008 * fullness + 0.009 * (value("Clitoris position") - 0.5);
+  const across = 0.007 + 0.006 * value("Clitoris width") + 0.006 * size;
+  const along = 0.006 + 0.005 * value("Clitoris length") + 0.004 * size;
+  // Keep fine adjustment near the midpoint and reserve extra travel for
+  // the high end. Never subtract a reference bump at the zero endpoint.
+  const height =
+    (0.003 * size + 0.016 * size ** 3) *
+    (0.56 + 0.56 * value("Clitoris prominence")) *
+    (0.75 + 0.5 * value("Pelvic contour"));
+  const opening = clamp(tissue?.["Vaginal opening"] ?? 0);
+  const slope = 0.52 - 0.6 * fullness;
+  const down = 1 / Math.hypot(1, slope);
+  const oval = (x, y) => clamp(1 - x * x - y * y) ** 2;
+  return (x, depth) => {
+    const u = x / across,
+      v = (depth - center) / along;
+    const peak = oval(u, v);
+    const cover = oval(u / 1.18, (v + 0.53) / 0.91);
+    const lift = height * ((1 - 0.83 * hood) * peak + 0.42 * hood * cover);
+    // Widen the existing central recess and redistribute its edge, keeping
+    // a continuous surface. The footprint ends before the rear UV seam.
+    const a = x / (0.003 + 0.009 * opening);
+    const b = (depth - 0.087) / (0.005 + 0.005 * opening);
+    const hollow = opening * oval(a, b);
+    const rim = opening * oval((Math.abs(a) - 1) / 0.58, b);
+    return {
+      y: -down * lift + 0.007 * hollow - 0.0018 * rim,
+      z: slope * down * lift,
+      shade: 0.55 * hollow,
+    };
+  };
+}
+
 // Closed fabric adjustments in the same welded coordinates as the main
 // profile. Subtract the neutral footprint so a size or position edit works
 // by itself and an old save has exactly zero displacement.

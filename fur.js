@@ -194,6 +194,12 @@ export async function bodyHair(hero, settings) {
           hip,
           suit,
           stylized: fit.matte,
+          exposure:
+            fit.matte && !suit
+              ? !brief || brief.openGusset
+                ? 1
+                : 1 - (brief.opacity ?? 1)
+              : 0,
           coverage: brief && briefCoverage(brief, settings.gusset ?? 0.5),
         });
       const fitted =
