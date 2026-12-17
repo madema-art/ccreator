@@ -66,6 +66,8 @@ export function contactProfile(hero) {
     ["Spine2", 0.708, 0.082],
     ["Head", 0.918, 0.059],
   ].map(([name, y, r]) => ({ name, y: y * h, r: r * h, x: [], z: [] }));
+  const foldDepth = [],
+    foldWidth = [];
   const groups = bones.map((b) => limbIndex(b.name));
   const outline = outlineBuilder(h, bones, boneInverses, groups);
   const measured = new Set();
@@ -90,6 +92,17 @@ export function contactProfile(hero) {
           k = j;
       const owner = groups[skinIndex.getComponent(i, k)];
       outline.record(v, owner, i, skinIndex, skinWeight);
+      // Include low hanging tissue that anchorApron will return to the
+      // hips, excluding the projecting surface of the leg itself.
+      if (
+        owner < 2 &&
+        v.y > 0.33 * h &&
+        v.y < 0.54 * h &&
+        v.z > (owner < 0 ? 0.09 : 0.14) * h
+      ) {
+        foldDepth.push(v.z);
+        foldWidth.push(Math.abs(v.x));
+      }
       if (owner >= 0) {
         if (mesh !== skin) continue;
         for (let j = owner * 2; j < owner * 2 + 2; j++) {
@@ -147,6 +160,8 @@ export function contactProfile(hero) {
     rig,
     outline: outline.finish(),
     normal: new Vector3(),
+    foldDepth: quantile(foldDepth, 0.96, 0),
+    foldWidth: quantile(foldWidth, 0.95, 0),
     hipInverse: boneInverses[bones.indexOf(rig.Hips)],
     core,
     radii,

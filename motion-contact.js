@@ -95,6 +95,9 @@ export function motionContact(hero) {
   const { limbs, radii, core, rig } = fit;
   const front = [new Vector3(), new Vector3()];
   const uniforms = {
+    lapPad: vectors(2),
+    lapLoad: { value: new Vector2() },
+    lapSettle: { value: 0 },
     armRelease: { value: new Vector2() },
     palmAt: vectors(2),
     compliance: { value: hero.compliance ?? 0.5 },
@@ -109,7 +112,15 @@ export function motionContact(hero) {
     pelvisUp: { value: new Vector3() },
     pelvisAcross: { value: new Vector3() },
   };
-  const chestUp = new Vector3();
+  const chestUp = new Vector3(),
+    pelvisFront = new Vector3();
+  // A deep fold and a thick abdomen both contribute to the amount of
+  // mobile tissue. A slim waist with the fold slider up has little to move.
+  const drape =
+    (hero.apron?.apronFit ?? 0) *
+    MathUtils.smoothstep(fit.foldDepth / hero.height, 0.128, 0.218);
+  const softness = 0.84 + 0.16 * uniforms.compliance.value;
+  const padRadius = Math.min(0.105 * hero.height, 0.41 * fit.foldDepth);
   const rotation = new Quaternion(),
     pelvis = new Matrix4();
   const a = new Vector3(),
@@ -141,6 +152,15 @@ export function motionContact(hero) {
       pelvis.multiplyMatrices(rig.Hips.matrixWorld, fit.hipInverse);
       uniforms.pelvisUp.value.setFromMatrixColumn(pelvis, 1).normalize();
       uniforms.pelvisAcross.value.setFromMatrixColumn(pelvis, 0).normalize();
+      const up = uniforms.pelvisUp.value;
+      pelvisFront.crossVectors(uniforms.pelvisAcross.value, up);
+      // On the back, gravity settles the projecting surface and spreads
+      // it over the lap. Ease off the drop if the pelvis turns upside down.
+      const settle = MathUtils.smoothstep(pelvisFront.y, 0.1, 0.94);
+      const gravity =
+        (0.63 + 0.37 * MathUtils.smoothstep(up.y, -0.92, -0.06)) *
+        (0.72 + 0.28 * settle);
+      uniforms.lapSettle.value = settle;
       uniforms.poleRadius.value = state.sample ? hero.height * poleFraction : 0;
       // Measure elevation in the chest frame so a reclining body
       // doesn't relax both underarms just because it has tipped over.
@@ -158,6 +178,41 @@ export function motionContact(hero) {
         capsule(2 * i + 1, b, c, lower, 0.66 * lower);
         fold(i, joint);
         if (i < 2) {
+          // Measure each thigh in the pelvis frame. Abducting a straight
+          // leg sideways alone should not move the front of the abdomen.
+          const axis = first.subVectors(b, a).normalize();
+          const bend = MathUtils.smoothstep(axis.dot(up), -0.76, -0.04);
+          const under = MathUtils.smoothstep(axis.dot(pelvisFront), 0.09, 0.49);
+          const fullness = MathUtils.smoothstep(
+            upper / hero.height,
+            0.043,
+            0.096,
+          );
+          const load =
+            drape *
+            bend *
+            under *
+            gravity *
+            softness *
+            (0.55 + 0.45 * fullness);
+          uniforms.lapLoad.value.setComponent(i, load);
+          if (load > 0) {
+            // Track the underside separately from the higher waist capsule.
+            // These centers follow the same pelvic transform as the fold.
+            last.set(
+              (i ? 1 : -1) *
+                (Math.max(0, fit.foldWidth - 0.72 * padRadius) +
+                  0.022 * hero.height * load),
+              (0.47 - 0.032 * load) * hero.height,
+              fit.foldDepth -
+                padRadius +
+                (0.022 - 0.014 * settle) * hero.height * load,
+            );
+
+            if (state.offsets[0]) last.add(state.offsets[0]);
+            last.applyMatrix4(pelvis);
+            point(uniforms.lapPad.value[i], last, padRadius);
+          }
           c.copy(b);
           b.copy(a);
           at(a, rig.Spine2);
@@ -225,7 +280,7 @@ export function motionContact(hero) {
 export const contactField = `
 #ifdef USE_SKINNING
 attribute vec4 contactWeights;
-uniform vec4 palmAt[2];
+uniform vec4 palmAt[2],lapPad[2];
 uniform float compliance;
 uniform vec4 capsuleA[12], capsuleB[12];
 uniform vec4 bendAt[7], bendIn[7], bendAlong[7];
@@ -358,7 +413,7 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     shift+=bodyHeight*pad*(.008*(1.-exp(-pressure))*(forward-.45*pelvisUp)
       +.019*pelvisUp*(1.-exp(-folded))
       -.009*pelvisAcross*squeeze/(1.+pressure));
-    float compression=(1.-exp(-1.6*load))*lip;
+    float compression=(1.-exp(-1.6*load))*lip*(1.-.83*lapAt(bindPoint.x));
     shift+=bodyHeight*compression*(.052*pelvisUp+
       .011*forward+.014*pelvisAcross*clamp(bindPoint.x*11.,-1.,1.));
   }
@@ -429,6 +484,12 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     vec4 thigh=sectionAt(side*2,p);
     float folded=smoothstep(.12,.56,bendIn[side+4].w);
     shareContact(p,n,thigh,abdomen,folded*(leg-bellyZone));
+    if(lapLoad[side]>0.){
+      // Split pressure with the thigh, fading at the hip socket and
+      // across the transition to the existing waist contact patch.
+      float fold=trunk*band(bindPoint.y,.27,.37,.48,.58)*smoothstep(.08,.16,bindPoint.z);
+      shareContact(p,n,thigh,lapPad[side],lapLoad[side]*(leg-fold));
+    }
     if(arm+leg+trunk<.01)continue;
     vec4 forearm=sectionAt(5+side*2,p);
     shareContact(p,n,forearm,thigh,arm-leg);

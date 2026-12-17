@@ -226,6 +226,8 @@ Open **Motion → Pole** and select a group. Each card shows the current charact
 
 ### Body contact in Poses, Motion and Disco
 
+In **Poses → Knees up**, a projecting lower belly spreads over the raised thighs. The center hangs lower between them, while each side flattens where it meets a leg. The effect follows the measured fold, thigh thickness, **Firmness** and hip angle. Try playing the pose and orbiting to the side. Lowering a leg releases that side automatically. This preview leaves the standing shape and saved settings intact.
+
 On fuller builds the upper arm and outer chest share a soft crease. **Upper arm fat**, **Triceps hang**, **Underarm folds** and **Firmness** affect the shape. Compare **Wide stance** with **Arms up**. Each side releases independently as the arm lifts relative to the chest. GLB exports keep the fitted rest shape.
 
 Studio poses use the same joint clearance and surface compression during playback and while paused. Knees up places the hands after positioning the knees. The nightie gathers independently above each raised thigh. These are real-time approximations based on the character’s measurements. Very deep bends and overlapping layers can still intersect.

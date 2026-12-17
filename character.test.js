@@ -2788,6 +2788,8 @@ test("Contact fits shaped meshes, shares depth and skin deformation, and restore
       color.vertexShader.indexOf("#include <skinning_vertex>"),
   );
   assert.equal(color.uniforms.capsuleA, depth.uniforms.capsuleA);
+  assert.equal(color.uniforms.lapPad, depth.uniforms.lapPad);
+  assert.equal(color.uniforms.lapLoad, depth.uniforms.lapLoad);
   const sim = simulation(
     { weight: 1.6, height: hero.height },
     motionDefaults,
@@ -4452,6 +4454,44 @@ test("Blush nightie and Vintage pantyhose keep regular skin in either order and 
     assert.equal(fit().braOpacity, 0.42);
     assert(!fit().matte);
   }
+});
+
+test("Lower abdominal support follows each raised thigh and releases at extension", () => {
+  function sample(depth, apronFit) {
+    const { hero, body } = fittedHero(1.7);
+    const h = hero.height;
+    hero.apron = { apronFit };
+    const pos = body.geometry.attributes.position;
+    // Put a broad projecting fold on the pelvis ring of the test body.
+    for (let i = 96; i < 128; i++)
+      pos.setXYZ(i, (i - 111.5) * 0.01 * h, 0.436 * h, depth * h);
+    const { uniforms, update } = motionContact(hero);
+    const at = (right, left, offsets = []) => {
+      hero.scene.getObjectByName("RightUpLeg").rotation.x = -right;
+      hero.scene.getObjectByName("LeftUpLeg").rotation.x = -left;
+      update({ offsets });
+      return uniforms.lapLoad.value.clone();
+    };
+    return { hero, uniforms, at };
+  }
+  const { hero, uniforms, at } = sample(0.24, 1);
+  assert.equal(at(0, 0).length(), 0);
+  const half = at(0.96, 0);
+  const high = at(1.52, 0);
+  assert(half.x > 0 && half.x < high.x && high.y === 0);
+  assert(at(0, 1.54).x === 0);
+  hero.scene.rotation.x = -Math.PI / 2;
+  const both = at(1.52, 1.52);
+  assert(both.x > high.x && both.y > 0);
+  const [right, left] = uniforms.lapPad.value;
+  assert(right.x < left.x && right.w > 0 && left.w === right.w);
+  const start = right.clone();
+  at(1.52, 1.52, [new Vector3(0.014, 0, 0)]);
+  assert(Math.abs(right.x - start.x - 0.014) < 1e-6);
+  assert.equal(at(0, 0).length(), 0);
+  assert.equal(sample(0.108, 1).at(1.52, 1.52).length(), 0);
+  assert.equal(sample(0.24, 0).at(1.52, 1.52).length(), 0);
+  assert(sample(0.176, 1).at(1.52, 0).x < high.x);
 });
 
 test("Knees up anchors a low abdominal fold during playback and restores the original influences", () => {

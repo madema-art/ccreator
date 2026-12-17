@@ -25,7 +25,11 @@ uniform vec2 armRelease;
 uniform float bodyHeight;
 uniform vec3 inertia[8];
 uniform vec3 seatSplit;
-uniform vec2 apronDrape;
+uniform vec2 apronDrape, lapLoad;
+uniform float lapSettle;
+float lapAt(float x){
+  return mix(lapLoad.x,lapLoad.y,smoothstep(-.10,.10,x));
+}
 float band(float y, float a, float b, float c, float d) {
   return smoothstep(a,b,y)*(1.-smoothstep(c,d,y));
 }
@@ -102,6 +106,17 @@ vec3 tissueOffset(vec3 p) {
     float lip=smoothstep(.10,.230,q.z)*width;
     shift.y-=bodyHeight*apronDrape.x*lip*(1.-smoothstep(.405,.62,y));
     shift.z-=bodyHeight*apronDrape.y*lip*(1.-smoothstep(.389,.486,y));
+  }
+  // Allow a heavy lower fold to spread across the raised thighs. Round
+  // the unsupported middle down toward the feet and let the sides ride
+  // higher. Evaluate before skinning so normals and fitted layers follow.
+  if(q.z>.08 && y>.24 && y<.68 && x<.265){
+    float lower=band(y,.24,.381,.454,.68);
+    float face=smoothstep(.08,.184,q.z)*(1.-smoothstep(.12,.255,x));
+    float load=lapAt(q.x)*face*lower;
+    float edge=smoothstep(.02,.205,x);
+    shift+=bodyHeight*load*vec3((.023+.010*lapSettle)*sin(clamp(q.x*10.,-1.57,1.57)),
+      -.058+.036*edge,.012-.014*lapSettle+.035*band(y,.37,.505,.59,.68)-.014*edge);
   }
   #ifdef FORMA_NIGHTIE
     shift+=bodyHeight*gatherHem(q);
@@ -219,6 +234,8 @@ export function hemContact(mesh, h) {
 export function motionSurface(hero, offsets, { anchor = true } = {}) {
   const contact = motionContact(hero);
   const uniforms = {
+    lapLoad: { value: new Vector2() },
+    lapSettle: { value: 0 },
     ...contact?.uniforms,
     bodyHeight: { value: hero.height },
     inertia: { value: offsets },
