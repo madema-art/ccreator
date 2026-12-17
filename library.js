@@ -155,13 +155,16 @@ export function unpack(file, base) {
         throw Error("Invalid garment finish");
       for (const [key, v] of Object.entries(style)) {
         if (
-          !(key === "color" || key === "trim"
+          !(key === "color" ||
+          key === "trim" ||
+          (id === "vintage" && key === "gussetColor")
             ? hex(v)
             : id === "liquid" && Object.hasOwn(suitChoices, key)
               ? suitChoices[key].includes(v)
               : key === "fabric"
                 ? textiles.includes(v)
                 : (["opacity", "support"].includes(key) ||
+                    (id === "vintage" && key === "gussetOpacity") ||
                     (id === "liquid" && ["shine", "tension"].includes(key))) &&
                   Number.isFinite(v) &&
                   v >= 0 &&

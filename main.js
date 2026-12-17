@@ -26,7 +26,7 @@ import {
 import { liquidSuit } from "./intimates.js";
 import { updateSuit } from "./liquid.js";
 import {
-  suitPanel,
+  featuredLooks,
   basicPanel,
   boutique,
   shoePanel,
@@ -868,7 +868,7 @@ function panel() {
     });
   extraPanel(aside, fields);
   const kit = ui(aside, { change, remember, sync });
-  if (tab === "Outfit") suitPanel(kit, data, refresh.focus);
+  if (tab === "Outfit") featuredLooks(kit, data, refresh.focus);
   if (["Outfit", "Wardrobe", "Lingerie"].includes(tab)) {
     function inspectChest() {
       openTab("Breasts");

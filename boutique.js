@@ -7,6 +7,7 @@ import {
   heels,
   heelStyle,
   liquidSuit,
+  selection,
   suitChoices,
   wear,
 } from "./intimates.js";
@@ -97,10 +98,70 @@ function suitOptions(ui, editor, finish, data) {
   ).className = "coordinate";
 }
 
-export function suitPanel(ui, data, focus) {
+function hoseOptions(ui, editor, finish, data) {
+  const item = pieces.vintage;
+  ui.control(
+    editor,
+    finish,
+    "opacity",
+    "Pantyhose transparency",
+    item.opacity,
+    false,
+    true,
+  );
+  ui.control(
+    editor,
+    finish,
+    "gussetColor",
+    "Gusset color",
+    item.gussetColor,
+    true,
+  );
+  ui.control(
+    editor,
+    finish,
+    "gussetOpacity",
+    "Gusset transparency",
+    item.gussetOpacity,
+    false,
+    true,
+  );
+  const row = ui.el(editor, "div", null, "chips");
+  for (const [slot, label, id] of [
+    ["bra", "bra", "softcup"],
+    ["brief", "briefs", "hip"],
+  ]) {
+    const on = !!selection(data, slot);
+    ui.button(
+      row,
+      (on ? "Remove " : "Add ") + label,
+      () =>
+        ui.change(() => {
+          if (on) delete data.layers.lingerie[slot];
+          else wear(data, [id]);
+        }),
+      on,
+    );
+  }
+  ui.el(
+    editor,
+    "p",
+    "High waist · Reinforced toes. Choose other bras or briefs in Lingerie. Briefs sit underneath the nylon.",
+  );
+}
+
+export function featuredLooks(ui, data, focus) {
+  featuredPiece(ui, data, focus, pieces.liquid, !!liquidSuit(data));
+  featuredPiece(
+    ui,
+    data,
+    focus,
+    pieces.vintage,
+    !!selection(data, "hose")?.pantyhose,
+  );
+}
+function featuredPiece(ui, data, focus, item, active) {
   const { root, el, button, change } = ui;
-  const item = pieces.liquid,
-    active = !!liquidSuit(data);
   const l = data.layers;
   const row = button(
     root,
@@ -108,7 +169,7 @@ export function suitPanel(ui, data, focus) {
     () => {
       change(() => {
         if (active) {
-          delete l.lingerie.body;
+          delete l.lingerie[item.slot];
           delete l.solo;
         } else wear(data, [item.id]);
       });
@@ -120,14 +181,26 @@ export function suitPanel(ui, data, focus) {
   row.setAttribute("aria-label", item.name);
   const img = el(row, "img");
   img.alt = "";
-  img.src = "/thumbs/int-liquid.webp";
+  img.src = "/thumbs/int-" + item.id + ".webp";
   row.prepend(img);
   el(row, "small", active ? "Remove" : "Wear");
   if (active) {
     const editor = el(root, "section", null, "fitting");
-    const finish = ((l.finishes ??= {}).liquid ??= {});
-    colors(ui, editor, finish, item.color, "Suit color");
-    suitOptions(ui, editor, finish, data);
+    const finish = ((l.finishes ??= {})[item.id] ??= {});
+    colors(
+      ui,
+      editor,
+      finish,
+      item.color,
+      item.suit ? "Suit color" : "Pantyhose color",
+    );
+    if (item.suit) suitOptions(ui, editor, finish, data);
+    else {
+      hoseOptions(ui, editor, finish, data);
+      button(editor, "Reset pantyhose", () =>
+        change(() => delete l.finishes[item.id]),
+      ).className = "coordinate";
+    }
   }
 }
 export function boutique(ui, data, redraw) {
@@ -176,7 +249,13 @@ export function boutique(ui, data, redraw) {
       }),
     );
     const finish = ((l.finishes ??= {})[item.id] ??= {});
-    colors(ui, editor, finish, item.color, "Custom color");
+    colors(
+      ui,
+      editor,
+      finish,
+      item.color,
+      item.pantyhose ? "Pantyhose color" : "Custom color",
+    );
     if (selected.length > 1)
       button(editor, "Match color across set", () =>
         change(() => {
@@ -185,6 +264,7 @@ export function boutique(ui, data, redraw) {
         }),
       ).className = "coordinate";
     if (item.suit) suitOptions(ui, editor, finish, data);
+    else if (item.pantyhose) hoseOptions(ui, editor, finish, data);
     else {
       select(ui, editor, "Fabric", textiles, finish, "fabric", item.fabric);
       control(
@@ -332,12 +412,18 @@ export function basicPanel(ui, data, focus) {
     () => change(() => equip(data, "outfit", "none")),
     !!active.top && !!active.bottom,
   );
-  button(
-    row,
-    on ? "Restore top" : "Topless",
-    () => change(() => setTopless(data, !on)),
-    on,
-  );
+  if (
+    on ||
+    !selection(data, "hose")?.pantyhose ||
+    selection(data, "bra") ||
+    data.layers.top
+  )
+    button(
+      row,
+      on ? "Restore top" : "Topless",
+      () => change(() => setTopless(data, !on)),
+      on,
+    );
   if (on) {
     const note = el(root, "div", null, "outfitNote");
     button(note, "Inspect breasts", focus);

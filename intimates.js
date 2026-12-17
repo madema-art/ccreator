@@ -225,6 +225,20 @@ group("brief", [
   ],
 ]);
 group("hose", [
+  [
+    "vintage",
+    "Vintage pantyhose",
+    "Nylon",
+    "Honey",
+    0.39,
+    {
+      color: "#d3a57b",
+      gussetColor: "#d7bfa1",
+      gussetOpacity: 0.88,
+      pantyhose: true,
+      full: true,
+    },
+  ],
   ["stay", "Lace thigh-highs", "Nylon", "Noir", 0.57, { lace: true }],
   ["silk", "Sheer thigh-highs", "Nylon", "Honey", 0.34],
   ["seam", "Back seam", "Nylon", "Garnet", 0.48, { seam: true }],
@@ -430,6 +444,22 @@ export function wear(data, ids, replace = false) {
     delete l["hide" + slot];
     if (slot === "bra") delete l.hidetop;
     if (slot === "brief") delete l.hidebottom;
+    if (pieces[id].pantyhose) {
+      // Start with a single layer. Keep shoes, accessories and saved dyes.
+      data.outfit = "none";
+      for (const k of Object.keys(chosen)) delete chosen[k];
+      for (const k of [
+        "top",
+        "bottom",
+        "jacket",
+        "dress",
+        "topless",
+        "hidetop",
+        "hidebottom",
+        "hideOutfit",
+      ])
+        delete l[k];
+    }
     if (pieces[id].suit) {
       for (const slot of Object.keys(chosen)) delete chosen[slot];
       delete l.hidetop;
@@ -452,7 +482,11 @@ export function wear(data, ids, replace = false) {
       if (slot !== "brief" && slot !== "belt") l.top = "bikini_top";
       if (slot !== "bra") l.bottom = "bikini_bottom";
       if (replace || slot === "slip") l.hidejacket = true;
-      if (pieces[chosen.slip]?.nightie || pieces[id].suit) {
+      if (
+        pieces[chosen.slip]?.nightie ||
+        pieces[id].suit ||
+        pieces[chosen.hose]?.pantyhose
+      ) {
         // dress() supplies temporary mesh templates for empty slots.
         delete l.top;
         delete l.bottom;

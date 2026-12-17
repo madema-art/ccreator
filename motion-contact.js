@@ -235,6 +235,28 @@ vec3 poseContact(vec3 p, inout vec3 n) {
     float slope=mix(1.76*bulge,18.48*crease-1.44*bulge,inner)*t;
     n-=axis*(amp*slope*dot(dir,n));
   }
+  // Linear skinning shortens the outer arc of a bent hip. Spread the
+  // correction across the seat and proximal thigh, outside the narrow
+  // joint crease. Weight each side by its own flexion and measured radius.
+  float lateralHip=abs(bindPoint.x);
+  float rear=(1.-smoothstep(-.075,-.008,bindPoint.z))*
+    smoothstep(.001,.031,lateralHip)*(1.-smoothstep(.067,.216,lateralHip))*
+    smoothstep(.275,.395,bindPoint.y)*(1.-smoothstep(.433,.605,bindPoint.y));
+  if(rear>0.){
+    for(int j=0;j<2;j++){
+      float radius=bendAt[j+4].w;
+      float load=smoothstep(.048,.097,radius/bodyHeight);
+      float signX=sign(dot(bendAt[j+4].xyz-bendAt[5-j].xyz,pelvisAcross));
+      float side=step(0.,bindPoint.x*signX);
+      float influence=w[j]+side*trunk;
+      float arc=rear*influence*load*bendIn[j+4].w;
+      // Restore some medial volume as the thigh rolls outwards.
+      float spread=smoothstep(.1,.63,abs(dot(bendIn[j+4].xyz,pelvisAcross)));
+      float medial=spread*(1.-smoothstep(.05,.111,lateralHip));
+      shift-=arc*radius*(.19*bendIn[j+4].xyz+.50*pelvisUp+
+                            .26*medial*signX*pelvisAcross);
+    }
+  }
   float heightInBind=position.y/bodyHeight;
   float frontMask=trunk*smoothstep(.025,.095,position.z/bodyHeight)*
     (1.-smoothstep(.042,.115,abs(heightInBind-.645)));

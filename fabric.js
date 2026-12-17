@@ -64,17 +64,41 @@ export function weave(fabric, x, y) {
   if (fabric === "Nylon") return 0.84 + 0.11 * Math.cos(x * 13) ** 2;
   return 1;
 }
+// Mark the panels on the original body so a wider stance, different heel
+// height or larger abdomen cannot slide the seams around the surface.
+export function vintagePanel(side, t, z, y, leg = 0) {
+  const rise = waist + 0.028 - t;
+  if (rise < 0) return;
+  if (rise < 0.017) return rise < 0.002 || rise > 0.015 ? "binding" : "waist";
+  if (y < 0.055 && z > 0.076) return z < 0.079 ? "binding" : "toe";
+  const end = Math.abs(z - 0.032) / 0.057;
+  if (end < 1 && t > -0.094 && t < -0.019) {
+    const width = 0.017 * (1 - end ** 2) - 0.03 * Math.abs(leg);
+    if (side < width) return side > width - 0.002 ? "gusset seam" : "gusset";
+  }
+  const top = t + 0.079 - (0.022 * side) / 0.12;
+  if (Math.abs(top) < 0.0018 || (top > 0 && side < 0.0015)) return "binding";
+  return top > 0 ? "reinforced" : "leg";
+}
+
 // Rasterize the fitted layers on the existing atlas after body deformation.
 // A pixel stores the composited fabric, never a duplicated shell.
 export function knit(
   settings,
   hero,
-  { idx, pos, fitted, uv, armWeight, hip, cup, brief: cut },
+  { idx, pos, fitted, uv, armWeight, thighBalance, hip, cup, brief: cut },
 ) {
   const pick = (slot) => dye(selection(settings, slot));
   const slip = dye(nightie(settings, hero.params));
   const body = pick("body"),
     hose = pick("hose"),
+    gusset =
+      hose?.pantyhose &&
+      dye({
+        color: hose.gussetColor,
+        opacity: hose.gussetOpacity,
+        fabric: "Nylon",
+      }),
     belt = pick("belt"),
     bra = hero.params.top === "bikini_top" && pick("bra"),
     brief = dye(cut);
@@ -134,7 +158,7 @@ export function knit(
       paint(slip, true, "Lace", clamp(weave("Lace", u, v)) * 0.87);
     }
   }
-  function stitch(pixel, x, y, z, arm, X, Y, Z) {
+  function stitch(pixel, x, y, z, arm, X, Y, Z, leg) {
     const t = y - hip,
       side = Math.abs(x);
     red = green = blue = alpha = 0;
@@ -177,7 +201,7 @@ export function knit(
       if (slip) sewNightie(side, t, z, arm);
       return write(pixel);
     }
-    if (hose) {
+    if (hose && !hose.pantyhose) {
       const limit = hose.full ? 0.066 : stocking;
       const band = limit - t;
       if (band >= 0)
@@ -199,6 +223,33 @@ export function knit(
         blue = brief.main[2] * mix;
         alpha = 1;
         paint(brief, seam === 2);
+      }
+    }
+    // Composite the stockings over any selected brief. The insert replaces
+    // the nylon here, so either dye can go fully clear independently.
+    if (gusset) {
+      const panel = vintagePanel(side, t, z, y, leg);
+      if (panel) {
+        const insert = panel === "gusset" || panel === "gusset seam";
+        const cloth = insert ? gusset : hose;
+        const edging = panel === "binding" || panel === "gusset seam";
+        const density =
+          insert || panel === "leg"
+            ? 1
+            : panel === "reinforced"
+              ? 1.5
+              : panel === "binding"
+                ? 3
+                : 2.45;
+        const opacity = 1 - (1 - cloth.opacity) ** density;
+        const weaveType = panel === "waist" ? "Rib knit" : "Nylon";
+        const grain = edging ? 1 : weave(weaveType, u, v);
+        paint(
+          cloth,
+          edging,
+          "Solid",
+          opacity * (grain + (1 - grain) * opacity),
+        );
       }
     }
     if (bra) {
@@ -306,6 +357,10 @@ export function knit(
           coord(0, fitted),
           coord(1, fitted),
           coord(2, fitted),
+          thighBalance &&
+            (1 - s - t) * thighBalance[a] +
+              s * thighBalance[b] +
+              t * thighBalance[c],
         );
       }
   }

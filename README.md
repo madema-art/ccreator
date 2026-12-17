@@ -119,6 +119,14 @@ Choose **Topless** in **Outfit → Base layers** or **Body → Breasts** to temp
 
 **Outfit → Lingerie → Babydolls → Blush nightie** adds a short, sleeveless chiffon nightie. Selecting it clears bras, briefs, bodystockings and garters while keeping shoes and stockings. The chest moves without added lift. You can add a bra or briefs separately. Color, trim, fabric and opacity are editable. The fitted panels stay lined as you adjust the sheer fabric. The lace hem responds to stance and squat depth in the studio. GLB export keeps the neutral fit.
 
+### Vintage pantyhose
+
+Choose **Outfit → Looks → Vintage pantyhose** or search for **pantyhose** with **Ctrl+K**. These high-waisted nylons start in nude beige with a reinforced top, waistband and toes. Selecting the look clears the other garments and keeps the shoes. The studio uses its matte body finish with this base layer.
+
+Use the color wheel and **Pantyhose transparency** for the main fabric. **Gusset color** and **Gusset transparency** affect just the insert. At 0 the fabric is opaque and at 100 it is clear. **Add bra** and **Add briefs** work independently. Pick other styles under **Lingerie → Bras** or **Briefs**. The briefs sit underneath the hosiery. The same fabric controls are available in **Lingerie → Stockings**.
+
+Fuller builds now have extra padding on both sides of the seat fold. When the hips bend, a pose correction uses the thigh radius and bend angle to restore volume across the back of the upper legs. This is an approximation and tight bends can still pinch. It leaves the upper mound control and saved values unchanged.
+
 ### Liquid Gloss and high-shine makeup
 
 Choose **Outfit → Looks → Liquid Gloss bodysuit → Wear**. The default **Plunge** cut is strapless with a low center that follows the bust. Choose **Strapless** for the higher sweetheart cut or **Long sleeves** for the original style. **Feet → Footed** adds a closed toe with a stitched seam. Choose **Ankle** for open feet. **Suit transparency** goes from 0 (opaque) to 100 (sheer panels disappear). The bust and brief stay lined. All cuts keep your footwear. Pick any color, tune **Suit gloss** and use **Seam tension** to adjust the center crease. **Match stilettos** applies a pair of 9 cm patent heels in the current color. Subsequent color changes leave the shoes independent. Undo restores the previous outfit.
@@ -129,7 +137,7 @@ Open **Skin → Makeup → Makeup styles** for **The Escort** (ruby and bronze),
 
 ### Try a matching set
 
-Choose from 20 sets and 70 pieces, including 20 styles of briefs. Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Boutique bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
+Choose from 20 sets and 72 pieces, including 20 styles of briefs. Open **Outfit → Lingerie**, select a set, and click any piece above the gallery to edit it. Choose a swatch or use the rainbow button for a custom color. **Match color across set** copies that shade to the other pieces. Choose **Stockings** or **Bodystockings** for the leg layer. Boutique bras and briefs keep an opaque lining under their adjustable outer fabric. Use **Wardrobe** to hide or isolate a layer.
 
 In **Outfit → Shoes**, choose a heel profile, then adjust its height, finish and color. The 2–10 cm slider sets a target rise. The ankle angle has a limit for small feet. Changing height also shifts the knees, pelvis and spine. Select **Barefoot** to return to the normal stance.
 

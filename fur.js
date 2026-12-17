@@ -8,7 +8,7 @@ import { fitCups } from "./cups.js";
 import { applyMatte, matteAtlas, exportMatte } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
 import { dressSuit, exportSuit } from "./liquid.js";
-import { liquidSuit, legacyShoe } from "./intimates.js";
+import { liquidSuit, legacyShoe, selection } from "./intimates.js";
 import { exportAccessory, exportGeometry } from "./drape.js";
 import { knit } from "./fabric.js";
 // Clip each surface triangle to the fabric edges in body space, then
@@ -154,6 +154,17 @@ export async function bodyHair(hero, settings) {
     const legs = json.skins[0].joints.map((id) =>
       /^(Left|Right)UpLeg$/.test(json.nodes[id].name),
     );
+    // The two legs can occupy the same position in the rest mesh. Use
+    // signed weights to keep the insert between them when posing.
+    let thighBalance;
+    if (selection(settings, "hose")?.pantyhose) {
+      const sides = json.skins[0].joints.map((id, i) =>
+        legs[i] ? (json.nodes[id].name.startsWith("Left") ? 1 : -1) : 0,
+      );
+      thighBalance = new Float32Array(weights.length / 4);
+      for (let i = 0; i < weights.length; i++)
+        thighBalance[i >> 2] += sides[joints[i]] * weights[i];
+    }
     const patch = new Map();
     function hairVertex(i) {
       if (!patch.has(i)) {
@@ -186,6 +197,8 @@ export async function bodyHair(hero, settings) {
         });
       const fitted =
         surface &&
+        // An underlayer shares the stocking atlas so it never pokes through.
+        !selection(settings, "hose")?.pantyhose &&
         (brief?.minimal || brief?.id === "thong") &&
         tailor(hero, settings, brief, surface);
       if (suit) dressSuit(hero, surface.mesh, suit, surface.panels);
@@ -197,6 +210,7 @@ export async function bodyHair(hero, settings) {
           brief: fitted ? undefined : brief,
           uv,
           armWeight,
+          thighBalance,
           hip,
           cup: top && attr(top.indices),
         });

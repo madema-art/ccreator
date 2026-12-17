@@ -12,7 +12,7 @@ export function fittedBrief(data, params) {
   if (bottom) return basicBrief(bottom);
   const chosen = selection(data, "brief");
   if (chosen) return chosen;
-  if (nightie(data, params)) return;
+  if (selection(data, "hose")?.pantyhose || nightie(data, params)) return;
   const slip = selection(data, "slip"),
     body = selection(data, "body");
   if (

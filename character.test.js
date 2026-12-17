@@ -3468,3 +3468,86 @@ test("upper mound size survives save and only opts into fitted briefs when reduc
     assert.equal(Boolean(fittedBrief(saved, params)), size < 1);
   }
 });
+
+import { vintagePanel } from "./fabric.js";
+test("vintage hosiery starts alone and fits independent bra and brief choices", () => {
+  const base = {
+    ...initial,
+    weight: 1.65,
+    outfit: "office",
+    layers: {},
+    shoes: "heels",
+    breastFirmness: 0.21,
+  };
+  const data = structuredClone(base);
+  wear(data, ["liquid"]);
+  wear(data, ["vintage"]);
+  assert.deepEqual(data.layers.lingerie, { hose: "vintage" });
+  const params = buildParams(data, catalog);
+  const fit = basicFit(data, params);
+  assert(fit.removeTop && fit.removeBottom && fit.matte);
+  assert(!params.underwear && !fittedBrief(data, params));
+  assert.equal(params.shoes, "heels");
+  assert.deepEqual(basePieces(data), {});
+  assert.equal(params.breastFirmness, base.breastFirmness);
+  wear(data, ["thong"]);
+  assert.equal(fittedBrief(data, buildParams(data, catalog)).id, "thong");
+  assert(basicFit(data, buildParams(data, catalog)).removeTop);
+  wear(data, ["softcup"]);
+  const layered = buildParams(data, catalog);
+  assert(!basicFit(data, layered).removeTop);
+  assert(layered.breastFirmness > base.breastFirmness);
+  assert.equal(selection(data, "hose").id, "vintage");
+  delete data.layers.lingerie.brief;
+  assert(basicFit(data, buildParams(data, catalog)).removeBottom);
+  assert.equal(selection(data, "bra").id, "softcup");
+  wear(data, ["liquid"]);
+  assert.deepEqual(data.layers.lingerie, { body: "liquid" });
+});
+test("stocking and insert dyes round-trip and reject out-of-range finishes", () => {
+  const base = { ...initial, outfit: "none", layers: {} };
+  const data = structuredClone(base);
+  wear(data, ["vintage"]);
+  const finish = {
+    color: "#998866",
+    opacity: 0,
+    gussetColor: "#221144",
+    gussetOpacity: 1,
+  };
+  data.layers.finishes = { vintage: finish };
+  wear(data, ["stay"]);
+  wear(data, ["vintage"]);
+  assert.deepEqual(unpack(preset(data, "Nylon"), base).data, data);
+  for (const bad of [
+    { gussetOpacity: -0.01 },
+    { gussetOpacity: 1.01 },
+    { gussetColor: "beige" },
+  ]) {
+    data.layers.finishes.vintage = { ...finish, ...bad };
+    assert.throws(() => unpack(preset(data, "Nylon"), base));
+  }
+});
+test("vintage panels place the insert between thighs and run from high waist to toe", () => {
+  assert.equal(vintagePanel(0.08, 0.12, 0, 0.64), undefined);
+  assert.equal(vintagePanel(0.08, 0.11, 0, 0.63), "waist");
+  assert.equal(vintagePanel(0.06, 0.035, 0.09, 0.55), "reinforced");
+  assert.equal(vintagePanel(0.004, -0.058, 0.031, 0.46, 0), "gusset");
+  for (const leg of [-0.85, 0.85])
+    assert.notEqual(vintagePanel(0.004, -0.058, 0.031, 0.46, leg), "gusset");
+  assert.equal(vintagePanel(0.07, -0.33, 0, 0.19), "leg");
+  assert.equal(vintagePanel(0.07, -0.49, 0.09, 0.03), "toe");
+});
+test("heavier builds pad the seat and hamstring without widening the center", () => {
+  const depth = (mass, x, y) =>
+    profile(
+      thighFolds({ ...defaults, apronFold: 0 }, mass, 0.75),
+      x,
+      y,
+      -0.06,
+      -0.08,
+    )[1];
+  for (const y of [-0.035, -0.115]) {
+    assert(depth(1.8, 0.06, y) < depth(0.65, 0.06, y) - 0.005);
+    assert.equal(depth(1.8, 0, y), depth(0.65, 0, y));
+  }
+});

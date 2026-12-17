@@ -35,6 +35,7 @@ export function thighFolds(shape, weight, seatSize) {
   // Midpoint gives the automatic shape. Limit extra depth above it.
   const gain = (x) => (x < 0.5 ? 2 * x : 1 + 0.65 * (x - 0.5));
   const belly = frontLoad * gain(shape.apronFold);
+  const padding = mass * mass * clamp(2 * seatSize);
   const seat = backLoad * gain(shape.seatFold);
   // Shared valley for the return of the lip and its contact shadow.
   const valley = (u, y) => y - apronCrease(u);
@@ -104,6 +105,13 @@ export function thighFolds(shape, weight, seatSize) {
           seat * mask * ease((0.05 - y) / 0.03) * ease((y + 0.18) / 0.04);
         const crease = bell(d / 0.014);
         const roll = bell((d - 0.039) / 0.033);
+        // Broad support on either side of the fold. Feather the added
+        // volume into the hamstring and leave the cleft and crease intact.
+        const pad = h * amount * padding * (1 - crease);
+        const cheek = bell((d - 0.041) / 0.046);
+        const thigh = bell((d + 0.038) / 0.045);
+        out[2] -= pad * (0.009 * cheek + 0.01 * thigh);
+        out[1] -= pad * 0.006 * cheek * softness;
         out[2] += h * amount * (0.012 * crease * definition - 0.007 * roll);
         out[1] -= h * amount * (0.01 * roll * softness + 0.002 * crease);
       }

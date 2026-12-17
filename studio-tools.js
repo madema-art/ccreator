@@ -185,7 +185,12 @@ export function toolIndex() {
             "Overall intensity",
             ...Object.values(cosmetics).flatMap((o) => Object.keys(o)),
           ],
-          Outfit: ["Liquid Gloss bodysuit", "No clothing", "Restore outfit"],
+          Outfit: [
+            "Liquid Gloss bodysuit",
+            "Vintage pantyhose",
+            "No clothing",
+            "Restore outfit",
+          ],
           Shoes: ["Barefoot"],
           Breasts: ["Focus chest", "Areola"],
         }[tab] || []),
@@ -195,6 +200,9 @@ export function toolIndex() {
         // Distribution mirrors these fields. Send searches to the dedicated panel.
         if (tab === "Distribution" && n.startsWith("Mons ")) continue;
         let aliases = "";
+        if (n === "Vintage pantyhose")
+          aliases =
+            "old fashioned high waist tights hosiery stockings gusset nylon";
         if (/^Clitor(is|al) /.test(n)) aliases = "clitoris clitorus clitoral";
         if (n.startsWith("Mons "))
           aliases = "mons pubis pubic mound upper mound";

@@ -34,7 +34,12 @@ export function basePieces(data) {
   const result = {};
   if (data.outfit !== "none") return result;
   const l = data.layers ?? {};
-  if (l.solo || selection(data, "slip") || selection(data, "body"))
+  if (
+    l.solo ||
+    selection(data, "hose")?.pantyhose ||
+    selection(data, "slip") ||
+    selection(data, "body")
+  )
     return result;
   const parts = outfitParts(data);
   if (parts.dress && !l.hidedress) return result;
@@ -66,9 +71,15 @@ export function basicFit(settings, params) {
   const lower = params.bottom === "bikini_bottom" && bottom;
   const bare = settings.outfit === noClothing;
   const slip = nightie(settings, params);
+  const hose = !!selection(settings, "hose")?.pantyhose;
+  const soloTop =
+    hose && params.top === "bikini_top" && !selection(settings, "bra");
+  const soloBottom =
+    hose && params.bottom === "bikini_bottom" && !selection(settings, "brief");
   const suit = liquidSuit(settings, params);
   const removeTop =
     !!suit ||
+    soloTop ||
     bare ||
     !!settings.layers?.topless ||
     !!upper ||
@@ -77,8 +88,9 @@ export function basicFit(settings, params) {
   return {
     upper,
     removeTop,
-    removeBottom: !!suit || (!!slip && !selection(settings, "brief")),
+    removeBottom:
+      !!suit || soloBottom || (!!slip && !selection(settings, "brief")),
     bare,
-    matte: bare || !!settings.layers?.topless || sheer,
+    matte: bare || hose || !!settings.layers?.topless || sheer,
   };
 }
