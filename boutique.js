@@ -83,7 +83,7 @@ function suitOptions(ui, editor, finish, data) {
   ui.el(
     editor,
     "p",
-    "The built-in bra lifts and gathers the bust. Push-up gives the most lift. The bust and brief stay lined.",
+    "The built-in bra lifts and gathers the bust. Push-up gives the most lift. Transparency affects the entire suit, including the feet.",
   );
   ui.button(editor, "Match stilettos", () =>
     ui.change(() => {
@@ -275,18 +275,30 @@ export function boutique(ui, data, redraw) {
         item.trim ?? finish.color ?? item.color,
         true,
       );
-      control(editor, finish, "opacity", "Opacity", item.opacity);
+      control(
+        editor,
+        finish,
+        "opacity",
+        "Transparency",
+        item.opacity,
+        false,
+        true,
+      );
     }
     if (item.nightie)
       el(
         editor,
         "p",
-        "Wear on its own for natural movement. Opacity adjusts the sheer fabric. The woven panels stay lined.",
+        "Wear on its own for natural movement. Transparency includes the embroidered panels.",
       );
     if (item.lift)
       control(editor, finish, "support", "Push-up lift", item.lift);
     if (["brief", "bra"].includes(department))
-      el(editor, "p", "The outer fabric adjusts over an opaque lining.");
+      el(
+        editor,
+        "p",
+        "0 is solid, 100 is clear. Other layers keep their own settings.",
+      );
   }
   const grid = el(root, "div", null, "merch");
   if (department === "sets") {
@@ -408,15 +420,22 @@ export function basicPanel(ui, data, focus) {
   const active = basePieces(fittingSettings(data));
   button(
     row,
-    "Micro set",
+    "Bare Minimum",
     () => change(() => equip(data, "outfit", "none")),
     !!active.top && !!active.bottom,
   );
+  button(
+    row,
+    "No clothing",
+    () => change(() => equip(data, "outfit", noClothing)),
+    data.outfit === noClothing,
+  );
   if (
-    on ||
-    !selection(data, "hose")?.pantyhose ||
-    selection(data, "bra") ||
-    data.layers.top
+    data.outfit !== noClothing &&
+    (on ||
+      !selection(data, "hose")?.pantyhose ||
+      selection(data, "bra") ||
+      data.layers.top)
   )
     button(
       row,
@@ -429,13 +448,28 @@ export function basicPanel(ui, data, focus) {
     button(note, "Inspect breasts", focus);
   }
   if (data.outfit === noClothing) return;
+  if (active.top || active.bottom)
+    el(
+      root,
+      "p",
+      "Micro set · 0 is solid, 100 is clear. Expand each piece for color and fit.",
+    );
   for (const slot of ["top", "bottom"]) {
     if (!active[slot]) continue;
     const top = slot === "top",
       title = top ? "Micro top" : "Micro bottom";
+    const style = (data.basics[slot] ??= {});
+    control(
+      root,
+      style,
+      "opacity",
+      (top ? "Top" : "Bottom") + " transparency",
+      1,
+      false,
+      true,
+    );
     const box = section(title);
     box.classList.add("baseFold");
-    const style = (data.basics[slot] ??= {});
     const editor = el(box, "section", null, "fitting");
     const summary = box.firstChild;
     summary.style.setProperty("--fabric", active[slot].color);
@@ -454,7 +488,6 @@ export function basicPanel(ui, data, focus) {
       style.color ?? baseStyle.color,
       true,
     );
-    control(editor, style, "opacity", title + " opacity", 1);
     control(
       editor,
       style,
@@ -466,11 +499,6 @@ export function basicPanel(ui, data, focus) {
       control(editor, style, "rise", "Waist height", 0.4);
       control(editor, data, "gusset", "Gusset width");
     }
-    el(
-      editor,
-      "p",
-      "Opacity runs from 0 (clear) to 100 (solid). Sheer pieces use matte skin.",
-    );
     const tools = el(editor, "div", null, "chips");
     if (active.top && active.bottom)
       button(tools, "Match colors", () =>

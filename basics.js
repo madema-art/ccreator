@@ -1,4 +1,4 @@
-import { liquidSuit, nightie, selection } from "./intimates.js";
+import { liquidSuit, pieces, selection } from "./intimates.js";
 import { looks, noClothing, outfitParts } from "./wardrobe.js";
 
 export const baseStyle = {
@@ -70,30 +70,36 @@ export function basicFit(settings, params) {
   const upper = params.top === "bikini_top" && top;
   const lower = params.bottom === "bikini_bottom" && bottom;
   const bare = settings.outfit === noClothing;
-  const slip = nightie(settings, params);
-  const hose = !!selection(settings, "hose")?.pantyhose;
-  const soloTop =
-    hose && params.top === "bikini_top" && !selection(settings, "bra");
-  const soloBottom =
-    hose && params.bottom === "bikini_bottom" && !selection(settings, "brief");
+  const hose = selection(settings, "hose");
+  const stockings = !!hose?.pantyhose;
+  const bra = params.top === "bikini_top" && selection(settings, "bra");
+  const brief =
+    params.bottom === "bikini_bottom" && selection(settings, "brief");
   const suit = liquidSuit(settings, params);
+  const overlay =
+    stockings || !!selection(settings, "body") || !!selection(settings, "slip");
+  // Ara supplies template bikini meshes. Only keep an actual chosen layer.
+  const soloTop = overlay && params.top === "bikini_top" && !bra;
+  const soloBottom = overlay && params.bottom === "bikini_bottom" && !brief;
   const removeTop =
-    !!suit ||
-    soloTop ||
-    bare ||
-    !!settings.layers?.topless ||
-    !!upper ||
-    (!!slip && !selection(settings, "bra"));
-  const sheer = upper?.opacity < 1 || lower?.opacity < 1;
+    !!suit || soloTop || bare || !!settings.layers?.topless || !!upper;
+  const sheer =
+    upper?.opacity < 1 ||
+    lower?.opacity < 1 ||
+    bra?.opacity < 1 ||
+    brief?.opacity < 1 ||
+    suit?.opacity < 1 ||
+    (stockings && !brief && hose.gussetOpacity < pieces.vintage.gussetOpacity);
+
   return {
     upper,
+    braOpacity: bra?.opacity ?? 1,
     removeTop,
-    removeBottom:
-      !!suit || soloBottom || (!!slip && !selection(settings, "brief")),
+    removeBottom: !!suit || soloBottom,
     bare,
     // A pair of stockings isn't a request to replace the skin under a
     // complete outfit. Exposed previews keep their diffuse art direction.
-    stockings: hose,
-    matte: bare || soloTop || !!settings.layers?.topless || sheer,
+    stockings,
+    matte: bare || (soloTop && !suit) || !!settings.layers?.topless || sheer,
   };
 }

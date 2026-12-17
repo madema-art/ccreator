@@ -78,7 +78,7 @@ function clip(poly, axis) {
 }
 
 // The first few millimetres of the texture are binding, a line of stitches
-// and a recessed join. The micro cut sets opacity on the whole material.
+// and a recessed join. Opacity belongs to the whole material.
 function textile(item) {
   const size = 512,
     canvas = document.createElement("canvas");
@@ -92,10 +92,7 @@ function textile(item) {
         u = (x / size) * 3,
         v = y / size;
       const band = mm < 1.85;
-      const a = band
-        ? 1
-        : Math.min(1, weave(item.fabric, u, v)) *
-          (item.id === "micro" ? 1 : item.opacity);
+      const a = band ? 1 : Math.min(1, weave(item.fabric, u, v));
       const thread = mm > 0.75 && mm < 1.13 && y % 40 < 26;
       const light = thread
         ? 1.38
@@ -193,7 +190,7 @@ export function tailor(hero, settings, item, { mesh, points, faces, span }) {
     g.setAttribute(name, new T.Float32BufferAttribute(values, size));
   g.setAttribute("skinIndex", new T.Uint16BufferAttribute(joints, 4));
   g.setIndex(indices);
-  const opacity = item.id === "micro" ? item.opacity : 1;
+  const opacity = item.opacity;
   const material = new T.MeshStandardMaterial({
     opacity,
     transparent: opacity < 1,

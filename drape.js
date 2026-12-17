@@ -29,11 +29,7 @@ function cloth(item, repeats, length) {
         // A double layer sweeps across the hip and thins toward the hem.
         const bias = Math.sin((Math.PI * y) / 512) ** 2;
         const seam = Math.min(1, y / 64);
-        density = edge
-          ? 0.94
-          : lace
-            ? 0.85
-            : item.opacity * (1 + 0.52 * bias) * seam;
+        density = edge ? 1 : lace ? 0.85 : (1 + 0.52 * bias) * seam;
       }
       img.data[pixel + 3] = 255 * a * density;
     }
@@ -50,6 +46,7 @@ export function drape(hero, settings) {
   const item = dye(selection(settings, "slip"));
   if (
     !item ||
+    item.opacity === 0 ||
     hero.params.top !== "bikini_top" ||
     hero.params.bottom !== "bikini_bottom"
   )
@@ -220,7 +217,7 @@ export function drape(hero, settings) {
     name: item.name,
     map: cloth(item, Math.round(perimeter / 0.064), ((top - base) * H) / 0.064),
     transparent: true,
-    opacity: item.nightie ? 1 : item.opacity,
+    opacity: item.opacity,
     side: T.DoubleSide,
     roughness: item.fabric === "Satin" ? 0.29 : 0.74,
     depthWrite: false,

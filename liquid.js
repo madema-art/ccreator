@@ -188,16 +188,11 @@ export function updateSuit(hero, item) {
     m.depthWrite = !m.transparent;
     m.needsUpdate = true;
   }
-  // Keep the same lining in the viewer and in GLB. The skin underneath
-  // stays complete even at the sheer end of the slider.
-  const colors = hero.suit.geometry.attributes.color;
-  if (hero.suitOpacity !== opacity) {
-    const lining = hero.suitLining;
-    for (let i = 0; i < colors.count; i++)
-      colors.setW(i, opacity + (1 - opacity) * lining[i]);
-    colors.needsUpdate = true;
-    hero.suitOpacity = opacity;
-  }
+  // One material alpha for the entire piece, including trim and toe binding.
+  // glTF consumes the same factor. Keep the skin depth pass intact.
+  m.opacity = opacity;
+  hero.suit.visible = opacity > 0;
+  hero.suit.castShadow = opacity === 1;
   m.color.set(item.color);
   m.roughness = 0.49 - 0.32 * item.shine;
   m.clearcoat = item.shine;
@@ -206,7 +201,7 @@ export function updateSuit(hero, item) {
 
 // Locate each toe cap on the pitched foot itself. Shoe height changes
 // the forefoot position before binding, so ankle height is not a reliable guide.
-function bindFeet(geometry, h, lining) {
+function bindFeet(geometry, h) {
   const { position: p } = geometry.attributes;
   const tips = [-Infinity, -Infinity];
 
@@ -231,7 +226,6 @@ function bindFeet(geometry, h, lining) {
     const point = new Vector3().fromBufferAttribute(p, i);
     point.index = i;
     caps[side].push(point);
-    if (lining) lining[i] = 1;
   }
   const original = geometry.index.array;
   const faceId = (a, b, c) => [a, b, c].sort((i, j) => i - j).join("/");
@@ -308,32 +302,7 @@ export function dressSuit(hero, mesh, item, panels) {
   g.setIndex(skin.concat(fabric));
   const { position, color } = g.attributes;
   const rgba = new BufferAttribute(new Float32Array(position.count * 4), 4);
-  const lining = (hero.suitLining = new Float32Array(position.count));
-  const smooth = MathUtils.smoothstep;
-  const h = hero.height;
-  const arm = mesh.skeleton.bones.map((b) => /Arm|Hand/.test(b.name));
   for (let i = 0; i < position.count; i++) {
-    const x = Math.abs(position.getX(i)) / h,
-      y = position.getY(i) / h,
-      z = position.getZ(i) / h;
-    const bust =
-      smooth(y, 0.55, 0.602) *
-      (1 - smooth(y, 0.731, 0.77)) *
-      smooth(z, -0.02, 0.038);
-    const brief =
-      smooth(y, 0.345, 0.39) *
-      (1 - smooth(y, 0.478, 0.521)) *
-      (1 - smooth(x, 0.055 + 0.97 * (y - 0.38), 0.102 + 0.97 * (y - 0.38)));
-    const uv = g.attributes.uv;
-    const cup =
-      uv &&
-      Math.abs(uv.getX(i) * 2048 - 779.33) < 187 &&
-      Math.abs(uv.getY(i) * 2048 - 619) < 72;
-    lining[i] = arm[g.attributes.skinIndex.getX(i)]
-      ? 0
-      : cup
-        ? 1
-        : Math.max(brief, bust);
     rgba.setXYZW(
       i,
       color?.getX(i) ?? 1,
@@ -342,7 +311,7 @@ export function dressSuit(hero, mesh, item, panels) {
       1,
     );
   }
-  if (footed) bindFeet(cloth, hero.height, lining);
+  if (footed) bindFeet(cloth, hero.height);
   cloth.setAttribute("color", rgba);
   const material = new MeshPhysicalMaterial({
     name: "Liquid Gloss",
@@ -405,7 +374,7 @@ export function exportSuit(suit, skin, json, append) {
       name: m.name,
       alphaMode: m.transparent ? "BLEND" : "OPAQUE",
       pbrMetallicRoughness: {
-        baseColorFactor: [...m.color.toArray(), 1],
+        baseColorFactor: [...m.color.toArray(), m.opacity],
         roughnessFactor: m.roughness,
         metallicFactor: m.metalness,
       },
@@ -417,7 +386,7 @@ export function exportSuit(suit, skin, json, append) {
       },
     }) - 1;
   // Skin indices are ordered uncovered first. Drop the underlay on opaque
-  // export. Translucent exports need the lining alpha and a sub-mm offset
+  // export. Translucent exports need a sub-mm offset
   // because GLB has no polygon offset material setting.
   const attributes = { ...skin.attributes };
   if (m.map) {

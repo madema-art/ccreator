@@ -278,7 +278,10 @@ function shapeKey(settings = ageLook(fittingSettings(data))) {
     const { color, shine, opacity, ...rest } = finish;
     shape.layers = {
       ...shape.layers,
-      finishes: { ...shape.layers.finishes, liquid: rest },
+      finishes: {
+        ...shape.layers.finishes,
+        liquid: { ...rest, sheer: opacity < 1 },
+      },
     };
   }
   return JSON.stringify(shape);
@@ -819,7 +822,8 @@ function panel() {
       Hair: "Head hair",
       Skin: "Skin tone",
       Body: "Build",
-      Outfit: "Complete looks",
+      Outfit: "Base layers",
+      Jewelry: "Glasses & jewelry",
     }[tab] ?? tab) +
     '<button title="Reset ' +
     tab +
@@ -886,11 +890,7 @@ function panel() {
   }
   extraPanel(aside, fields);
   const kit = ui(aside, { change, remember, sync });
-  if (tab === "Outfit")
-    featuredLooks(kit, data, (...args) => {
-      if (!hero?.studioPose) refresh.focus(...args);
-    });
-  if (["Outfit", "Wardrobe", "Lingerie"].includes(tab)) {
+  if (tab === "Outfit") {
     function inspectChest() {
       openTab("Breasts");
       refresh.focus("chest");
@@ -898,38 +898,20 @@ function panel() {
       fold.open = true;
       fold.scrollIntoView({ block: "start" });
     }
-    const layers = kit.section("Base layers");
-    basicPanel(ui(layers, { change, remember, sync }), data, inspectChest);
-    const active =
-      data.outfit === noClothing &&
-      data.shoes === "none" &&
-      !data.accessories.length &&
-      !data.adornments?.frame &&
-      !data.adornments?.chain &&
-      !data.adornments?.ear &&
-      data.earrings === "none";
-    const button = kit.button(
-      layers,
-      "No clothing",
-      () => change(() => equip(data, "outfit", noClothing)),
-      active,
-    );
-    button.className = "removeOutfit";
-    button.title = "Remove clothing, shoes and accessories · Undo to restore";
-    button.insertAdjacentHTML(
-      "afterbegin",
-      '<i data-lucide="person-standing"></i>',
-    );
+    basicPanel(kit, data, inspectChest);
     if (data.outfit === noClothing) {
       const previous = history.findLast((entry) => entry.outfit !== noClothing);
-      layers.open = true;
-      const note = kit.el(layers, "div", null, "outfitNote");
+      const note = kit.el(aside, "div", null, "outfitNote");
       kit.button(note, "Edit areolas", inspectChest);
       if (previous)
         kit.button(note, "Restore outfit", () =>
           change(() => restoreOutfit(data, previous)),
         );
     }
+    kit.el(aside, "h3", "Featured");
+    featuredLooks(kit, data, (...args) => {
+      if (!hero?.studioPose) refresh.focus(...args);
+    });
   }
   if (tab === "Breasts" && data.outfit !== noClothing) {
     const row = kit.el(aside, "div", null, "baseActions");
@@ -1315,20 +1297,16 @@ function areaOptions(key, kit) {
     "Distribution",
     "Body hair",
     "Pubic hair",
-    "Shoes",
   ].includes(key);
   if (!face && !body) return;
   const { root, el, button } = kit;
   const tools = el(root, "div", null, "areaTools");
   const heading = root.querySelector("h2");
   heading.after(tools);
-  const choices = face
-    ? ["Makeup", "Jewelry", "Skin"]
-    : ["Clothes", "Layers", "Jewelry", "Skin"];
+  const choices = face ? ["Makeup", "Skin"] : ["Skin"];
   if (!choices.includes(areaTool)) areaTool = null;
-  const show = (tool, slot) => {
+  const show = (tool) => {
     areaTool = tool;
-    if (slot) editPiece(slot);
     panel();
     $("aside").scrollTop = 0;
   };
@@ -1336,19 +1314,7 @@ function areaOptions(key, kit) {
     const b = button(
       tools,
       name,
-      () =>
-        show(
-          areaTool === name ? null : name,
-          name === "Layers" && areaTool !== name
-            ? ["Pelvis", "Glutes"].includes(key)
-              ? "brief"
-              : ["Legs", "Shoes"].includes(key)
-                ? "hose"
-                : key === "Breasts"
-                  ? "bra"
-                  : "body"
-            : null,
-        ),
+      () => show(areaTool === name ? null : name),
       areaTool === name,
     );
     b.setAttribute("aria-expanded", String(areaTool === name));
@@ -1379,9 +1345,6 @@ function areaOptions(key, kit) {
     }
     skinPanel(local, data);
     portraitPanel("Skin", local, data);
-  } else if (areaTool === "Jewelry") {
-    jewelryFit(local, data);
-    jewelryPanel(local, data);
   } else if (areaTool === "Makeup") {
     makeupPanel(local, data);
     const name = key === "Mouth" ? "Lips" : key;
@@ -1392,23 +1355,7 @@ function areaOptions(key, kit) {
       section.open = true;
       bar.after(section);
     }
-  } else if (areaTool === "Clothes") {
-    const baseLayers = local.section("Base layers");
-    basicPanel(ui(baseLayers, { change, remember, sync }), data, () =>
-      openTab("Breasts", "focus"),
-    );
-    featuredLooks(local, data, () => {});
-    wardrobePanel(local, data, gallery, (slot) => {
-      if (slot === "Shoes") {
-        const shoes = box.querySelector(".areaShoes");
-        shoes.open = true;
-        shoes.scrollIntoView({ block: "start" });
-      } else show("Layers", slot);
-    });
-    const shoes = local.section("Footwear");
-    shoes.classList.add("areaShoes");
-    shoePanel(ui(shoes, { change, remember, sync }), data);
-  } else boutique(local, data, panel);
+  }
 }
 function pickFeature(hit) {
   if (step >= 0) return;

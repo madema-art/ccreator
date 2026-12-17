@@ -1,6 +1,6 @@
 import { customRegions, moundLift } from "./mons.js";
 import { basePieces, basicBrief } from "./basics.js";
-import { liquidSuit, nightie, selection } from "./intimates.js";
+import { liquidSuit, selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
 
 // Fitted cuts follow the skinned surface, including the underside.
@@ -12,22 +12,23 @@ export function fittedBrief(data, params) {
   if (bottom) return basicBrief(bottom);
   const chosen = selection(data, "brief");
   if (chosen) return chosen;
-  if (selection(data, "hose")?.pantyhose || nightie(data, params)) return;
-  const slip = selection(data, "slip"),
-    body = selection(data, "body");
+  if (
+    selection(data, "hose")?.pantyhose ||
+    selection(data, "slip") ||
+    selection(data, "body")
+  )
+    return;
   if (
     (data.tissue?.["Upper mound size"] ?? 1) === 1 &&
     !customRegions(data.tissue) &&
     !moundLift(data.tissue) &&
-    !slip &&
-    !body &&
     data.weight <= 1 &&
     (data.gusset ?? 0.5) === 0.5 &&
     (data.tissue?.["Pelvic contour"] ?? 0.5) === 0.5
   )
     return;
   const style = data.layers?.styles?.bikini_bottom;
-  const color = style?.color ?? slip?.color ?? body?.color ?? "#c99136";
+  const color = style?.color ?? "#c99136";
   return {
     id: "base",
     slot: "brief",

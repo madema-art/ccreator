@@ -62,12 +62,7 @@ export function equip(data, slot, id) {
   data[slot] = id;
   if (slot === "outfit") {
     data.layers = {};
-    if (id === noClothing) {
-      data.shoes = "none";
-      data.accessories = [];
-      data.earrings = "none";
-      if (data.adornments) data.adornments = {};
-    }
+    if (id === noClothing) data.shoes = "none";
   }
   if (slot === "shoes") {
     delete data.layers.hideShoes;
@@ -80,16 +75,6 @@ export function outfitParts(p) {
 }
 
 export function restoreOutfit(data, previous) {
-  if (previous.adornments)
-    data.adornments = structuredClone(previous.adornments);
-  for (const key of [
-    "outfit",
-    "layers",
-    "shoes",
-    "shoeStyle",
-    "accessories",
-    "earrings",
-    "earringMetal",
-  ])
+  for (const key of ["outfit", "layers", "shoes", "shoeStyle"])
     data[key] = structuredClone(previous[key]);
 }

@@ -1063,7 +1063,7 @@ test("Blush nightie removes support and default underwear without changing the c
   assert(!params.underwear);
   assert.deepEqual(basePieces(data), {});
   const fit = basicFit(data, params);
-  assert(fit.removeTop && fit.removeBottom && !fit.matte);
+  assert(fit.removeTop && fit.removeBottom && fit.matte);
   assert.equal(fittedBrief(data, params), undefined);
   assert.equal(selection(data, "slip").fabric, "Chiffon");
   data.layers.finishes = {
@@ -3775,4 +3775,166 @@ test("Pigment controls change the painted shape independently of position", () =
   assert.equal(large[0].alpha, 0.91);
   assert.deepEqual(draw({ size: 0 }), []);
   assert.deepEqual(draw({ strength: 0 }), []);
+});
+
+import { exportMatte } from "./matte.js";
+import { updateSuit } from "./liquid.js";
+import { MeshPhysicalMaterial } from "three";
+
+test("Clothing and Accessories have separate destinations and edits", () => {
+  const index = toolIndex();
+  assert(
+    index.some(
+      (i) =>
+        i.title === "Bare Minimum" &&
+        i.tab === "Outfit" &&
+        i.path === "Clothing / Looks",
+    ),
+  );
+  assert(
+    index.some(
+      (i) => i.tab === "Jewelry" && i.path.startsWith("Accessories /"),
+    ),
+  );
+  const d = {
+    ...initial,
+    layers: {},
+    outfit: "street",
+    accessories: ["sport_socks"],
+    earrings: "studs",
+    adornments: { frame: "oval" },
+  };
+  const before = structuredClone(d);
+  equip(d, "outfit", noClothing);
+  assert.deepEqual(d.accessories, before.accessories);
+  assert.equal(d.earrings, "studs");
+  assert.deepEqual(d.adornments, before.adornments);
+  d.earrings = "pearl_drops";
+  restoreOutfit(d, before);
+  assert.equal(d.earrings, "pearl_drops");
+  assert.equal(d.outfit, "street");
+});
+test("bra panels and straps share the selected alpha through GLB export", () => {
+  for (const opacity of [0, 0.38, 1]) {
+    const d = {
+      ...initial,
+      layers: { finishes: { softcup: { opacity } } },
+      outfit: "none",
+    };
+    wear(d, ["softcup", "hip"]);
+    const fit = basicFit(d, buildParams(d, catalog));
+    const json = {
+      materials: ["Bikini top", "Bikini strings", "Skin"].map((name) => ({
+        name,
+        pbrMetallicRoughness: {},
+      })),
+      meshes: [{ primitives: [0, 1, 2].map((material) => ({ material })) }],
+    };
+    exportMatte(json, fit);
+    assert.equal(json.materials.length, opacity === 0 ? 1 : 3);
+    assert.equal(
+      json.meshes[0].primitives.at(-1).material,
+      json.materials.length - 1,
+    );
+    assert.equal(fit.matte, opacity < 1);
+    for (const m of json.materials.slice(0, -1))
+      assert.equal(m.pbrMetallicRoughness.baseColorFactor?.[3] ?? 1, opacity);
+  }
+});
+test("Liquid Gloss can go fully clear and back without leaving a lining or a shadow", () => {
+  const d = { ...initial, outfit: "none", layers: {} };
+  wear(d, ["liquid"]);
+  const hero = { suit: new Mesh(undefined, new MeshPhysicalMaterial()) };
+  for (const opacity of [1, 0.66, 0, 0.07, 1]) {
+    d.layers.finishes = { liquid: { opacity } };
+    updateSuit(hero, liquidSuit(d));
+    assert.equal(hero.suit.material.opacity, opacity);
+    assert.equal(hero.suit.visible, opacity > 0);
+    assert.equal(hero.suit.castShadow, opacity === 1);
+    assert.equal(hero.suit.material.depthWrite, opacity === 1);
+    assert.equal(basicFit(d, buildParams(d, catalog)).matte, opacity < 1);
+  }
+});
+test("clear one-piece garments only keep selected underwear", () => {
+  for (const id of ["mist", "blushNightie", "bare", "vintage"]) {
+    const d = {
+      ...initial,
+      weight: 1.67,
+      outfit: "none",
+      layers: { finishes: { [id]: { opacity: 0 } } },
+    };
+    wear(d, [id]);
+    const params = buildParams(d, catalog);
+    const fit = basicFit(d, params);
+    assert(fit.removeTop && fit.removeBottom && fit.matte, id);
+    assert.equal(fittedBrief(d, params), undefined);
+    wear(d, ["softcup", "hip"]);
+    const dressed = buildParams(d, catalog);
+    assert(!basicFit(d, dressed).removeTop);
+    assert.equal(fittedBrief(d, dressed).id, "hip");
+  }
+});
+
+import { knit } from "./fabric.js";
+test("composited brief, gusset and nightie lose all pigment when clear", (t) => {
+  const old = globalThis.document;
+  t.after(() => {
+    if (old) globalThis.document = old;
+    else delete globalThis.document;
+  });
+  let pixels;
+  globalThis.document = {
+    createElement: () => ({
+      getContext: () => ({
+        createImageData: () => ({ data: new Uint8ClampedArray(16) }),
+        putImageData: (img) => {
+          pixels = img.data;
+        },
+      }),
+    }),
+  };
+  const d = {
+    ...initial,
+    outfit: "none",
+    layers: {
+      finishes: {
+        vintage: { opacity: 0, gussetOpacity: 0 },
+        hip: { opacity: 0 },
+        blushNightie: { opacity: 0 },
+      },
+    },
+  };
+  const params = { top: "bikini_top", bottom: "bikini_bottom" };
+  const sample = (x, y, z) => {
+    const pos = [x, y, z, x, y, z, x, y, z];
+    knit(
+      d,
+      { height: 1, atlas: { canvas: { width: 2, height: 2 } }, params },
+      {
+        idx: [0, 1, 2],
+        pos,
+        fitted: pos,
+        uv: [0, 0, 1, 0, 0, 1],
+        armWeight: () => 0,
+        hip: 0.5,
+        brief: selection(d, "brief"),
+      },
+    );
+    return pixels[3];
+  };
+  wear(d, ["vintage", "hip"]);
+  const insert = () => sample(0, 0.46, 0.032);
+  assert.equal(insert(), 0);
+  d.layers.finishes.hip.opacity = 0.5;
+  assert.equal(insert(), 128);
+  d.layers.finishes.vintage.gussetOpacity = 0.5;
+  assert(insert() > 170 && insert() < 195);
+  d.layers.finishes.vintage.gussetOpacity = 1;
+  assert.equal(insert(), 255);
+  assert.equal(sample(0.08, 0.31, 0.03), 0);
+  wear(d, ["blushNightie"], true);
+  assert.equal(sample(0.06, 0.69, 0.11), 0);
+  assert.equal(sample(0.072, 0.785, 0.04), 0);
+  d.layers.finishes.blushNightie.opacity = 1;
+  assert.equal(sample(0.072, 0.785, 0.04), 255);
 });

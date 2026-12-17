@@ -64,7 +64,8 @@ const categories = [
   ],
   ["Hair", "waves", ["Hair", "Facial hair", "Body hair", "Pubic hair"]],
   ["Skin", "droplet", ["Skin", "Makeup"]],
-  ["Outfit", "shirt", ["Outfit", "Wardrobe", "Lingerie", "Shoes", "Jewelry"]],
+  ["Clothing", "shirt", ["Outfit", "Wardrobe", "Lingerie", "Shoes"]],
+  ["Accessories", "gem", ["Jewelry"]],
 ];
 const label = (k) =>
   ({
@@ -103,7 +104,7 @@ export function toolIndex() {
           Nose: "nostrils",
           Mouth: "lips",
           Hair: "haircut hairstyle fringe",
-          Outfit: "clothing clothes",
+          Outfit: "outfit clothing clothes",
           Jewelry: "accessories eyeglasses frames necklaces earrings",
           Lingerie: "stockings bras underwear blush nightie babydolls",
           Jaw: "chin neck",
@@ -204,6 +205,8 @@ export function toolIndex() {
           Outfit: [
             "Liquid Gloss bodysuit",
             "Vintage pantyhose",
+            "Bare Minimum",
+            "Topless",
             "No clothing",
             "Restore outfit",
           ],
@@ -245,6 +248,10 @@ export function toolIndex() {
           aliases =
             "areola areala areolas nipple " +
             (n.startsWith("Both") ? "position" : "");
+        if (n === "Bare Minimum")
+          aliases =
+            "base layers micro set bikini top bottom transparency minimal";
+        if (n === "No clothing") aliases = "bare remove clothes unclothed nude";
         if (n === "Vintage pantyhose")
           aliases =
             "old fashioned high waist tights hosiery stockings gusset nylon";
@@ -330,16 +337,32 @@ export function setupTools(openTab, focus) {
     };
     $("nav").append(b);
   }
-  let current;
+  let current,
+    characterTab = "Body";
+  const spaces = [...document.querySelectorAll("#workspaces button")];
+  for (const b of spaces) {
+    b.onclick = () =>
+      openTab(
+        { Character: characterTab, Clothing: "Outfit", Accessories: "Jewelry" }[
+          b.dataset.space
+        ],
+      );
+  }
   function navigation(tab) {
     showCategories(false);
     const [cat, , tabs] = categories.find(([, , keys]) => keys.includes(tab));
+    const space =
+      cat === "Clothing" || cat === "Accessories" ? cat : "Character";
+    if (space === "Character") characterTab = tab;
+    for (const b of spaces)
+      b.setAttribute("aria-pressed", b.dataset.space === space);
     if (current !== cat) {
       current = cat;
       $("#areaChooser span").textContent = cat;
       const region = $("#regions");
       region.replaceChildren();
       region.dataset.category = cat;
+      region.hidden = tabs.length === 1;
       for (const key of tabs) {
         const b = document.createElement("button");
         b.dataset.tab = key;

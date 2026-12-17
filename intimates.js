@@ -467,7 +467,7 @@ export function wear(data, ids, replace = false) {
       l.hidejacket = true;
     } else if (chosen.body === "liquid") delete chosen.body;
     if (pieces[id].nightie) {
-      // The nightie supplies its own lining. Leave footwear and hosiery alone.
+      // Start the nightie with no additional underlayers.
       for (const under of ["bra", "brief", "body", "belt"])
         delete chosen[under];
       delete l.hidetop;
@@ -541,22 +541,6 @@ export function heelStyle(data) {
     pattern: s.pattern ?? heels[type][3],
   };
 }
-// The opaque lining remains under the adjustable outer fabric.
-export function lining(item) {
-  return (
-    "#" +
-    [1, 3, 5]
-      .map((i) =>
-        Math.round(
-          0x33 +
-            (parseInt(item.color.slice(i, i + 2), 16) - 0x33) * item.opacity,
-        )
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("")
-  );
-}
 export const legacyShoe = (id) =>
   /^(shoes0[1-6]|sandals|flipflops|combat_boots)$/.test(id);
 export function fitIntimates(p, data) {
@@ -608,7 +592,7 @@ export function fitIntimates(p, data) {
     const lift = item.support ?? item.lift;
     styles[id] = {
       number: 1 + Math.round((lift || 0) * 95),
-      color: lining(item),
+      color: item.color,
       color2: item.trim ?? item.color,
       pattern:
         { Lace: "lace", Satin: "satin", Velvet: "velvet" }[item.fabric] ||

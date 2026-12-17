@@ -113,7 +113,7 @@ export function refinePelvis(hero, settings, source) {
   );
   const local = regionalShape(settings.tissue);
   const covered =
-    source.suit || source.coverage
+    source.stylized || source.suit || source.coverage
       ? coveredProfile(settings.tissue, source.suit?.tension)
       : null;
   const padShape = pubicMound(
@@ -325,7 +325,8 @@ export function refinePelvis(hero, settings, source) {
       if (v.depth == null || !v.fade) continue;
       const profile = covered(v.spread, v.depth);
       let adjustment = detail?.(v.spread, v.depth) ?? 0;
-      if (adjustment && source.coverage) adjustment *= source.coverage(v, span);
+      if (adjustment && source.coverage && !source.stylized)
+        adjustment *= source.coverage(v, span);
       if (!profile && !adjustment) continue;
       const d = H * v.fade * ((profile?.lift ?? 0) + adjustment);
       const tip = v.depth < 0.1 ? H * v.fade * adjustment * curve : 0;

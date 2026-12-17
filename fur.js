@@ -193,6 +193,7 @@ export async function bodyHair(hero, settings) {
           pos: originalPosition,
           hip,
           suit,
+          stylized: fit.matte,
           coverage: brief && briefCoverage(brief, settings.gusset ?? 0.5),
         });
       const fitted =
@@ -461,7 +462,7 @@ export async function bake(hero) {
       (p) => json.materials[p.material].name === "Skin",
     );
     Object.assign(skinPart, exportGeometry(snapshot, json, append));
-    if (hero.suit) exportSuit(hero.suit, skinPart, json, append);
+    if (hero.suit?.visible) exportSuit(hero.suit, skinPart, json, append);
     // The extra vertices have no facial deltas. Don't resize the original
     // shared accessors, since lashes and teeth still use the old count.
     for (const target of skinPart.targets ?? [])

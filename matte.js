@@ -43,9 +43,11 @@ export async function matteAtlas(bitmap, stockings = false) {
   return createImageBitmap(canvas);
 }
 
+const cupMaterial = (name) =>
+  name === "Bikini top" || name === "Bikini strings";
 export function removeGarment(name, fit) {
   if (fit.bare) return /^Bikini\b/.test(name);
-  return fit.removeTop && (name === "Bikini top" || name === "Bikini strings");
+  return (fit.removeTop || fit.braOpacity === 0) && cupMaterial(name);
 }
 
 // Use the studio lights on a plain diffuse surface. Keep the original
@@ -63,6 +65,15 @@ export function applyMatte(hero, fit) {
   hero.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (removeGarment(o.material.name, fit)) remove.push(o);
+    if (fit.braOpacity < 1 && cupMaterial(o.material.name)) {
+      Object.assign(o.material, {
+        opacity: fit.braOpacity,
+        transparent: true,
+        depthWrite: false,
+        needsUpdate: true,
+      });
+      o.castShadow = false;
+    }
     if (!matte || o.material !== material) return;
     hero.atlas.chest = chestFrames(o.geometry.attributes);
     hero.atlas.nipples = bindNipples(o.geometry.attributes, hero.atlas.chest);
@@ -83,6 +94,11 @@ export function exportMatte(json, fit) {
   json.materials = json.materials.filter((m, i) => {
     if (removeGarment(m.name, fit)) return false;
     ids.set(i, ids.size);
+    if (fit.braOpacity < 1 && cupMaterial(m.name)) {
+      m.alphaMode = "BLEND";
+      const pbr = m.pbrMetallicRoughness;
+      (pbr.baseColorFactor ??= [1, 1, 1, 1])[3] = fit.braOpacity;
+    }
     if (fit.matte && m.name === "Skin") {
       delete m.normalTexture;
       delete m.occlusionTexture;

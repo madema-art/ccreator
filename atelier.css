@@ -1886,3 +1886,54 @@ body.lighting :is(#inspector, #motionPanel) {
   padding: 8px 12px;
   font-size: 12px;
 }
+
+/* Keep these destinations visible as the region inspector changes. */
+#workspaces {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.12fr;
+  padding: 3px;
+  background: #0e151b;
+  border: 1px solid #344149;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+#workspaces button {
+  background: transparent;
+  color: #b4c3ca;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 8px 2px;
+  border: none;
+  border-radius: 9px;
+}
+#workspaces button:hover { color: white; }
+#workspaces button[aria-pressed="true"] {
+  background: #28423f;
+  color: var(--gold);
+}
+#switcher .heading { position: relative; }
+#switcher #areaMenu { inset: calc(100% + 10px) 0 auto; }
+#regions[data-category="Clothing"] { grid-template-columns: repeat(4, 1fr); }
+#regions[hidden] { display:none; }
+#switcher:has(#regions[hidden]) .heading { margin-bottom: 0; }
+#inspector aside[data-tab="Outfit"] .baseActions button:last-child:nth-child(3) {grid-column: 1 / -1;}
+#inspector aside[data-tab="Outfit"] .baseActions button[aria-pressed="true"] {
+  background:var(--tint);
+}
+@media (max-width: 800px), (max-height: 760px) {
+  #workspaces { margin-bottom: 9px; }
+  #workspaces button { padding-block: 5px; }
+}
+@media (max-width: 410px) {
+  #workspaces button { font-size: 11px; }
+  #switcher .heading h1 { font-size: 26px; }
+}
+#switcher:has(#regions[data-category="Accessories"]) #areaChooser {
+  font-size: clamp(25px, 2.45vw, 32px);
+  gap: 9px;
+}
+#inspector img[data-fitting]:not([src]) { visibility: hidden; }
+#switcher #find { white-space: nowrap; }
+@media (max-width: 370px) {
+  #switcher #find { font-size: 0; gap: 0; }
+}

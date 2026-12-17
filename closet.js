@@ -54,7 +54,7 @@ export function wardrobePanel(ui, data, gallery, edit) {
         ? "No clothing · Barefoot"
         : data.layers.topless
           ? "Topless · Micro bottom"
-          : "Micro set · Barefoot",
+          : "Bare Minimum · Barefoot",
     );
   if (l.solo)
     button(root, "Show all layers", () => change(() => delete l.solo));

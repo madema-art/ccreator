@@ -153,11 +153,16 @@ export function knit(
   function sewNightie(side, t, z, arm) {
     const panel = nightiePanel(side, t, z, arm);
     if (!panel) return;
-    if (panel.bind) return paint(slip, true, "Satin", 0.95);
-    if (panel.lining) paint(slip, false, "Solid", panel.lining);
+    if (panel.bind) return paint(slip, true, "Satin", slip.opacity);
+    if (panel.lining) paint(slip, false, "Solid", slip.opacity * panel.lining);
     paint(slip, false, slip.fabric, slip.opacity * (t < waist ? 0.32 : 1));
     if (panel.lace) {
-      paint(slip, true, "Lace", clamp(weave("Lace", u, v)) * 0.87);
+      paint(
+        slip,
+        true,
+        "Lace",
+        clamp(weave("Lace", u, v)) * 0.87 * slip.opacity,
+      );
     }
   }
   function stitch(pixel, x, y, z, arm, X, Y, Z, leg) {
@@ -219,12 +224,9 @@ export function knit(
     if (brief) {
       const seam = briefCut(brief, side, t, z > 0.01, width, depth);
       if (seam) {
-        const mix = 0.32 + 0.39 * brief.opacity;
-        red = brief.main[0] * mix;
-        green = brief.main[1] * mix;
-        blue = brief.main[2] * mix;
-        alpha = 1;
-        paint(brief, seam === 2);
+        const edge = seam === 2;
+        const grain = edge ? 1 : clamp(weave(brief.fabric, u, v));
+        paint(brief, edge, "Solid", brief.opacity, 0.62 + 0.38 * grain);
       }
     }
     // Composite the stockings over any selected brief. The insert replaces
