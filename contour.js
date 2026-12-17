@@ -1,4 +1,10 @@
-import { monsPad, moundProfile, monsVertex, regionalShape } from "./mons.js";
+import {
+  coveredProfile,
+  monsPad,
+  moundProfile,
+  monsVertex,
+  regionalShape,
+} from "./mons.js";
 import { splitSuit } from "./liquid.js";
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
@@ -98,6 +104,10 @@ export function refinePelvis(hero, settings, source) {
     b.name === "LeftUpLeg" ? 1 : b.name === "RightUpLeg" ? -1 : 0,
   );
   const local = regionalShape(settings.tissue);
+  const covered =
+    source.suit || source.brief
+      ? coveredProfile(settings.tissue, source.suit?.tension)
+      : null;
   const points = [],
     verts = [],
     seams = new Map();
@@ -120,7 +130,7 @@ export function refinePelvis(hero, settings, source) {
       points.push(point);
       seams.set(key, point);
     }
-    if ((local || source.suit) && point.depth == null) {
+    if ((local || covered) && point.depth == null) {
       const chart = monsVertex(tex.x, tex.y);
       if (chart) point.depth = -chart[1];
     }
@@ -217,7 +227,7 @@ export function refinePelvis(hero, settings, source) {
   const strength = (settings.tissue?.["Pelvic contour"] ?? 0.5) * 1.65;
   for (const v of points) {
     const { y, z } = v.r;
-    const d = H * relief(v.x, y, z, span, strength);
+    const d = covered ? 0 : H * relief(v.x, y, z, span, strength);
     const pad = H * v.pad;
     v.p.y -= d + pad * 0.9;
     v.p.z += d * 0.28 + pad * 0.16;
@@ -250,23 +260,18 @@ export function refinePelvis(hero, settings, source) {
       if (v.depth == null) continue;
       v.p.y -= H * v.fade * local(v.spread, v.depth);
     }
-  // Pull a tension crease into the fitted fabric on the welded midline.
-  // The same vertex is shared by the two lower UV islands.
-  if (source.suit)
+  // Apply the covered contour once, after broad mound fitting. Do not
+  // carve a second groove into the shared skin and suit vertices.
+  if (covered)
     for (const v of points) {
-      if (v.depth == null) continue;
-      const width = 0.0048 + 0.0018 * smooth((v.depth - 0.06) / 0.035);
-      const load =
-        source.suit.tension *
-        v.fade *
-        bell((v.depth - 0.082) / 0.035) *
-        smooth((v.depth - 0.022) / 0.03);
-      const groove =
-        0.0068 * bell(v.spread / width) -
-        0.0016 * bell((Math.abs(v.spread) - 0.01) / 0.006);
-      const front = 1 - smooth((v.depth - 0.054) / 0.043);
-      v.p.z -= H * load * groove * front;
-      v.p.y += H * load * groove * (1 - 0.62 * front);
+      if (v.depth == null || !v.fade) continue;
+      const profile = covered(v.spread, v.depth);
+      if (!profile) continue;
+      const d = H * v.fade * profile.lift;
+      const front = 1 - smooth((v.depth - 0.042) / 0.051);
+      v.p.y -= d * (1 - 0.5 * front);
+      v.p.z += d * front;
+      v.contourShade = v.fade * profile.shade;
     }
   const edge = new T.Vector3(),
     cross = new T.Vector3();

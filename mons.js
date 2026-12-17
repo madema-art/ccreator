@@ -101,12 +101,37 @@ export const tissueRegions = {
     "Lower mound width",
     "Lower mound projection",
   ],
+  Labia: ["Labia fullness", "Labia width", "Labia length", "Labia definition"],
   Perineum: ["Perineum padding", "Perineum width"],
   "Inner seat": ["Inner seat fullness", "Seat crease depth"],
 };
 export const localFields = Object.values(tissueRegions).flat();
 export const customRegions = (tissue) =>
   localFields.some((k) => (tissue?.[k] ?? 0.5) !== 0.5);
+
+// A single covered profile on the welded surface. Both fabric tension and
+// the shadow in the fitted brief use the same centre, width and falloff.
+// The product of a broad envelope and one centre dip has at most one
+// shoulder per side, even at maximum tension.
+export function coveredProfile(tissue, tension = 0) {
+  const value = (key) => tissue?.[key] ?? 0.5;
+  const volume =
+    0.011 * value("Pelvic contour") * (0.25 + 1.5 * value("Labia fullness"));
+  const width = 0.012 + 0.012 * value("Labia width");
+  const length = 0.023 + 0.019 * value("Labia length");
+  const definition = value("Labia definition") * (0.91 + 0.64 * tension);
+  return (spread, depth) => {
+    const t = (depth - 0.079) / length;
+    const x = spread / width;
+    if (Math.abs(t) >= 1 || Math.abs(x) >= 2) return;
+    const envelope = (1 - t * t) ** 2 * (1 - (x * x) / 4) ** 4;
+    const dip = definition * Math.exp(-((x / 0.36) ** 2));
+    return {
+      lift: volume * envelope * (1 - dip),
+      shade: 32 * volume * envelope * dip,
+    };
+  };
+}
 
 export function regionalShape(tissue) {
   if (!customRegions(tissue)) return;

@@ -177,7 +177,13 @@ export async function bodyHair(hero, settings) {
     hero.atlas.refit = () => {
       const surface =
         (brief || fit.removeBottom || settings.outfit === noClothing) &&
-        refinePelvis(hero, settings, { idx, pos: originalPosition, hip, suit });
+        refinePelvis(hero, settings, {
+          idx,
+          pos: originalPosition,
+          hip,
+          suit,
+          brief,
+        });
       const fitted =
         surface &&
         (brief?.minimal || brief?.id === "thong") &&

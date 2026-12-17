@@ -135,6 +135,12 @@ export function pelvisPanel(
   );
   for (const [title, fields] of Object.entries(tissueRegions)) {
     const box = section(title);
+    if (title === "Labia")
+      el(
+        box,
+        "p",
+        "Adjust the outline under fitted briefs or Liquid Gloss. Set definition to 0 for a smooth center.",
+      );
     for (const k of fields) control(box, data.tissue, k, k);
   }
   el(root, "h3", "Stance & view");

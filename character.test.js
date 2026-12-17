@@ -1480,7 +1480,7 @@ test("high mound settings fill a hollow across the seam before fitting the brief
 
 import { detailGroups, sideSliders } from "./face-controls.js";
 import { shapePoint, cutGuides, addBangs, hasFringe } from "./cut.js";
-import { regionalShape } from "./mons.js";
+import { coveredProfile, regionalShape, tissueRegions } from "./mons.js";
 
 test("face details expose every nose, eye, ear and mouth target, with one-sided offsets", () => {
   const ids = new Set(
@@ -1554,6 +1554,71 @@ test("bangs can be toggled and reshaped without changing side lengths", () => {
     assert(short[i].at(-1).y > long[i].at(-1).y);
   }
 });
+test("fitted profile has a single shoulder per side across cuts and seam tensions", () => {
+  for (const width of [0, 0.5, 1])
+    for (const definition of [0, 0.5, 1])
+      for (const tension of [0, 0.85, 1]) {
+        const sample = coveredProfile(
+          {
+            "Labia width": width,
+            "Labia definition": definition,
+            "Labia fullness": 1,
+            "Pelvic contour": 1,
+          },
+          tension,
+        );
+        let last = -Infinity,
+          falling = false;
+        for (let i = 0; i <= 200; i++) {
+          const x = i / 4000;
+          const p = sample(x, 0.079);
+          assert.deepEqual(p, sample(-x, 0.079));
+          if (!p) break;
+          assert(p.shade >= 0 && p.shade < 1);
+          if (p.lift < last) falling = true;
+          if (falling) assert(p.lift <= last);
+          last = p.lift;
+        }
+        assert(falling);
+        if (!definition) {
+          assert.equal(sample(0, 0.079).shade, 0);
+          assert(sample(0, 0.079).lift > sample(0.005, 0.079).lift);
+        }
+      }
+  assert(
+    coveredProfile({}, 1)(0, 0.079).lift < coveredProfile({}, 0)(0, 0.079).lift,
+  );
+});
+
+test("covered controls are searchable, local, independent and survive a save", () => {
+  const fields = tissueRegions.Labia;
+  const neutral = coveredProfile();
+  const center = neutral(0.006, 0.07);
+  const base = { ...initial, layers: {}, tissue: {}, outfit: "lounge" };
+  const data = structuredClone(base);
+  wear(data, ["liquid"]);
+  for (const k of fields) {
+    assert(
+      toolIndex().some(
+        (i) => i.tab === "Pelvis" && i.title === k && i.action === "focus",
+      ),
+    );
+    assert.deepEqual(coveredProfile({ [k]: 0.5 })(0.006, 0.07), center);
+    const changed = coveredProfile({ [k]: 1 });
+    assert.notDeepEqual(changed(0.006, 0.07), center);
+    for (const [x, y] of [
+      [0, 0.03],
+      [0, 0.13],
+      [0.06, 0.079],
+    ])
+      assert.equal(changed(x, y), undefined);
+    data.tissue[k] = 0.74;
+  }
+  assert.deepEqual(unpack(preset(data, "Covered"), base).data, data);
+  data.tissue[fields[0]] = -0.5;
+  assert.throws(() => unpack(preset(data, "Invalid"), base));
+});
+
 test("regional volume is localized and defaults preserve the existing shape", () => {
   assert.equal(regionalShape({}), undefined);
   const locations = [

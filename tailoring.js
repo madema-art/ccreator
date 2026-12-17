@@ -108,17 +108,7 @@ export function tailor(hero, settings, item, { mesh, points, faces, span }) {
     weights = [],
     indices = [];
   for (const v of points) {
-    // Contact shade at the central depression and the folds beside it.
-    const longitudinal = Math.exp(-(((v.r.z / span - 0.45) / 0.34) ** 2));
-    const center = Math.exp(-((v.x / 0.0045) ** 2));
-    const sides = Math.exp(-(((Math.abs(v.x) - 0.022) / 0.005) ** 2));
-    v.shade =
-      1 -
-      longitudinal *
-        (0.31 * center + 0.18 * sides) *
-        (settings.tissue?.["Pelvic contour"] ?? 0.5) *
-        1.45;
-    v.shade *= 1 - 0.78 * (v.contact ?? 0);
+    v.shade = (1 - (v.contourShade ?? 0)) * (1 - 0.78 * (v.contact ?? 0));
     [v.high, v.low] = cutDistances(
       v.x,
       v.r.y,

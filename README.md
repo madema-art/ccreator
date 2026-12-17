@@ -83,6 +83,8 @@ With a fitted brief, the apron casts a contact shadow onto the thighs that follo
 
 In **Body → Pelvis**, use **Edit mound** to focus on the upper pubic mound. Below the three Mons sliders, open **Lower mound**, **Perineum** and **Inner seat** for seven local shape controls. The midpoint of 50 preserves the previous contour. Choose **Minimal brief** to inspect these edits on the refined surface. Keep using **Abdomen** for the apron.
 
+In **Body → Pelvis → Labia**, adjust fullness, width, length and definition under fitted briefs or Liquid Gloss. These controls start at 50 and stay with the character when changing outfits. Set **Labia definition** to 0 for a smooth center. **Seam tension** on Liquid Gloss changes the same contour. The controls leave uncovered and loose clothing views unchanged.
+
 Use **Body → Pelvis → Inspect fit** to spread the feet and frame the upper thighs. Choose **Underside** for a closer angle with a soft fill light, then drag to orbit. **Minimal brief** fits a thin, opaque layer to the current shape. **Pelvic contour** adjusts the soft surface beneath it. **Rest**, **Open**, **Wide** and the stance slider affect the studio pose. The Forma save remembers the pose and GLB export keeps the neutral rig. Adjust **Gusset width** for fitted briefs, or use the separate mons and inner-thigh controls to change the body.
 
 **Skin** offers full-spectrum color, natural swatches, saved colors and individual imperfections. **Natural variation** changes a small set of detail intensities. **Makeup** has 20 starting styles, live previews, adjustable cosmetic layers and locally saved looks. Other galleries use reference renders.
