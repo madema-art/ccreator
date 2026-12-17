@@ -213,6 +213,11 @@ export function toolIndex() {
             ...Object.keys(makeupLooks),
             "Lash style",
             "Overall intensity",
+            "Tone Cool",
+            "Tone Warm",
+            "Finish Matte",
+            "Finish Glow",
+            "Save look",
             ...Object.values(cosmetics).flatMap((o) => Object.keys(o)),
           ],
           Outfit: [
@@ -263,6 +268,9 @@ export function toolIndex() {
             (n.startsWith("Both") ? "position" : "");
         if (/back roll|Back waist|Bra-line|Lumbar pads/.test(n))
           aliases = "back backside fat rolls bra line waist back fat";
+        if (n === "Mouth height")
+          aliases =
+            "move mouth up down vertical position lip height placement raise lower";
         if (n === "Eye color")
           aliases = "eyes iris color colour hue custom eye picker";
         if (n === "Eyebrow hair height")
@@ -482,6 +490,8 @@ export function setupTools(openTab, focus) {
             e.textContent.toLowerCase().includes(title.toLowerCase())),
       );
     if (action === "describe") target = $("#brief");
+    if (target?.hidden && target.closest(".makeupGrid"))
+      target.dispatchEvent(new Event("showlook", { bubbles: true }));
     if (!target || target.closest("[hidden]")) {
       if (
         tab === "Hair" &&
@@ -511,7 +521,8 @@ export function setupTools(openTab, focus) {
     const score = (i) =>
       Number(i.title.toLowerCase() === q) * 20 +
       Number(i.title.toLowerCase().startsWith(q)) * 6 +
-      Number(i.action === "page") * 2;
+      Number(i.action === "page") * 2 +
+      tokens.filter((t) => i.title.toLowerCase().split(" ").includes(t)).length;
     const matches = q
       ? all
           .filter((i) => tokens.every((t) => i.words.includes(t)))

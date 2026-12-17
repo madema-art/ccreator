@@ -14,7 +14,7 @@ export function previewQueue(renderer, scene) {
     const n = i / 255;
     return 255 * (n <= 0.0031308 ? 12.92 * n : 1.055 * n ** (1 / 2.4) - 0.055);
   });
-  const size = 144,
+  const size = 256,
     camera = new T.PerspectiveCamera(25, 1, 0.01, 10);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1024;
@@ -36,7 +36,7 @@ export function previewQueue(renderer, scene) {
       roughness = original.roughness,
       color = original.color.clone();
     const oldTarget = renderer.getRenderTarget();
-    camera.position.set(0, hero.height + hero.scene.position.y - 0.139, 0.69);
+    camera.position.set(0, hero.height + hero.scene.position.y - 0.126, 0.535);
     try {
       previewGloss(original, atlas.gloss);
       original.map = texture;
@@ -85,7 +85,15 @@ export function previewQueue(renderer, scene) {
         if (!task || !task.node.isConnected || task.generation !== generation)
           continue;
         const { hero, node, settings, key } = task;
-        const url = hero.cache.get(key) || (await render(hero, settings));
+        let url = hero.cache.get(key);
+        if (!url) {
+          try {
+            url = await render(hero, settings);
+          } catch (error) {
+            console.warn("Makeup thumbnail unavailable", error);
+            continue;
+          }
+        }
         if (task.generation !== generation) continue;
         if (hero.cache.size >= 48)
           hero.cache.delete(hero.cache.keys().next().value);
@@ -102,7 +110,9 @@ export function previewQueue(renderer, scene) {
     generation++;
     observer?.disconnect();
     pending = [];
-    const nodes = document.querySelectorAll(".makeupGrid img");
+    const nodes = document.querySelectorAll(
+      ".makeupGrid img, .currentLook img",
+    );
     if (!nodes.length || !hero) return;
     hero.cache ??= new Map();
     const id = generation;
@@ -117,9 +127,16 @@ export function previewQueue(renderer, scene) {
           }
           const settings = {
             ...data,
+            makeup: 0,
             surface: { ...data.surface, paint: node.styleData },
           };
-          const key = JSON.stringify([settings.skinTint, settings.surface]);
+          const key = JSON.stringify([
+            settings.skinTint,
+            settings.hair,
+            settings.hairDesign,
+            settings.hairTint,
+            settings.surface,
+          ]);
           if (hero.cache.has(key)) node.src = hero.cache.get(key);
           else pending.push({ hero, node, settings, key, generation: id });
         }

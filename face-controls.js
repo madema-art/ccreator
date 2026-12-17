@@ -73,7 +73,6 @@ export const refinements = {
     "Depth & placement": [
       ["Mouth depth", 11, 2],
       ["Horizontal position", 11, 3],
-      ["Vertical position", 11, 4],
       ["Forward position", 11, 5],
     ],
   },

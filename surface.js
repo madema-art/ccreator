@@ -168,9 +168,84 @@ export function recipe(name) {
     }[name],
   };
 }
+// Keep the original recipe intact. Changing the finish or tone back to
+// Original must restore custom pigment choices without rounding them.
+export function completeLook(source = {}) {
+  const paint = { ...source };
+  const warmth = 2 * (source.Warmth ?? 0.5) - 1;
+  const finish = 2 * (source.Finish ?? 0.5) - 1;
+  if (warmth) {
+    for (const key of [
+      "Lipstick",
+      "Lip liner",
+      "Blush",
+      "Shadow",
+      "Lower lid",
+      "Highlighter",
+      "Bronzer",
+      "Glitter",
+    ]) {
+      const color =
+        source[key + "Color"] ||
+        Object.values(cosmetics).find((g) => key in g)[key];
+      const [r, g, b] = color
+        .slice(1)
+        .match(/../g)
+        .map((x) => parseInt(x, 16));
+      const tint =
+        warmth > 0
+          ? [0.98 * r + 0.2 * g + 24, g * 0.92 + 0.18 * r, b * 0.65]
+          : [
+              r * 0.82 + 0.13 * b,
+              g * 0.86 + 0.06 * b,
+              b * 0.86 + 0.23 * r + 22,
+            ];
+      paint[key + "Color"] =
+        "#" +
+        tint
+          .map((v, i) =>
+            Math.max(
+              0,
+              Math.min(
+                255,
+                Math.round(
+                  [r, g, b][i] * (1 - Math.abs(warmth)) + v * Math.abs(warmth),
+                ),
+              ),
+            )
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("");
+    }
+  }
+  if (finish) {
+    for (const [k, boost] of [
+      ["Gloss", 0.91],
+      ["Highlighter", 0.68],
+      ["Glitter", 0.24],
+    ]) {
+      const amount = source[k] ?? 0;
+      const hasColor =
+        k === "Gloss"
+          ? source.Lipstick
+          : k === "Glitter"
+            ? amount
+            : source.Blush || source.Shadow;
+      if (amount || hasColor)
+        paint[k] =
+          finish < 0
+            ? amount * (1 + finish)
+            : amount + (1 - amount) * boost * finish;
+    }
+  }
+  return paint;
+}
+
 export function paintSurface(hero, settings) {
   const { canvas, bitmap, overlay, material, samples } = hero.atlas,
-    { tone, details: skin = {}, paint = {}, seed = 57 } = settings.surface;
+    { tone, details: skin = {}, paint: raw, seed = 57 } = settings.surface;
+  const paint = completeLook(raw);
   const ctx = canvas.getContext("2d", { willReadFrequently: true }),
     w = canvas.width,
     h = canvas.height;

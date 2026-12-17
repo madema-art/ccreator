@@ -577,29 +577,6 @@ aside label {
   height: 26px;
   border: 1px solid #ffffff3d;
 }
-.makeupGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-.makeupGrid button {
-  background: #262729;
-  flex-direction: column-reverse;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.makeupGrid button[aria-pressed="true"] {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-.makeupGrid i {
-  display: inline-block;
-  width: 26px;
-  height: 26px;
-  border: 1px solid #ffffff33;
-  border-radius: 50%;
-  margin: 0 -2px;
-}
 .chips,
 .worn,
 .worn div div {
@@ -661,26 +638,164 @@ aside label {
   top: 33px;
   box-shadow: 0 0 8px #ffcb7e77;
 }
-.makeupGrid button {
-  position: relative;
-  overflow: hidden;
-  padding: 0 0 9px;
+/* Makeup uses close portraits and a persistent color key while each renders. */
+#inspector .lookHead,
+#inspector .lookOptions,
+#inspector .lookFilters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
-.makeupGrid span,
-.makeupGrid img {
+#inspector .currentLook {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin-right: 5px;
+  background: var(--well);
+}
+#inspector .currentLook img {
   width: 100%;
-  height: 100px;
-  background: radial-gradient(#786864, #363337);
+  height: 100%;
   object-fit: cover;
 }
-.makeupGrid span {
+#inspector .lookHead strong {
+  font:
+    700 14px/1.4 "Manrope Variable",
+    sans-serif;
+  letter-spacing: normal;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#inspector .lookHead button,
+#inspector .lookOptions button,
+#inspector .lookFilters button {
+  border-radius: 7px;
+  background: var(--well);
+  border: 1px solid transparent;
+  color: #c3cfd1;
+  font-size: 12px;
+  font-weight: 650;
+  padding: 6px 9px;
+}
+#inspector .lookHead .keepLook,
+#inspector .lookFilters [aria-pressed="true"],
+#inspector .lookOptions [aria-pressed="true"] {
+  background: var(--tint);
+  border-color: #a2e1cf55;
+  color: var(--gold);
+}
+#inspector .lookMix label {
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+#inspector .lookMix input[type="range"] {
+  margin: 10px 0 6px;
+}
+#inspector .lookOptions {
+  margin: 6px 0;
+}
+#inspector .lookOptions span {
+  width: 50px;
+  font-size: 12px;
+  color: var(--soft);
+}
+#inspector .lookFilters {
+  margin: 16px 0 10px;
+  gap: 4px;
+}
+#inspector .lookOptions button,
+#inspector .lookFilters button {
+  flex: 1;
+  padding: 6px 2px;
+}
+#inspector .makeupGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+#inspector .makeupGrid button {
+  border: 1px solid #364249;
+  background: var(--well);
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--paper);
+  position: relative;
+}
+#inspector .makeupGrid b {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 16px;
+  padding: 8px 9px;
+  overflow-wrap: anywhere;
+}
+#inspector .lookFace {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.15;
+  background: radial-gradient(ellipse at 48% 30%, #81766d, #293239);
+}
+#inspector .lookFace img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+#inspector .lookFace img:not([src]) {
+  display: none;
+}
+#inspector .lookFace span {
+  position: absolute;
   display: flex;
+  bottom: 7px;
+  left: 9px;
+  filter: drop-shadow(0 1px 3px #10151aaa);
+}
+#inspector .lookFace img:not([src]) + span {
+  inset: 0;
   align-items: center;
   justify-content: center;
 }
-.makeupGrid img:not([src]),
-.makeupGrid img[src] + span {
-  display: none;
+#inspector .lookFace i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #fff9;
+  margin-left: -2px;
+}
+#inspector .lookFace img:not([src]) + span i {
+  width: 25px;
+  height: 25px;
+}
+#inspector .makeupGrid [aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--tint);
+  color: var(--gold);
+}
+#inspector .makeupGrid [aria-pressed="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--gold);
+  color: #103934;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+#inspector .lookStudio button:hover {
+  border-color: var(--gold);
 }
 .portraits {
   display: grid;

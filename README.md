@@ -78,12 +78,13 @@ The feature list stays above your settings. Try **Presets** for a starting point
 
 In **Face → Presets**, each of these options is the second card in its own feature list. Pick one or combine them. They preserve colors, makeup and expression. Fine-tune each under **Adjust → Soft contours**.
 
-- **Face → Eyes** offers 26 starting shapes. Use **False eyelashes** under Adjust or **Lash style** in Makeup to switch between the original four styles, 12 extensions and no lashes. Try Showgirl XXL, Runway fan or Stage drama XXXL and fine-tune Lash length and Lash fan.
+- **Face → Eyes** offers 26 starting shapes. Changing shape adjusts corners and lids while keeping eye size, spacing, color, under-eye volume, lashes and left/right refinements. Use the Eye size and Spacing sliders under Adjust to change those proportions. Use **False eyelashes** under Adjust or **Lash style** in Makeup to switch between the original four styles, 12 extensions and no lashes. Try Showgirl XXL, Runway fan or Stage drama XXXL and fine-tune Lash length and Lash fan.
 - **Character → Face → Brows** opens on **Adjust**. **Eyebrow hair height** moves the hair independently of the brow bone. **Eyebrow hair fullness** controls density for both stock brows and individual strokes. Use **Eyebrow spacing** to move the inner ends together or apart. At 50 the original gap is preserved. Pick a brow color independently of scalp hair or use **Default** to restore the style's own color. Both settings work with preset brows and individual hairs.
 - **Face → Eyes** has 12 iris swatches and a custom color picker. Custom colors preserve the pupils and whites. Brow and eye colors travel with the character and are baked into the GLB.
 - **Face → Jaw** starts with **Chin height**, **Jowl fullness** and **Jowl sag**. Adjust fullness for volume and sag for how low the lower cheeks hang.
-- **Eyes → Open hood** pairs an arched upper lid with a flatter lower rim and a slight difference in opening between the eyes. Adjust **Upper lid roll** and **Lower lid straightness** independently.
+- **Eyes → Open hood** pairs an arched upper lid with a flatter lower rim. Existing custom lid refinements take priority. Adjust **Upper lid roll** and **Lower lid straightness** independently.
 - **Nose → Round wings** combines a rounded tip with full wings. Use **Nostril coverage** to adjust the front edge.
+- **Face → Mouth → Adjust** opens with **Mouth height**. Drag left to lower the entire mouth or right to raise it. The center (50) restores its original location. **Lip height** stretches the lips in place. Mouth presets keep the vertical position.
 - **Mouth → Soft smile** has a shallow bow and fuller lower lip with gently lifted corners. **Lip taper** controls how the lips narrow toward the corners.
 
 **Find a control** (Ctrl K or /) searches across categories. Try “nose width”, “left outer corner” or “apron fold”. Choose a result to open the right panel, expand the section and focus the control. The question mark on the canvas lists camera controls and shortcuts.
@@ -148,7 +149,11 @@ Choose **Clothing → Looks → Liquid Gloss bodysuit → Wear**. The default **
 
 **Bust support** changes the fit without editing your saved proportions. **Braless** allows the most movement. **Bra** adds lift and brings the bust inward. **Push-up** gives maximum lift and the firmest hold. These settings use built-in support. Selecting a separate lingerie bra replaces the suit. Use **Motion → Adjust by region → Chest** to change the spring response. GLB retains the fitted surface, color and material settings. Viewers with clearcoat support can reproduce the coating under their own lights. The live springs run in FORMA.
 
-Open **Skin → Makeup → Makeup styles** for **The Escort** (ruby and bronze), **The Stripper** (fuchsia and violet glitter), **Go-go Dancer** (coral and blue) and **OnlyFans** (rose and champagne). Each starts with **Lips → Gloss** at 100. You can edit each color and save a custom look.
+### Makeup looks
+
+Open **Character → Skin → Makeup**, or choose **Makeup** while editing a facial feature. Browse **Soft**, **Glam** or **Bold**. Cards show the current character with each look, alongside its eye, cheek and lip colors. Choose a portrait to apply the entire look in one step.
+
+Adjust **Overall intensity**, try a cool or warm **Tone**, or switch **Finish** between Matte, Original and Glow. Original restores the underlying colors or shine. Use **Clear** to take off the makeup. Undo restores the previous look. **Save look** stores your version under **Saved** in this browser profile. Applied settings also travel with the character file. **Fine-tune by area** holds the individual products and the lash selector.
 
 ### Try a matching set
 

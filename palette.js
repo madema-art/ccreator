@@ -1,4 +1,11 @@
-import { looks, recipe, baseline, details, cosmetics } from "./surface.js";
+import {
+  completeLook,
+  looks,
+  recipe,
+  baseline,
+  details,
+  cosmetics,
+} from "./surface.js";
 const clamp = (n) => Math.min(1, Math.max(0, n));
 function spectrum({ root, button, el, sync, change, remember }, surface) {
   const initial = surface.tone || "#d5a484";
@@ -173,51 +180,156 @@ export function skinPanel(ui, data) {
     for (const k of keys) control(box, d, k, k, baseline(k, data.age));
   }
 }
+const collections = {
+  Soft: ["Everyday", "Clean Girl", "Soft Glam", "Coquette", "1990s Supermodel"],
+  Glam: [
+    "Bombshell",
+    "Full Glam",
+    "Old Hollywood",
+    "Influencer",
+    "OnlyFans",
+    "The Escort",
+  ],
+  Bold: [
+    "Nightclub",
+    "Editorial",
+    "Festival",
+    "Gothic",
+    "1980s Glam",
+    "Grunge",
+    "Go-go Dancer",
+    "The Stripper",
+  ],
+};
+let lookFilter = "All";
+
 export function makeupPanel(ui, data) {
   const { root, el, button, control, section, change } = ui;
   const s = data.surface,
     p = (s.paint ??= {});
-  const saved = () => JSON.parse(localStorage.formaLooks || "[]");
-  const box = section("Makeup styles", true),
-    gallery = el(box, "div", null, "makeupGrid");
-  for (const style of [...Object.keys(looks).map(recipe), ...saved()]) {
-    const name = style.name || "No Makeup";
-    const b = button(
-      gallery,
-      name,
-      () =>
-        change(() => {
-          data.makeup = 0;
-          s.paint = { ...style };
-        }),
-      p.name === style.name,
+  const saved = JSON.parse(localStorage.formaLooks || "[]");
+  const active = Object.values(cosmetics).some((group) =>
+    Object.keys(group).some((key) => p[key] > 0),
+  );
+  const name = p.name || (active || data.makeup ? "Custom look" : "No Makeup");
+  const box = el(root, "div", null, "lookStudio");
+  const panel = root.closest("aside");
+  function apply(style) {
+    change(() => {
+      data.makeup = 0;
+      s.paint = { ...style };
+    });
+    // After picking from a long list, keep the whole-look controls in view.
+    panel.scrollTop = 0;
+  }
+  const head = el(box, "div", null, "lookHead");
+  const current = el(head, "div", null, "currentLook");
+  const portrait = el(current, "img");
+  portrait.alt = "";
+  portrait.styleData = p;
+  el(head, "strong", name);
+  const clear = button(head, "Clear", () => apply({}));
+  clear.title = "No Makeup";
+  const save = button(head, "Save look", () => {
+    const input = prompt(
+      "Name this look",
+      p.name && !Object.hasOwn(looks, p.name) ? p.name : "",
     );
-    const img = el(b, "img");
+    const title = input?.trim().slice(0, 28);
+    if (!title) return;
+    if (Object.hasOwn(looks, title)) {
+      alert("Choose a different name from the built-in looks.");
+      return;
+    }
+    if (
+      saved.some((x) => x.name === title) &&
+      !confirm("Replace your saved look “" + title + "”?")
+    )
+      return;
+    localStorage.formaLooks = JSON.stringify(
+      [{ ...p, name: title }, ...saved.filter((x) => x.name !== title)].slice(
+        0,
+        24,
+      ),
+    );
+    lookFilter = "Saved";
+    change(() => (p.name = title));
+  });
+  save.className = "keepLook";
+  if (active) {
+    const mix = el(box, "div", null, "lookMix");
+    control(mix, p, "Intensity", "Overall intensity", 1);
+    for (const [key, label, choices] of [
+      ["Warmth", "Tone", ["Cool", "Original", "Warm"]],
+      ["Finish", "Finish", ["Matte", "Original", "Glow"]],
+    ]) {
+      const line = el(mix, "div", null, "lookOptions");
+      el(line, "span", label);
+      choices.forEach((title, i) => {
+        const choice = button(
+          line,
+          title,
+          () => change(() => (p[key] = i / 2)),
+          (p[key] ?? 0.5) === i / 2,
+        );
+        choice.setAttribute("aria-label", label + " " + title);
+      });
+    }
+  } else
+    el(
+      box,
+      "p",
+      "Choose a look to try it on. Then adjust the whole look at once.",
+    );
+  const tabs = el(box, "div", null, "lookFilters");
+  const grid = el(box, "div", null, "makeupGrid");
+  const filters = [
+    "All",
+    ...Object.keys(collections),
+    ...(saved.length ? ["Saved"] : []),
+  ];
+  const cards = [];
+  function filter(label) {
+    lookFilter = label;
+    for (const b of tabs.children)
+      b.setAttribute("aria-pressed", String(b.textContent === label));
+    for (const [b, group] of cards)
+      b.hidden = label !== "All" && group !== label;
+  }
+  for (const label of filters) button(tabs, label, () => filter(label));
+  function card(style, group) {
+    const b = button(grid, "", () => apply(style), style.name === name);
+    b.title = style.name;
+    b.setAttribute("aria-label", style.name);
+    const portrait = el(b, "div", null, "lookFace");
+    const img = el(portrait, "img");
     img.alt = "";
     img.styleData = style;
-    const sample = el(b, "span");
-    for (const k of ["Lipstick", "Shadow", "Blush"])
-      el(sample, "i").style.background =
-        style[k + "Color"] ||
-        { Lipstick: "#be8a7e", Shadow: "#876f66", Blush: "#dec0a5" }[k];
+    const swatches = el(portrait, "span");
+    const colors = completeLook(style);
+    for (const k of ["Shadow", "Blush", "Lipstick"])
+      el(swatches, "i").style.background =
+        colors[k + "Color"] || Object.values(cosmetics).find((g) => k in g)[k];
+    el(b, "b", style.name);
+    cards.push([b, group]);
   }
-  button(box, "Save current look", () => {
-    const name = prompt("Name this look");
-    if (name) {
-      localStorage.formaLooks = JSON.stringify(
-        [{ ...p, name: name.slice(0, 28) }, ...saved()].slice(0, 24),
-      );
-      change(() => (p.name = name.slice(0, 28)));
-    }
-  });
-  control(root, p, "Intensity", "Overall intensity", 1);
-  if (data.makeup)
-    button(root, "Remove legacy makeup", () => change(() => (data.makeup = 0)));
+  for (const style of saved) card(style, "Saved");
+  for (const [group, styles] of Object.entries(collections))
+    for (const title of styles) card(recipe(title), group);
+  filter(filters.includes(lookFilter) ? lookFilter : "All");
+  // Finder can reveal a matching card even when another filter is active.
+  grid.addEventListener("showlook", () => filter("All"));
+  const details = section("Fine-tune by area");
   for (const [name, entries] of Object.entries(cosmetics)) {
     const group = section(name);
+    details.append(group);
     for (const [k, c] of Object.entries(entries)) {
       control(group, p, k, k, 0);
       if (c) control(group, p, k + "Color", k + " color", c, true);
     }
   }
+  const lash = root
+    .querySelector('[aria-label="Lash style"]')
+    ?.closest("label");
+  if (lash) details.firstElementChild.after(lash);
 }

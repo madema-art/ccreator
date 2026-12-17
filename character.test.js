@@ -92,6 +92,16 @@ test("every starting option maps to valid editable sliders and has a thumbnail",
       assert.deepEqual(
         controls,
         fields
+          .filter(([name]) =>
+            key === "Eyes"
+              ? [
+                  "Outer corner",
+                  "Inner corner",
+                  "Lid opening",
+                  "Lid fold",
+                ].includes(name)
+              : name !== "Mouth height",
+          )
           .map((f) => f[1])
           .filter((x) => !["age", "height", "gender"].includes(x)),
         id,
@@ -4346,4 +4356,97 @@ test("the open brief binds both sides of the opening and uses the stylized previ
     );
     assert(briefCut(brief, 0, 0.02, front, 0.5, 0.08));
   }
+});
+
+import { completeLook } from "./surface.js";
+test("cycling all 26 eye shapes retains proportions, individual sides, color, makeup and custom fine adjustments", () => {
+  const original = {
+    ...initial,
+    modifiers: {
+      "eyes/eye-scale": 0.44,
+      "eyes/eye-scale:decr|incr": 0.44,
+      "eyes/eye-trans": -0.35,
+      "eyes/eye-trans:in|out": -0.35,
+      "eyes/eye-bag": 0.32,
+      "eyes/eye-height1": 0.51,
+      "eyes/eye-eyefold-angle": 0.27,
+      "forma/6-10-Left": 0.29,
+      "forma/6-6-Right": -0.12,
+      "forma/6-11-Right": -0.4,
+      "eyes/eye-push1": 0.4,
+    },
+    eyes: "#aabbcc",
+    eyelashes: "showgirl",
+    surface: { paint: recipe("Everyday") },
+    tissue: { "Lash fan": 0.85 },
+    portrait: { lowerLid: 0.9, hood: 0.6, lidRoll: 0.64 },
+  };
+  const d = structuredClone(original);
+  for (const shape of [...choices("Eyes"), choices("Eyes")[0]]) {
+    applyFeature("Eyes", shape, d, catalog);
+    for (const [key, value] of Object.entries(original.modifiers))
+      assert.equal(d.modifiers[key], value, shape.name + " " + key);
+    for (const k of ["eyes", "eyelashes", "surface", "tissue"])
+      assert.deepEqual(d[k], original[k]);
+    for (const [key, value] of Object.entries(original.portrait))
+      assert.equal(d.portrait[key], value);
+    const fields = groups.Eyes.slice(1).map((desc) =>
+      featureField(desc, d, catalog, initial),
+    );
+    if (!shape.contours)
+      assert.equal(selectedFeature(choices("Eyes"), fields, d), shape.id);
+  }
+});
+test("Mouth height targets actual vertical translation and survives every lip preset", () => {
+  const d = { ...initial, modifiers: {} };
+  const move = groups.Mouth.find(([name]) => name === "Mouth height");
+  const slider = featureField(move, d, catalog, initial);
+  assert.equal(slider.value, 0.5);
+  slider.set(0.25);
+  const key = "mouth/mouth-trans:down|up";
+  assert.deepEqual(d.modifiers, { [key]: -0.5 });
+  slider.set(0.875);
+  for (const o of choices("Mouth")) {
+    applyFeature("Mouth", o, d, catalog);
+    assert.equal(buildParams(d, catalog).modifiers[key], 0.75);
+  }
+  assert(
+    toolIndex().some(
+      (t) =>
+        t.title === "Mouth height" &&
+        t.tab === "Mouth" &&
+        t.words.includes("up down"),
+    ),
+  );
+  slider.reset();
+  assert(!(key in d.modifiers));
+});
+test("whole-look adjustments preserve custom pigment settings and round-trip without cumulative changes", () => {
+  const source = {
+    ...recipe("Soft Glam"),
+    Intensity: 0.66,
+    LipstickColor: "#aa1451",
+  };
+  const cool = completeLook({ ...source, Warmth: 0, Finish: 0 });
+  const warm = completeLook({ ...source, Warmth: 1, Finish: 1 });
+  assert.equal(cool.Gloss, 0);
+  assert.equal(cool.Highlighter, 0);
+  assert(warm.Gloss > source.Gloss && warm.Highlighter > source.Highlighter);
+  for (const key of ["ShadowColor", "LipstickColor", "BlushColor"])
+    assert.notEqual(cool[key], warm[key]);
+  for (const k of ["Intensity", "Liner", "Mascara", "Lipstick"])
+    assert.equal(warm[k], source[k]);
+  assert.deepEqual(completeLook(source), source);
+  assert.equal(source.LipstickColor, "#aa1451");
+  const d = {
+    ...initial,
+    surface: { paint: { ...source, Warmth: 1, Finish: 1 } },
+  };
+  assert.deepEqual(
+    completeLook(
+      unpack(preset(d, "Golden"), { ...initial, surface: {} }).data.surface
+        .paint,
+    ),
+    warm,
+  );
 });

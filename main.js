@@ -733,6 +733,11 @@ function featurePicker(aside, fields) {
     options.length +
     " options</small></summary>";
   wrap.dataset.feature = tab;
+  if (tab === "Eyes")
+    wrap.insertAdjacentHTML(
+      "beforeend",
+      "<p>Changes the corners and lids. Your size, spacing and color stay the same.</p>",
+    );
   gallery(wrap, options, selectedFeature(options, fields, data), (id) => {
     const option = options.find((o) => o.id === id);
     change(() => applyFeature(tab, option, data, catalog));
@@ -885,6 +890,15 @@ function panel() {
       }
       if (tab === "Facial hair") data.facialHair = "none";
     });
+  const mouth =
+    tab === "Mouth" ? fields.findIndex((f) => f.name === "Mouth height") : -1;
+  if (mouth >= 0) {
+    slider(fields[mouth], mouth, aside);
+    aside.insertAdjacentHTML(
+      "beforeend",
+      '<div class="ends">Lower mouth<span>Raise mouth</span></div>',
+    );
+  }
   if (tab === "Abdomen")
     slider(field(["Belly size", "bellySize"]), "Belly", aside);
   if (["Face", "Body", "Skin"].includes(tab)) {
@@ -1106,6 +1120,7 @@ function panel() {
     if (k === "hairTint" || k === "beardColor" || k === "bodyTint") {
       if (!options.includes(data[k])) select.add(new Option("Custom", data[k]));
     }
+    select.setAttribute("aria-label", name);
     select.value = data[k] ?? "#ffffff";
     select.onchange = () => change(() => (data[k] = select.value));
   }
@@ -1164,11 +1179,12 @@ function panel() {
     range.oninput = () => {
       if (!editing) remember();
       editing = true;
-      document
-        .querySelectorAll(
-          ".picker [aria-pressed=true],.builds [aria-pressed=true]",
-        )
-        .forEach((b) => b.setAttribute("aria-pressed", "false"));
+      if (i !== mouth && (tab !== "Eyes" || (i >= 2 && i <= 5)))
+        document
+          .querySelectorAll(
+            ".picker [aria-pressed=true],.builds [aria-pressed=true]",
+          )
+          .forEach((b) => b.setAttribute("aria-pressed", "false"));
       f.set(age ? ageValue(+range.value) : range.value / 100);
       paint();
       sync();
@@ -1178,7 +1194,7 @@ function panel() {
   }
   portraitPanel(tab, kit, data);
   fields.forEach((f, i) => {
-    if (i === chin) return;
+    if (i === chin || i === mouth) return;
     slider(f, i, i < visibleCount ? aside : details);
   });
   if (fields.length > visibleCount) aside.append(details);
@@ -1246,7 +1262,7 @@ function panel() {
   const start = aside.querySelector(".faceStarts,.picker");
   if (start) {
     mode ??=
-      ["Face", "Eyes", "Jaw", "Brows"].includes(tab) ||
+      ["Face", "Eyes", "Jaw", "Brows", "Mouth"].includes(tab) ||
       (tab === "Hair" && data.hair !== "none")
         ? "adjust"
         : "presets";
@@ -1383,14 +1399,6 @@ function areaOptions(key, kit) {
     portraitPanel("Skin", local, data);
   } else if (areaTool === "Makeup") {
     makeupPanel(local, data);
-    const name = key === "Mouth" ? "Lips" : key;
-    const section = [...box.querySelectorAll("details")].find(
-      (e) => e.firstChild.textContent === name,
-    );
-    if (section) {
-      section.open = true;
-      bar.after(section);
-    }
   }
 }
 function pickFeature(hit) {

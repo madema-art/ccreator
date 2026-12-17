@@ -43,13 +43,14 @@ export const groups = {
   Mouth: [
     "smile",
     ["Width", 11, 0],
-    ["Height", 11, 1],
+    ["Lip height", 11, 1],
     ["Upper lip", 13, 7],
     ["Lower lip", 13, 5],
     ["Corner height", 13, 3],
     ["Dimples", 13, 0],
     ["Laugh lines", 13, 1],
     ["Cupid’s bow", 12, 4],
+    ["Mouth height", 11, 4],
   ],
   Ears: [
     "ear",
@@ -140,9 +141,9 @@ export const recipes = {
     Hooded: [-8, 0, 0, 0, -26, 74, 6],
     Upturned: [4, 0, 68, -18, 0, 8, 0],
     Downturned: [4, 0, -62, 18, 8, 2, 10],
-    "Wide set": [4, 62, 8, 0, 6, 0, 0],
-    "Close set": [0, -54, 0, 0, 0, 0, 0],
-    Large: [56, 4, 6, 0, 24, -10, 0],
+    "Long almond": [0, 0, 28, -56, -5, -19, 0],
+    "Soft arc": [0, 0, -16, -40, 38, 20, 0],
+    "Open oval": [0, 0, 6, 0, 39, -10, 0],
     Narrow: [-12, 6, 12, 0, -64, 30, 6],
     Deep: [-8, 2, -6, 0, -18, 48, 46],
     Soft: [14, 10, -18, 8, 20, -26, 18],
@@ -157,7 +158,7 @@ export const recipes = {
     "High crease": [27, 10, 18, 10, 34, 81, -16],
     Winged: [-4, 15, 76, 9, 24, -14, -18],
     Puppy: [36, -8, -73, 22, 46, 16, 22],
-    Petite: [-53, -27, 14, -4, 12, -27, -12],
+    "Fine crease": [0, 0, 14, -4, 12, -27, 0],
     "Sculpted oval": [10, -15, 7, -26, 27, 30, 57],
   },
   Mouth: {
@@ -284,10 +285,8 @@ export const sculptedShapes = {
       "eyes/eye-height1": 0.35,
       "eyes/eye-height3": 0.28,
       "eyes/eye-eyefold-angle": 0.21,
-      "eyes/eye-bag-height": 0.09,
-      "forma/6-6-Right": -0.16,
     },
-    contours: { hood: 0.38, lowerLid: 0.5, lidRoll: 0.76, lidShelf: 0.63 },
+    contours: { hood: 0.38, lidRoll: 0.76, lidShelf: 0.63 },
   },
   Nose: {
     name: "Round wings",
@@ -339,6 +338,11 @@ export function choices(key) {
       detail: shape.detail,
       contours: shape.contours,
     });
+  // Only the corner angles, opening and lid fold define an eye shape.
+  // Use the same subset for selection, the guided editor and thumbnails.
+  if (key === "Eyes")
+    for (const option of options)
+      option.values = option.values.filter(([i]) => i >= 2 && i <= 5);
   return options;
 }
 
@@ -368,12 +372,41 @@ export function featureField([name, g, i, pair], data, catalog, base) {
 // Share the editor's left/right bindings with the guide and thumbnail renderer.
 export function applyFeature(key, option, data, catalog) {
   const fields = groups[key].slice(1);
-  for (const desc of Object.values(detailGroups(key, fields)).flat()) {
-    featureField(desc, data, catalog).reset();
-  }
+  if (key !== "Eyes")
+    for (const desc of Object.values(detailGroups(key, fields)).flat()) {
+      featureField(desc, data, catalog).reset();
+    }
   if (option.eyebrows) {
     if (data.portrait) delete data.portrait.brows;
     data.eyebrows = option.eyebrows;
+  }
+  if (key === "Eyes") {
+    // Open hood contributes defaults only to untouched refinements. When
+    // leaving that cut, discard just its unedited defaults.
+    const hood = sculptedShapes.Eyes;
+    const previous =
+      option.name !== hood.name &&
+      hood.row
+        .slice(2, 6)
+        .every(
+          (v, i) =>
+            Math.abs(
+              featureField(fields[i + 2], data, catalog).value -
+                (v + 100) / 200,
+            ) < 1e-5,
+        );
+    for (const [target, defaults] of [
+      [data.modifiers, hood.detail],
+      [(data.portrait ??= {}), hood.contours],
+    ]) {
+      for (const [k, v] of Object.entries(defaults)) {
+        if (option.name === hood.name) target[k] ??= v;
+        else if (previous && target[k] === v) delete target[k];
+      }
+    }
+    for (const [i, v] of option.values)
+      featureField(fields[i], data, catalog).set(v);
+    return;
   }
   for (const [i, v] of option.values)
     featureField(fields[i], data, catalog).set(v);
