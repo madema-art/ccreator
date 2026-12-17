@@ -111,6 +111,10 @@ In **Body → Pelvis → Labia**, adjust fullness, width, length and definition 
 
 Under **Body → Pelvis → Clitoris**, use **Clitoral glans size**. In the stylized preview, 0 removes its projection at every hood setting. The upper half of the range increases more rapidly, with exaggerated projection at 100 even at minimum width. Higher **Clitoral hood coverage** softens the peak. Position moves it from front to back. A pose or another surface can still obscure it.
 
+**Glans definition** starts at 75. Lower it to 0 for the earlier smooth profile. Raising it narrows the transition between the cap and hood. Size 0 removes the cap and its shading. Full hood coverage softens the outline.
+
+**Body → Pelvis → Inner labia (labia minora)** is a separate section directly below **Labia**. Choose **Subtle** or **Defined** to set fullness, or drag **Inner labia fullness**. Choose **Off** to return fullness to 0, the default. These buttons preserve length, spacing and asymmetry. At 50, asymmetry is balanced. The inner folds follow the opening as it widens. Use Ctrl+K and search for “labia minora” to jump to the controls. The extra detail uses the stylized surface only.
+
 **Body → Pelvis → Labia → Vaginal opening** starts at 0 for existing and new characters. Increase it to widen and deepen a recessed oval in the stylized preview. This is a continuous outer surface with no internal geometry. The control also appears in **Find a control**. Double-click to reset.
 
 Fitted briefs and Liquid Gloss retain the smaller fabric contour range. Opaque fabric stays closed. **Pelvic contour** controls the overall fabric strength. **Anus** retains its depth, width, length and position controls. Sliders save with the character. The GLB carries the resulting surface in the neutral pose.

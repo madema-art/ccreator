@@ -298,6 +298,8 @@ export function toolIndex() {
         if (n === "Vaginal opening")
           aliases = "vagina opening width labia separation";
         if (n === "Clitoral glans size") aliases += " visibility";
+        if (n === "Glans definition") aliases = "clitoral glans detail outline";
+        if (n.startsWith("Inner labia ")) aliases = "labia minora inner folds";
         if (n.startsWith("Mons "))
           aliases = "mons pubis pubic mound upper mound";
         if (n === "Upper mound size")

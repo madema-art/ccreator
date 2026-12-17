@@ -185,17 +185,8 @@ export function refinePelvis(hero, settings, source) {
   }
   let count = position.count,
     index = order;
-  for (const [width, below, above] of [
-    [0.145, -0.138, 0.074],
-    [0.067, -0.103, 0.018],
-  ]) {
+  function splitEdges(active) {
     const cache = new Map();
-    const active = verts.map(
-      (v) =>
-        Math.abs(v.point.r.x) < width &&
-        v.point.r.y > below &&
-        v.point.r.y < above,
-    );
     index = subdivide(index, (a, b) => {
       if (!active[a] || !active[b]) return -1;
       const key = Math.min(a, b) * 1000000 + Math.max(a, b);
@@ -211,21 +202,42 @@ export function refinePelvis(hero, settings, source) {
         blendWeights(l.weights, r.weights, 0.5),
         A.tex.clone().lerp(B.tex, 0.5),
       );
+      // After contact fitting, the adjusted weights no longer describe
+      // the original spread. Interpolate that coordinate across each edge.
+      if (l.fade != null) {
+        const q = verts[id].point;
+        q.fade = (l.fade + r.fade) / 2;
+        q.spread = (l.spread + r.spread) / 2;
+      }
       cache.set(key, id);
       return id;
     });
   }
+  for (const [width, below, above] of [
+    [0.145, -0.138, 0.074],
+    [0.067, -0.103, 0.018],
+  ])
+    splitEdges(
+      verts.map(
+        ({ point: { r } }) =>
+          Math.abs(r.x) < width && r.y > below && r.y < above,
+      ),
+    );
   const faces = [];
-  for (let i = 0; i < index.length; i += 3) {
-    const a = verts[index[i]]?.point,
-      b = verts[index[i + 1]]?.point,
-      c = verts[index[i + 2]]?.point;
-    if (!a || !b || !c) continue;
-    faces.push([a, b, c]);
-    a.neighbors.add(b).add(c);
-    b.neighbors.add(a).add(c);
-    c.neighbors.add(a).add(b);
+  function collectFaces(link) {
+    for (let i = 0; i < index.length; i += 3) {
+      const a = verts[index[i]]?.point,
+        b = verts[index[i + 1]]?.point,
+        c = verts[index[i + 2]]?.point;
+      if (!a || !b || !c) continue;
+      faces.push([a, b, c]);
+      if (!link) continue;
+      a.neighbors.add(b).add(c);
+      b.neighbors.add(a).add(c);
+      c.neighbors.add(a).add(b);
+    }
   }
+  collectFaces(true);
   for (const v of points) {
     const { x, y } = v.r;
     v.fade =
@@ -323,6 +335,18 @@ export function refinePelvis(hero, settings, source) {
       for (const q of patch) q.p = q.next;
     }
   }
+  if (preview) {
+    // Refine only the diffuse preview patch after the large-scale solve.
+    // This avoids changing contact or broad smoothing when detail changes.
+    splitEdges(
+      verts.map(
+        ({ point: q }) =>
+          Math.abs(q.across) < 0.028 && q.depth > 0.032 && q.depth < 0.102,
+      ),
+    );
+    faces.length = 0;
+    collectFaces(false);
+  }
   // Apply the covered contour once, after broad mound fitting. Do not
   // carve a second groove into the shared skin and suit vertices.
   const curve = moundLift(settings.tissue);
@@ -376,7 +400,7 @@ export function refinePelvis(hero, settings, source) {
   const g = geo.attributes;
   const patches =
     hero.atlas.fitted && hero.apron ? new Float32Array(count) : null;
-  if (patches || (preview && settings.tissue?.["Vaginal opening"])) {
+  if (patches || preview) {
     if (patches)
       for (const q of points)
         q.contact = hero.apron.contact(Math.abs(q.r.x), q.r.y, q.r.z);

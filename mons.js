@@ -162,12 +162,27 @@ export function coveredProfile(tissue, tension = 0) {
   };
 }
 
+// These fields are independent of covered garment fitting. The inner
+// folds start at zero so older saves don't acquire extra volume.
+export const previewDefaults = {
+  "Glans definition": 0.75,
+  "Inner labia fullness": 0,
+  "Inner labia length": 0.5,
+  "Inner labia spacing": 0.5,
+  "Inner labia asymmetry": 0.5,
+};
+
 // Diffuse preview only. Work in the welded chart rather than leg weights:
 // the latter collapse toward the centre when the thighs touch. The narrowest
 // footprint still spans several rows of the refined mesh. A single, fixed
 // direction over each patch keeps adjacent rows from crossing at high lift.
 export function stylizedProfile(tissue) {
-  const value = (key) => clamp(tissue?.[key] ?? 0.5);
+  const value = (key) => clamp(tissue?.[key] ?? previewDefaults[key] ?? 0.5);
+  const definition = value("Glans definition");
+  const folds = value("Inner labia fullness");
+  const spacing = value("Inner labia spacing");
+  const length = value("Inner labia length");
+  const bias = 2 * value("Inner labia asymmetry") - 1;
   const size = value("Clitoral glans size");
   const hood = value("Clitoral hood coverage");
   const fullness = moundLift(tissue);
@@ -182,6 +197,10 @@ export function stylizedProfile(tissue) {
     (0.56 + 0.56 * value("Clitoris prominence")) *
     (0.75 + 0.5 * value("Pelvic contour"));
   const opening = clamp(tissue?.["Vaginal opening"] ?? 0);
+  // Taper at both ends and stop before the rear chart seam. As the
+  // opening widens the folds travel along its margins rather than across it.
+  const start = center + (0.081 - center) * (0.69 - 0.66 * length);
+  const end = 0.09 + 0.007 * length;
   const slope = 0.52 - 0.6 * fullness;
   const down = 1 / Math.hypot(1, slope);
   const oval = (x, y) => clamp(1 - x * x - y * y) ** 2;
@@ -190,17 +209,38 @@ export function stylizedProfile(tissue) {
       v = (depth - center) / along;
     const peak = oval(u, v);
     const cover = oval(u / 1.18, (v + 0.53) / 0.91);
-    const lift = height * ((1 - 0.83 * hood) * peak + 0.42 * hood * cover);
+    // Give the cap its own curvature and a shallow transition into the
+    // hood. Fade that boundary with coverage, independently of size.
+    const radius = Math.hypot(u / 0.55, v / 0.62);
+    const cap = clamp(1 - radius ** 3) ** 2;
+    const border = oval((radius - 0.88) / 0.33, 0);
+    const visible = definition * (1 - hood * hood);
+    const shaped = peak + visible * (0.64 * (cap - peak) - 0.075 * border);
+    const lift =
+      height *
+      ((1 - 0.83 * hood + 0.38 * hood * visible) * shaped +
+        0.42 * hood * cover);
+    const edgeShade = size * visible * border * (0.13 + 0.23 * clamp(0.5 - v));
     // Widen the existing central recess and redistribute its edge, keeping
     // a continuous surface. The footprint ends before the rear UV seam.
     const a = x / (0.003 + 0.009 * opening);
     const b = (depth - 0.087) / (0.005 + 0.005 * opening);
     const hollow = opening * oval(a, b);
     const rim = opening * oval((Math.abs(a) - 1) / 0.58, b);
+    const t = (depth - start) / (end - start);
+    const taper = clamp(4 * t * (1 - t));
+    const arc = taper * (0.003 + 0.004 * spacing);
+    const path = 0.0025 + arc + 0.008 * opening * oval(0, b);
+    const halfWidth = Math.min(path, 0.0024 + 0.002 * folds);
+    const side = (Math.abs(x) - path) / halfWidth;
+    const weight = folds * taper ** 2 * (1 + 0.35 * Math.sign(x) * bias);
+    const ridge = oval(side, 0);
+    const groove = oval((side - 1) / 0.78, 0);
+    const foldLift = weight * (0.007 * ridge - 0.001 * groove);
     return {
-      y: -down * lift + 0.007 * hollow - 0.0018 * rim,
+      y: -down * lift + 0.007 * hollow - 0.0018 * rim - foldLift,
       z: slope * down * lift,
-      shade: 0.55 * hollow,
+      shade: clamp(0.55 * hollow + edgeShade + 0.21 * weight * groove),
     };
   };
 }

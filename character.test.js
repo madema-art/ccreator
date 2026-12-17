@@ -1755,6 +1755,101 @@ test("stylized size has a true zero and rises through the entire range at minimu
   }
 });
 
+test("definition separates the stylized cap and hood without increasing width", () => {
+  const fit = {
+    "Clitoris position": 1,
+    "Clitoris prominence": 0.5,
+    "Clitoris width": 0.48,
+    "Clitoral glans size": 0.99,
+    "Clitoral hood coverage": 0.54,
+    "Mons fullness": 0.95,
+  };
+  const center = 0.061 + 0.008 * 0.9 + 0.0045;
+  const previous = stylizedProfile({ ...fit, "Glans definition": 0 });
+  const current = stylizedProfile(fit);
+  const border = 0.55 * 0.88 * (0.007 + 0.006 * 0.48 + 0.006 * 0.99);
+  const contrast = (f) => f(border, center).y - f(0, center).y;
+  assert(contrast(current) > contrast(previous) * 1.5);
+  assert(current(border, center).shade > 0.1);
+  assert.equal(previous(border, center).shade, 0);
+  assert.deepEqual(current(0.024, center), previous(0.024, center));
+  assert.equal(
+    stylizedProfile({ ...fit, "Clitoral hood coverage": 1 })(border, center)
+      .shade,
+    0,
+  );
+  assert.equal(
+    stylizedProfile({ ...fit, "Clitoral glans size": 0 })(border, center).shade,
+    0,
+  );
+});
+
+test("inner folds have independent volume, length, spacing and mirrored bias", () => {
+  const at = (overrides = {}) =>
+    stylizedProfile({ "Inner labia fullness": 0.75, ...overrides });
+  const f = at();
+  const old = stylizedProfile({});
+  const reach = (x, d) => old(x, d).y - f(x, d).y;
+  assert(reach(0.0075, 0.081) > 0.003);
+  assert.equal(reach(0, 0.081), 0);
+  for (const [x, d] of [
+    [0.04, 0.082],
+    [0.007, 0.06],
+    [0.007, 0.098],
+    [0, 0.135],
+  ])
+    assert.deepEqual(f(x, d), old(x, d));
+  assert.deepEqual(f(0.007, 0.081), f(-0.007, 0.081));
+  assert.deepEqual(
+    at({ "Inner labia asymmetry": 0 })(0.007, 0.081),
+    at({ "Inner labia asymmetry": 1 })(-0.007, 0.081),
+  );
+  assert.notEqual(
+    at({ "Inner labia asymmetry": 0 })(0.007, 0.081).y,
+    f(0.007, 0.081).y,
+  );
+  assert.notEqual(
+    at({ "Inner labia length": 0 })(0.006, 0.077).y,
+    f(0.006, 0.077).y,
+  );
+  assert.notEqual(
+    at({ "Inner labia spacing": 0 })(0.0075, 0.081).y,
+    f(0.0075, 0.081).y,
+  );
+  assert.deepEqual(
+    at({ "Inner labia fullness": 0 })(0.007, 0.081),
+    old(0.007, 0.081),
+  );
+  assert.equal(at({ "Vaginal opening": 1 })(0, 0.087).shade, 0.55);
+});
+
+test("stylized controls can be found, saved, and reset independently of fitted clothes", () => {
+  const data = { ...initial, tissue: {} };
+  for (const key of [
+    "Glans definition",
+    "Inner labia fullness",
+    "Inner labia length",
+    "Inner labia spacing",
+    "Inner labia asymmetry",
+  ]) {
+    const match = toolIndex().find(
+      (i) => i.title === key && i.tab === "Pelvis" && i.action === "focus",
+    );
+    assert(match, key);
+    if (key.startsWith("Inner")) assert(match.words.includes("minora"));
+    data.tissue[key] = 0.86;
+  }
+  assert.deepEqual(
+    unpack(preset(data, "Preview"), { ...initial, tissue: {} }).data,
+    data,
+  );
+  assert.equal(coveredDetails(data.tissue), undefined);
+  assert.deepEqual(
+    coveredProfile(data.tissue)(0.006, 0.08),
+    coveredProfile()(0.006, 0.08),
+  );
+});
+
 test("opening starts closed, widens locally and round-trips independently", () => {
   const key = "Vaginal opening";
   assert(

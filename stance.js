@@ -1,5 +1,5 @@
 import { fanSkirt } from "./open-hem.js";
-import { tissueRegions } from "./mons.js";
+import { previewDefaults, tissueRegions } from "./mons.js";
 import { wear } from "./intimates.js";
 import { Quaternion, Vector3 } from "three";
 
@@ -108,6 +108,7 @@ const pelvisSections = {
   ],
   ...tissueRegions,
   Opening: ["Vaginal opening"],
+  Preview: Object.keys(previewDefaults),
   "Pelvis & upper thighs": [
     "Pelvic contour",
     "Pelvic softness",
@@ -166,6 +167,15 @@ export function pelvisPanel(
           : "Position moves the contour from front to back. Pelvic contour sets the overall strength.",
       );
     for (const k of fields) control(box, data.tissue, k, k);
+    if (title === "Clitoris") {
+      const key = "Glans definition";
+      control(box, data.tissue, key, key, previewDefaults[key]);
+      el(
+        box,
+        "p",
+        "Definition separates the outline from the hood. Set it to 0 for the previous smooth shape.",
+      );
+    }
     if (title === "Labia") {
       const [key] = pelvisSections.Opening;
       control(box, data.tissue, key, key, 0);
@@ -174,6 +184,28 @@ export function pelvisPanel(
         "p",
         "0 keeps the original surface. Raise the slider to widen the recessed contour in the stylized view. Opaque fabric stays closed.",
       );
+      const inner = section("Inner labia (labia minora)");
+      el(
+        inner,
+        "p",
+        "Choose a starting fullness or adjust it below. Length, spacing and asymmetry affect only the inner folds in the stylized view.",
+      );
+      const row = el(inner, "div", null, "chips");
+      for (const [name, amount] of [
+        ["Off", 0],
+        ["Subtle", 0.35],
+        ["Defined", 0.75],
+      ]) {
+        button(row, name, () =>
+          change(() => {
+            data.tissue["Inner labia fullness"] = amount;
+          }),
+        );
+      }
+      for (const [k, initial] of Object.entries(previewDefaults)) {
+        if (k.startsWith("Inner labia"))
+          control(inner, data.tissue, k, k, initial);
+      }
     }
   }
   el(root, "h3", "Stance & view");
