@@ -5239,3 +5239,68 @@ test("Pencil Study uses live graphite controls and independent ridge and fold sh
   assert.equal(shader.uniforms.study_pressure, ink.study.study_pressure);
   assert.notEqual(studyUniforms().study_pressure, ink.study.study_pressure);
 });
+
+test("Automatic keeps the illustrated shader off for topless fittings and pantyhose alone", () => {
+  for (const outfit of ["street", "none", "vintage"]) {
+    const d = {
+      ...initial,
+      outfit,
+      layers: {},
+      surface: { inkStyle: "Pencil", stylization: 1 },
+    };
+    if (outfit === "vintage") wear(d, ["vintage"]);
+    else setTopless(d, true);
+    const fit = () => {
+      const current = fittingSettings(d);
+      return basicFit(current, buildParams(current, catalog));
+    };
+    assert(fit().removeTop && fit().matte);
+    assert.equal(fit().illustrated, false, outfit);
+    d.surface.illustrated = true;
+    assert(fit().illustrated);
+    delete d.surface.illustrated;
+    if (outfit === "vintage") {
+      d.layers.finishes = { vintage: { opacity: 0.05, gussetOpacity: 0.88 } };
+      assert.equal(fit().illustrated, false);
+      d.layers.finishes.vintage.gussetOpacity = 0;
+      assert(fit().illustrated);
+      wear(d, ["hip"]);
+      assert.equal(fit().illustrated, false);
+      wear(d, ["softcup"]);
+      assert(!fit().matte && !fit().illustrated);
+      d.layers.hidebra = true;
+      assert(fit().matte && !fit().illustrated);
+    } else {
+      setTopless(d, false);
+      assert(!fit().illustrated && !fit().matte);
+    }
+    d.outfit = "no_clothing";
+    assert(fit().illustrated);
+  }
+});
+
+test("plain fitting uses a diffuse material without ink or a baked wash", () => {
+  const g = new BufferGeometry();
+  g.setAttribute(
+    "position",
+    new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
+  );
+  g.setAttribute("uv", new Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2));
+  g.setIndex([0, 1, 2]);
+  g.computeVertexNormals();
+  const material = new MeshPhysicalMaterial(),
+    mesh = new Mesh(g, material);
+  const hero = {
+    scene: new Scene(),
+    atlas: { material, illustrated: false, ink: null },
+  };
+  hero.scene.add(mesh);
+  applyMatte(hero, { matte: true, braOpacity: 1 });
+  assert(mesh.material.isMeshLambertMaterial);
+  assert.equal(g.attributes.foldWash, undefined);
+  assert.equal(hero.atlas.washGeometry, undefined);
+  const shader = { ...ShaderLib.lambert, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.doesNotMatch(shader.fragmentShader, /formaInk/);
+  exportWash(hero.atlas, {}, () => assert.fail("unexpected pigment wash"));
+});

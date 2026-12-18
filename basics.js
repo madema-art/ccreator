@@ -90,7 +90,8 @@ export function basicFit(settings, params) {
     !!upper;
   // The same sewn lining painted by knit() covers the bust and hips
   // regardless of how transparent the layers underneath it are.
-  const lined = nightie(settings, params)?.opacity >= liningOpacity;
+  const slip = nightie(settings, params);
+  const lined = slip?.opacity >= liningOpacity;
   // The insert replaces the nylon. Its own opacity controls coverage
   // when there is no lined slip or opaque brief over this region.
   const insertCovers = stockings && hose.gussetOpacity >= liningOpacity;
@@ -103,18 +104,22 @@ export function basicFit(settings, params) {
     bra?.opacity < 1 ||
     suit?.opacity < 1;
 
+  // A missing top needs the diffuse torso material and chest bindings.
+  // Only independent coverage changes or an explicit style need the ink pass.
+  const topless =
+    !!settings.layers?.topless ||
+    (soloTop && stockings && !suit && !slip && !selection(settings, "body"));
+  const automatic =
+    bare ||
+    (!lined && (sheer || lowerExposed || (soloTop && !suit && !topless)));
   return {
     upper: bra?.id === "pasties" ? { ...bra, coverage: bra.cup } : upper,
     braOpacity: bra?.opacity ?? 1,
     removeTop,
     removeBottom: !!suit || soloBottom,
     bare,
-    // A pair of stockings isn't a request to replace the skin under a
-    // complete outfit. Exposed previews keep their diffuse art direction.
     stockings,
-    matte:
-      bare ||
-      !!settings.layers?.topless ||
-      (!lined && ((soloTop && !suit) || sheer || lowerExposed)),
+    matte: automatic || topless,
+    illustrated: automatic || !!settings.surface?.illustrated,
   };
 }

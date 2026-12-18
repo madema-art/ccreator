@@ -5,7 +5,7 @@ import { chestFrames } from "./areola.js";
 
 // Flatten the body to a single pigment. The face occupies its own region of
 // Ara's 2048² UV layout, also used by the makeup brushes in surface.js.
-export async function matteAtlas(bitmap, stockings = false) {
+export async function matteAtlas(bitmap, stockings = false, limbs = null) {
   const canvas = document.createElement("canvas");
   const { width, height } = bitmap;
   canvas.width = width;
@@ -39,6 +39,23 @@ export async function matteAtlas(bitmap, stockings = false) {
     wash.addColorStop(1, "#e9af8611");
     ctx.fillStyle = wash;
     ctx.fillRect(0, 0, 1470, 2048);
+  }
+  if (limbs) {
+    // Feather the joins in the UV atlas once. The fabric overlay is applied
+    // later, so the weave and dye are unaffected by the diffuse torso.
+    const mask = document.createElement("canvas");
+    mask.width = mask.height = 512;
+    const m = mask.getContext("2d");
+    m.scale(0.25, 0.25);
+    m.fill(limbs);
+    ctx.save();
+    ctx.filter = "blur(" + width / 256 + "px)";
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(mask, 0, 0, 2048, 2048);
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.drawImage(bitmap, 0, 0, 2048, 2048);
+    ctx.restore();
   }
   bitmap.close();
   return createImageBitmap(canvas);
@@ -340,13 +357,13 @@ export function exportWash(atlas, json, append, body) {
 export function applyMatte(hero, fit) {
   const { material } = hero.atlas;
   const matte =
-    hero.atlas.illustrated &&
+    (fit.matte || hero.atlas.illustrated) &&
     new MeshLambertMaterial({
       name: "Skin",
       map: material.map,
       vertexColors: material.vertexColors,
     });
-  if (matte) {
+  if (matte && hero.atlas.illustrated) {
     const ink = hero.atlas.ink;
     if (!ink.controls) updateInk(ink, { stylization: ink.value });
     if (ink.study) matte.customProgramCacheKey = () => "forma-graphite-study";
@@ -367,10 +384,12 @@ export function applyMatte(hero, fit) {
       o.castShadow = false;
     }
     if (!matte || o.material !== material) return;
-    o.geometry.setAttribute("foldWash", foldWash(o.geometry));
-    if (hero.atlas.ink.study)
-      o.geometry.setAttribute("studyRidge", foldWash(o.geometry, -1));
-    hero.atlas.washGeometry = o.geometry;
+    if (hero.atlas.illustrated) {
+      o.geometry.setAttribute("foldWash", foldWash(o.geometry));
+      if (hero.atlas.ink.study)
+        o.geometry.setAttribute("studyRidge", foldWash(o.geometry, -1));
+      hero.atlas.washGeometry = o.geometry;
+    }
     if (fit.matte) {
       hero.atlas.chest = chestFrames(o.geometry.attributes);
       hero.atlas.nipples = bindNipples(o.geometry.attributes, hero.atlas.chest);

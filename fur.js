@@ -96,15 +96,15 @@ export async function bodyHair(hero, settings) {
   const image = json.images[tex.source];
   const original = json.bufferViews[image.bufferView];
   const begin = start + (original.byteOffset || 0);
-  let bitmap = await createImageBitmap(
+  const bitmap = await createImageBitmap(
     new Blob([bytes.subarray(begin, begin + original.byteLength)], {
       type: image.mimeType,
     }),
   );
   // A style preference can extend the matte finish to a covered look.
   // Clothing, tailoring and anatomical overlays still use the actual fit.
-  const illustrated = fit.matte || !!settings.surface?.illustrated;
-  if (illustrated) bitmap = await matteAtlas(bitmap, fit.stockings);
+  const { illustrated } = fit;
+  const limbs = fit.matte && !illustrated ? new Path2D() : null;
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
@@ -219,7 +219,7 @@ export async function bodyHair(hero, settings) {
           hip,
           cup: top && attr(top.indices),
         });
-      if (fit.removeTop || illustrated || fit.braOpacity < 1)
+      if (fit.removeTop || fit.matte || illustrated || fit.braOpacity < 1)
         applyMatte(hero, fit);
       if (fit.upper && fit.upper.opacity > 0) fitCups(hero, fit.upper);
     };
@@ -231,6 +231,17 @@ export async function bodyHair(hero, settings) {
         (pos[a * 3 + j] + pos[b * 3 + j] + pos[c * 3 + j]) / (3 * hero.height);
       const y = center(1),
         x = Math.abs(center(0));
+      // Restore the original color on limbs in the plain fitting view.
+      // Use rest landmarks so bent legs and crossed arms keep their texture.
+      if (
+        limbs &&
+        (y < hip - 0.115 || armWeight(a) + armWeight(b) + armWeight(c) > 2.85)
+      ) {
+        limbs.moveTo(uv[a * 2] * 2048, uv[a * 2 + 1] * 2048);
+        limbs.lineTo(uv[b * 2] * 2048, uv[b * 2 + 1] * 2048);
+        limbs.lineTo(uv[c * 2] * 2048, uv[c * 2 + 1] * 2048);
+        limbs.closePath();
+      }
       if (
         (y < 0.62 ? lineBottom : missingTop) &&
         x < 0.149 &&
@@ -336,6 +347,8 @@ export async function bodyHair(hero, settings) {
       }
     }
   }
+  if (illustrated || fit.matte)
+    hero.atlas.bitmap = await matteAtlas(bitmap, fit.stockings, limbs);
   if (brief || fit.removeBottom) {
     hero.atlas.fitted = true;
     removePanels(hero);
@@ -405,12 +418,10 @@ export async function bake(hero) {
     );
   }
   const sourceAtlas = json.bufferViews[image.bufferView];
-  if (
-    hero.atlas.fit.removeTop ||
-    hero.atlas.illustrated ||
-    hero.atlas.fit.braOpacity < 1
-  )
-    exportMatte(json, { ...hero.atlas.fit, matte: hero.atlas.illustrated });
+  const { fit, illustrated } = hero.atlas;
+  const diffuse = fit.matte || illustrated;
+  if (fit.removeTop || diffuse || fit.braOpacity < 1)
+    exportMatte(json, { ...fit, matte: diffuse });
   if (hero.atlas.fitted) removeExportPanels(json);
   image.bufferView = append(png);
   image.mimeType = "image/png";
@@ -429,7 +440,7 @@ export async function bake(hero) {
     cut.index = json.textures.push({ ...texture, source }) - 1;
   }
   // Match the studio lip mask in the green roughness channel of the GLB.
-  if (gloss > 0 && !hero.atlas.illustrated && !skin.metallicRoughnessTexture) {
+  if (gloss > 0 && !diffuse && !skin.metallicRoughnessTexture) {
     const tile = document.createElement("canvas");
     tile.width = tile.height = 1024;
     const ctx = tile.getContext("2d");

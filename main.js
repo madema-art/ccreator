@@ -453,7 +453,9 @@ function updateStyleNote() {
       ? "Stylized skin stays on when you change outfits."
       : hero?.atlas?.illustrated
         ? "Stylized skin is active for this look."
-        : "Choose All outfits to preview these finishes with this look.";
+        : hero?.atlas?.fit.matte
+          ? "Plain matte torso. Choose All outfits to apply a stylized finish."
+          : "Choose All outfits to preview these finishes with this look.";
 }
 $("#export").onclick = async () => {
   let a = document.createElement("a");
