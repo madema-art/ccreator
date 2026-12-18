@@ -183,11 +183,13 @@ export function refinePelvis(hero, settings, source) {
         blendWeights(l.weights, r.weights, 0.5),
         A.tex.clone().lerp(B.tex, 0.5),
       );
-      // After contact fitting, the adjusted weights no longer describe
-      // the original spread. Interpolate that coordinate across each edge.
+      // Contact transfers leg weight to the hips. Preserve both rest-space
+      // coordinates at new midpoints so the cut cannot oscillate across
+      // the seam as the mesh is refined.
       if (l.fade != null) {
         const q = verts[id].point;
         q.fade = (l.fade + r.fade) / 2;
+        q.x = (l.x + r.x) / 2;
         q.spread = (l.spread + r.spread) / 2;
       }
       cache.set(key, id);

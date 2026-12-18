@@ -1891,8 +1891,8 @@ test("glans size and hood coverage follow position with neutral defaults at 50",
 
 // A small skinned quad spanning the central UV chart. Exercise refinement,
 // clipping, and the actual panel buffers without a renderer or texture atlas.
-test("Micro and fitted cuts retain the same fine mesh at every opacity", () => {
-  function build(outfit, opacity, gusset, edits = {}) {
+test("Micro and fitted cuts retain the same fine mesh across opacity and support changes", () => {
+  function build(outfit, opacity, gusset, edits = {}, apronFit = 0) {
     const geometry = new BufferGeometry();
     const pos = [],
       uv = [];
@@ -1909,12 +1909,15 @@ test("Micro and fitted cuts retain the same fine mesh at every opacity", () => {
     geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
     geometry.setAttribute(
       "skinIndex",
-      new Uint16BufferAttribute(new Uint16Array(16), 4),
+      new Uint16BufferAttribute(
+        [0, 2, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0],
+        4,
+      ),
     );
     geometry.setAttribute(
       "skinWeight",
       new Float32BufferAttribute(
-        Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
+        Array.from({ length: 4 }, () => [0.7, 0.3, 0, 0]).flat(),
         4,
       ),
     );
@@ -1922,7 +1925,13 @@ test("Micro and fitted cuts retain the same fine mesh at every opacity", () => {
     const scene = new Scene(),
       mesh = new SkinnedMesh(geometry);
     mesh.material.name = "Skin";
-    mesh.bind(new Skeleton([new Bone()]));
+    mesh.bind(
+      new Skeleton(
+        ["Hips", "LeftUpLeg", "RightUpLeg"].map((name) =>
+          Object.assign(new Bone(), { name }),
+        ),
+      ),
+    );
     scene.add(mesh);
     const tissue = {
       "Inner labia fullness": 0.9,
@@ -1937,7 +1946,7 @@ test("Micro and fitted cuts retain the same fine mesh at every opacity", () => {
       gusset,
       tissue,
     };
-    const hero = { height: 1, scene, atlas: {} };
+    const hero = { height: 1, scene, atlas: {}, apron: { apronFit } };
     const surface = refinePelvis(hero, settings, {
       idx: geometry.index.array,
       pos,
@@ -1958,6 +1967,19 @@ test("Micro and fitted cuts retain the same fine mesh at every opacity", () => {
       assert(panel.geometry.attributes.position.array.every(Number.isFinite));
       if (width === 0.5) assert.deepEqual(panel.anchors, opaque.panel.anchors);
     }
+  // Changing the support weights must not punch holes in the panel.
+  for (const width of [0, 0.5, 1]) {
+    const cut = (load) => build("none", 1, width, {}, load).panel.geometry;
+    const rest = cut(0),
+      supported = cut(1);
+    assert.notDeepEqual(
+      supported.attributes.skinWeight.array,
+      rest.attributes.skinWeight.array,
+    );
+    assert.deepEqual(supported.index.array, rest.index.array);
+    for (let i = 0; i < rest.attributes.uv.count; i++)
+      assert.equal(supported.attributes.uv.getX(i), rest.attributes.uv.getX(i));
+  }
   for (const key of [
     "Inner labia fullness",
     "Glans definition",
