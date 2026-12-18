@@ -880,8 +880,8 @@ test("grading adds ease once and scales repeats with panel width", () => {
   assert.deepEqual([...points, ...uv], snapshot);
 });
 
-import { subdivide, blendWeights, lateral, relief } from "./contour.js";
-import { briefCoverage, cutDistances } from "./tailoring.js";
+import { subdivide, blendWeights, lateral, refinePelvis } from "./contour.js";
+import { cutPanel, cutDistances } from "./tailoring.js";
 
 test("adaptive refinement preserves winding and area for every combination of split edges", () => {
   const points = [
@@ -928,16 +928,6 @@ test("the thigh coordinate distinguishes touching legs, without asymmetric displ
   assert.equal(lateral(0, -0.06, 0), 0);
   assert(lateral(0, -0.06, 0.75) > 0.025);
   assert.equal(lateral(0, -0.06, -0.75), -lateral(0, -0.06, 0.75));
-  for (const side of [0, 0.007, 0.02, 0.06]) {
-    assert.equal(
-      relief(side, -0.056, 0.03, 0.08, 1),
-      relief(-side, -0.056, 0.03, 0.08, 1),
-    );
-    assert.equal(Math.abs(relief(side, -0.056, 0.03, 0.08, 0)), 0);
-  }
-  assert(
-    relief(0.007, -0.056, 0.03, 0.08, 1) > relief(0, -0.056, 0.03, 0.08, 1),
-  );
 });
 test("the minimal panel stays continuous across its center and widens only with the gusset", () => {
   for (const cut of [lingerie.minimal, lingerie.thong, lingerie.string]) {
@@ -1438,23 +1428,15 @@ test("high pubic fullness rounds the upper pad even at low projection", () => {
   const wide = pubicMound({ ...tissue, "Mons width": 1 }, 1.59);
   assert(wide(840 / 2048, 1205 / 2048) > at(840 - 779.33, 1205));
 });
-test("narrow fit keeps size and coverage distinct below a full upper pad", () => {
-  const fit = (size, hood, strength = 0.5) =>
-    coveredDetails({
-      "Clitoris width": 0,
-      "Clitoris prominence": 1,
-      "Clitoral glans size": size,
-      "Clitoral hood coverage": hood,
-      "Mons fullness": 0.95,
-      "Pelvic contour": strength,
-    });
-  const high = fit(1, 0);
-  assert(high(0, 0.067) - fit(0, 0)(0, 0.067) > 0.004);
-  assert(high(0, 0.067) - fit(1, 1)(0, 0.067) > 0.004);
-  assert(high(0.007, 0.067) > fit(0, 1)(0.007, 0.067));
-  assert.equal(high(0, 0.135), 0);
-  for (let i = 0; i <= 100; i++)
-    assert(Math.abs(fit(1, 0, 1)(0, i / 1000)) <= 0.012);
+test("the classic bikini switches to a fitted cut for fine edits alone", () => {
+  const params = { bottom: "bikini_bottom" };
+  for (const key of [
+    "Glans definition",
+    "Inner labia fullness",
+    "Vaginal opening",
+  ]) {
+    assert(fittedBrief({ weight: 0.5, tissue: { [key]: 1 } }, params), key);
+  }
 });
 test("the largest female groom stays on the mound at every Position", () => {
   const fit = moundFit({
@@ -1536,8 +1518,8 @@ test("high mound settings fill a hollow across the seam before fitting the brief
 import { detailGroups, sideSliders } from "./face-controls.js";
 import { shapePoint, cutGuides, addBangs, hasFringe } from "./cut.js";
 import {
-  coveredDetails,
-  stylizedProfile,
+  rearProfile,
+  fineProfile,
   coveredProfile,
   regionalShape,
   tissueRegions,
@@ -1680,40 +1662,44 @@ test("covered controls are searchable, local, independent and survive a save", (
   assert.throws(() => unpack(preset(data, "Invalid"), base));
 });
 
-test("concealed front and rear edits are independent, symmetric, and neutral on older saves", () => {
+test("front and rear edits stay independent, symmetric and searchable", () => {
   const { Clitoris, Anus } = tissueRegions;
   const fields = [...Clitoris, ...Anus];
-  assert.equal(coveredDetails({ "Labia width": 1 }), undefined);
+  assert.equal(rearProfile({ "Labia width": 1 }), undefined);
   assert.equal(
-    coveredDetails(Object.fromEntries(fields.map((k) => [k, 0.5]))),
+    rearProfile(Object.fromEntries(fields.map((k) => [k, 0.5]))),
     undefined,
   );
   assert.equal(
-    coveredDetails({ "Pelvic contour": 0, "Anus depth": 1 }),
+    rearProfile({ "Pelvic contour": 0, "Anus depth": 1 }),
     undefined,
   );
-  const front = coveredDetails({ "Clitoris prominence": 1 });
-  const rear = coveredDetails({ "Anus depth": 1 });
-  assert(front(0, 0.054) > 0);
-  assert(rear(0, 0.135) < 0);
   const data = { ...initial, tissue: {} };
   for (const key of fields) {
     const isFront = Clitoris.includes(key);
-    const center = isFront ? 0.054 : 0.135;
     const item = toolIndex().find((i) => i.tab === "Pelvis" && i.title === key);
     assert.equal(item.action, "focus");
     if (isFront) assert(item.words.includes("clitorus"));
     for (const value of [0, 1]) {
-      const at = coveredDetails({ [key]: value });
-      assert.notEqual(at(0.003, center + 0.002), 0, key);
-      assert.equal(at(0.003, center + 0.002), at(-0.003, center + 0.002));
-      for (const depth of [0.025, 0.079, 0.11, 0.155, isFront ? 0.135 : 0.054])
-        assert.equal(Math.abs(at(0, depth)), 0, key);
-      assert.equal(Math.abs(at(0.025, center)), 0);
+      const tissue = { [key]: value };
+      if (isFront) {
+        const at = fineProfile(tissue);
+        assert.equal(rearProfile(tissue), undefined);
+        assert.notDeepEqual(at(0.003, 0.063), fineProfile()(0.003, 0.063), key);
+        assert.deepEqual(at(0.003, 0.063), at(-0.003, 0.063));
+        assert.equal(Math.hypot(...Object.values(at(0, 0.135))), 0);
+      } else {
+        const at = rearProfile(tissue);
+        assert.notEqual(at(0.003, 0.137), 0, key);
+        assert.equal(at(0.003, 0.137), at(-0.003, 0.137));
+        for (const depth of [0.025, 0.079, 0.11, 0.155])
+          assert.equal(Math.abs(at(0, depth)), 0, key);
+        assert.equal(Math.abs(at(0.025, 0.135)), 0);
+      }
     }
     data.tissue[key] = 0.83;
   }
-  const combined = coveredDetails(data.tissue);
+  const combined = rearProfile(data.tissue);
   for (let i = 0; i < 200; i++) {
     const delta = combined(0.002, i * 0.001);
     assert(Number.isFinite(delta) && Math.abs(delta) < 0.005);
@@ -1724,7 +1710,7 @@ test("concealed front and rear edits are independent, symmetric, and neutral on 
   );
 });
 
-test("stylized size has a true zero and rises through the entire range at minimum width", () => {
+test("shared contour size has a true zero and rises through the entire range at minimum width", () => {
   for (const fullness of [0.5, 0.95, 1]) {
     const tissue = {
       "Clitoris width": 0,
@@ -1735,7 +1721,7 @@ test("stylized size has a true zero and rises through the entire range at minimu
     };
     const depth = 0.061 + 0.008 * (2 * fullness - 1) + 0.0045;
     const at = (size, extra = {}) =>
-      stylizedProfile({ ...tissue, "Clitoral glans size": size, ...extra });
+      fineProfile({ ...tissue, "Clitoral glans size": size, ...extra });
     for (const hood of [0, 0.5, 1]) {
       const hidden = at(0, { "Clitoral hood coverage": hood });
       for (let i = 0; i < 100; i++)
@@ -1755,7 +1741,7 @@ test("stylized size has a true zero and rises through the entire range at minimu
   }
 });
 
-test("definition separates the stylized cap and hood without increasing width", () => {
+test("definition separates the cap and hood without increasing width", () => {
   const fit = {
     "Clitoris position": 1,
     "Clitoris prominence": 0.5,
@@ -1765,8 +1751,8 @@ test("definition separates the stylized cap and hood without increasing width", 
     "Mons fullness": 0.95,
   };
   const center = 0.061 + 0.008 * 0.9 + 0.0045;
-  const previous = stylizedProfile({ ...fit, "Glans definition": 0 });
-  const current = stylizedProfile(fit);
+  const previous = fineProfile({ ...fit, "Glans definition": 0 });
+  const current = fineProfile(fit);
   const border = 0.55 * 0.88 * (0.007 + 0.006 * 0.48 + 0.006 * 0.99);
   const contrast = (f) => f(border, center).y - f(0, center).y;
   assert(contrast(current) > contrast(previous) * 1.5);
@@ -1774,21 +1760,20 @@ test("definition separates the stylized cap and hood without increasing width", 
   assert.equal(previous(border, center).shade, 0);
   assert.deepEqual(current(0.024, center), previous(0.024, center));
   assert.equal(
-    stylizedProfile({ ...fit, "Clitoral hood coverage": 1 })(border, center)
-      .shade,
+    fineProfile({ ...fit, "Clitoral hood coverage": 1 })(border, center).shade,
     0,
   );
   assert.equal(
-    stylizedProfile({ ...fit, "Clitoral glans size": 0 })(border, center).shade,
+    fineProfile({ ...fit, "Clitoral glans size": 0 })(border, center).shade,
     0,
   );
 });
 
 test("inner folds have independent volume, length, spacing and mirrored bias", () => {
   const at = (overrides = {}) =>
-    stylizedProfile({ "Inner labia fullness": 0.75, ...overrides });
+    fineProfile({ "Inner labia fullness": 0.75, ...overrides });
   const f = at();
-  const old = stylizedProfile({});
+  const old = fineProfile({});
   const reach = (x, d) => old(x, d).y - f(x, d).y;
   assert(reach(0.0075, 0.081) > 0.003);
   assert.equal(reach(0, 0.081), 0);
@@ -1823,7 +1808,7 @@ test("inner folds have independent volume, length, spacing and mirrored bias", (
   assert.equal(at({ "Vaginal opening": 1 })(0, 0.087).shade, 0.55);
 });
 
-test("stylized controls can be found, saved, and reset independently of fitted clothes", () => {
+test("fine controls can be found and saved independently of the broad profile", () => {
   const data = { ...initial, tissue: {} };
   for (const key of [
     "Glans definition",
@@ -1843,7 +1828,7 @@ test("stylized controls can be found, saved, and reset independently of fitted c
     unpack(preset(data, "Preview"), { ...initial, tissue: {} }).data,
     data,
   );
-  assert.equal(coveredDetails(data.tissue), undefined);
+  assert.equal(rearProfile(data.tissue), undefined);
   assert.deepEqual(
     coveredProfile(data.tissue)(0.006, 0.08),
     coveredProfile()(0.006, 0.08),
@@ -1857,8 +1842,8 @@ test("opening starts closed, widens locally and round-trips independently", () =
       (i) => i.title === key && i.tab === "Pelvis" && i.action === "focus",
     ),
   );
-  const at = (value) => stylizedProfile({ [key]: value });
-  assert.deepEqual(stylizedProfile()(0, 0.087), at(0)(0, 0.087));
+  const at = (value) => fineProfile({ [key]: value });
+  assert.deepEqual(fineProfile()(0, 0.087), at(0)(0, 0.087));
   assert.equal(at(0)(0, 0.087).shade, 0);
   assert(at(1)(0, 0.087).y > at(0.5)(0, 0.087).y);
   assert(at(1)(0.008, 0.087).shade > 0);
@@ -1875,47 +1860,28 @@ test("opening starts closed, widens locally and round-trips independently", () =
     data,
   );
 });
-test("glans size and hood coverage follow position and leave the old fit intact at 50", () => {
-  const controls = {
-    "Clitoral glans size": 0.5,
-    "Clitoral hood coverage": 0.5,
-  };
+test("glans size and hood coverage follow position with neutral defaults at 50", () => {
   const fit = {
     "Clitoris width": 0.7,
     "Clitoris position": 1,
     "Clitoris prominence": 0.8,
   };
-  const old = coveredDetails(fit);
-  const same = coveredDetails({ ...fit, ...controls });
   const at = (size, hood) =>
-    coveredDetails({
+    fineProfile({
       ...fit,
       "Clitoral glans size": size,
       "Clitoral hood coverage": hood,
     });
-  const tip = 0.054 + 0.0035 + 0.0019;
-  const top = 0.054 + 0.0035 - 0.0048;
+  const tip = 0.061 + 0.0045;
   for (let i = 0; i < 100; i++)
-    assert.equal(old(0.002, i / 1000), same(0.002, i / 1000));
-  assert(at(1, 0.5)(0, tip) > same(0, tip));
-  assert(at(0, 0.5)(0, tip) < same(0, tip));
-  assert(at(1, 1)(0, tip) < at(1, 0)(0, tip));
-  assert(at(1, 1)(0, top) > at(1, 0)(0, top));
-  assert.equal(
-    coveredDetails({
-      ...controls,
-      "Clitoral glans size": 1,
-      "Pelvic contour": 0,
-    }),
-    undefined,
-  );
-  assert.equal(
-    coveredDetails({ "Clitoral hood coverage": 1, "Clitoris position": 0 })(
-      0,
-      0.062,
-    ),
-    coveredDetails({ "Clitoris position": 0 })(0, 0.062),
-  );
+    assert.deepEqual(
+      fineProfile(fit)(0.002, i / 1000),
+      at(0.5, 0.5)(0.002, i / 1000),
+    );
+  assert(at(1, 0.5)(0, tip).y < at(0.5, 0.5)(0, tip).y);
+  assert(at(0, 0.5)(0, tip).y > at(0.5, 0.5)(0, tip).y);
+  assert(at(1, 1)(0, tip).y > at(1, 0)(0, tip).y);
+  assert(at(1, 1)(0, tip - 0.014).y < at(1, 0)(0, tip - 0.014).y);
   assert(
     toolIndex()
       .find((i) => i.title === "Mons pubis")
@@ -1923,27 +1889,84 @@ test("glans size and hood coverage follow position and leave the old fit intact 
   );
 });
 
-test("fit detail fades inside the fabric edges of narrow and wide briefs", () => {
-  for (const item of [
-    lingerie.minimal,
-    lingerie.thong,
-    lingerie.retro,
-    basicBrief({ coverage: 0.5 }),
-  ]) {
-    for (const width of [0, 0.5, 1]) {
-      const mask = briefCoverage(item, width);
-      for (const z of [0.04, -0.02]) {
-        const sample = (x) => mask({ x, r: { x, y: -0.051, z } }, 0.07);
-        assert(sample(0) > 0);
-        assert.equal(sample(0.065), 0);
-        assert.equal(sample(-0.003), sample(0.003));
-        assert(
-          Array.from({ length: 130 }, (_, i) => sample(i * 0.0005)).some(
-            (v) => v > 0 && v < 1,
-          ),
+// A small skinned quad spanning the central UV chart. Exercise refinement,
+// clipping, and the actual panel buffers without a renderer or texture atlas.
+test("Micro and fitted cuts retain the same fine mesh at every opacity", () => {
+  function build(outfit, opacity, gusset, edits = {}) {
+    const geometry = new BufferGeometry();
+    const pos = [],
+      uv = [];
+    for (const z of [0.05, 0.012])
+      for (const x of [-0.012, 0.012]) {
+        pos.push(x, -0.05, z);
+        uv.push(
+          (779.33 + x / 0.00093) / 2048,
+          (z === 0.05 ? 1188 : 1264) / 2048,
         );
       }
+    geometry.setIndex([0, 1, 2, 2, 1, 3]);
+    geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    geometry.setAttribute(
+      "skinIndex",
+      new Uint16BufferAttribute(new Uint16Array(16), 4),
+    );
+    geometry.setAttribute(
+      "skinWeight",
+      new Float32BufferAttribute(
+        Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? 1 : 0)),
+        4,
+      ),
+    );
+    geometry.computeVertexNormals();
+    const scene = new Scene(),
+      mesh = new SkinnedMesh(geometry);
+    mesh.material.name = "Skin";
+    mesh.bind(new Skeleton([new Bone()]));
+    scene.add(mesh);
+    const tissue = {
+      "Inner labia fullness": 0.9,
+      "Clitoral glans size": 0.95,
+      "Vaginal opening": 0.7,
+      ...edits,
+    };
+    const settings = {
+      ...initial,
+      outfit,
+      basics: { bottom: { opacity } },
+      gusset,
+      tissue,
+    };
+    const hero = { height: 1, scene, atlas: {} };
+    const surface = refinePelvis(hero, settings, {
+      idx: geometry.index.array,
+      pos,
+      hip: 0,
+    });
+    const brief = fittedBrief(settings, { bottom: "bikini_bottom" });
+    const panel = brief && cutPanel(1, settings, brief, surface);
+    return { body: mesh.geometry.attributes.position.array, panel };
+  }
+  const bare = build("no_clothing", 1, 0.5);
+  const opaque = build("none", 1, 0.5);
+  assert(opaque.body.length > 3 * 25);
+  assert(opaque.panel.anchors.length > 0);
+  for (const opacity of [0, 0.85, 1])
+    for (const width of [0, 0.5, 1]) {
+      const { body, panel } = build("none", opacity, width);
+      assert.deepEqual(body, bare.body);
+      assert(panel.geometry.attributes.position.array.every(Number.isFinite));
+      if (width === 0.5) assert.deepEqual(panel.anchors, opaque.panel.anchors);
     }
+  for (const key of [
+    "Inner labia fullness",
+    "Glans definition",
+    "Clitoral glans size",
+    "Vaginal opening",
+  ]) {
+    const { body, panel } = build("none", 1, 0.5, { [key]: 0 });
+    assert.notDeepEqual(body, bare.body, key);
+    assert.notDeepEqual(panel.anchors, opaque.panel.anchors, key);
   }
 });
 

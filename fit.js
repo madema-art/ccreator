@@ -1,4 +1,4 @@
-import { customRegions, moundLift } from "./mons.js";
+import { customRegions, detailDefaults, moundLift } from "./mons.js";
 import { basePieces, basicBrief } from "./basics.js";
 import { liquidSuit, selection } from "./intimates.js";
 import { noClothing } from "./wardrobe.js";
@@ -21,6 +21,10 @@ export function fittedBrief(data, params) {
   if (
     (data.tissue?.["Upper mound size"] ?? 1) === 1 &&
     !customRegions(data.tissue) &&
+    !data.tissue?.["Vaginal opening"] &&
+    Object.entries(detailDefaults).every(
+      ([k, value]) => (data.tissue?.[k] ?? value) === value,
+    ) &&
     !moundLift(data.tissue) &&
     data.weight <= 1 &&
     (data.gusset ?? 0.5) === 0.5 &&

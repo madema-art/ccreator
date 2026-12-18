@@ -162,9 +162,8 @@ export function coveredProfile(tissue, tension = 0) {
   };
 }
 
-// These fields are independent of covered garment fitting. The inner
-// folds start at zero so older saves don't acquire extra volume.
-export const previewDefaults = {
+// Inner folds start at zero so older saves retain their existing volume.
+export const detailDefaults = {
   "Glans definition": 0.75,
   "Inner labia fullness": 0,
   "Inner labia length": 0.5,
@@ -172,12 +171,12 @@ export const previewDefaults = {
   "Inner labia asymmetry": 0.5,
 };
 
-// Diffuse preview only. Work in the welded chart rather than leg weights:
+// Work in the welded chart rather than leg weights:
 // the latter collapse toward the centre when the thighs touch. The narrowest
 // footprint still spans several rows of the refined mesh. A single, fixed
 // direction over each patch keeps adjacent rows from crossing at high lift.
-export function stylizedProfile(tissue) {
-  const value = (key) => clamp(tissue?.[key] ?? previewDefaults[key] ?? 0.5);
+export function fineProfile(tissue) {
+  const value = (key) => clamp(tissue?.[key] ?? detailDefaults[key] ?? 0.5);
   const definition = value("Glans definition");
   const folds = value("Inner labia fullness");
   const spacing = value("Inner labia spacing");
@@ -245,62 +244,23 @@ export function stylizedProfile(tissue) {
   };
 }
 
-// Closed fabric adjustments in the same welded coordinates as the main
-// profile. Subtract the neutral footprint so a size or position edit works
-// by itself and an old save has exactly zero displacement.
-export function coveredDetails(tissue) {
+// Rear edits use the same neutral footprint in every outfit.
+export function rearProfile(tissue) {
   const scale = (tissue?.["Pelvic contour"] ?? 0.5) * 2;
-  if (!scale) return;
-  const envelope = (x, t) => clamp(1 - x * x - t * t) ** 2;
-  function region(fields, center, radius, reach, amount) {
-    const [level, width, length, shift, size = 0, hood = 0] = fields.map(
-      (key) => (tissue?.[key] ?? 0.5) * 2 - 1,
-    );
-    if (!level && !width && !length && !shift && !size && !hood) return;
-    const across = radius * (1 + 0.35 * width);
-    const along = reach * (1 + 0.3 * length);
-    const location = center + 0.0035 * shift;
-    return (x, depth) => {
-      const u = x / across,
-        v = (depth - location) / along;
-      let change =
-        (1 + level) * envelope(u, v) -
-        envelope(x / radius, (depth - center) / reach);
-      // Both adjustments follow the existing front fit in its own coordinates.
-      // Size changes the local peak. Coverage spreads it toward the upper edge.
-      // Keep one closed fabric surface and preserve the old fit at midpoint.
-      if (size || hood) {
-        // At minimum width, retain enough samples across the cloth to
-        // describe both adjustments. The underlay remains continuous.
-        const a = x / (radius * (1.62 + 0.16 * width));
-        const b = (depth - location) / (reach * (1.22 + 0.13 * length));
-        const peak = (r) => envelope(a / r, (b - 0.19) / r);
-        const neutral = peak(0.69);
-        const scaled = (1 + 0.72 * size) * peak(0.69 + 0.18 * size);
-        const cover = envelope(a / 1.04, (b + 0.28) / 0.83);
-        change +=
-          1.85 * (scaled - neutral) + 1.34 * hood * (cover - 0.94 * scaled);
-      }
-      // Ease into a limit when all strength controls are raised together.
-      const lift = scale * amount * change;
-      if (Math.abs(lift) <= 0.009) return lift;
-      return (
-        Math.sign(lift) *
-        (0.009 + 0.003 * Math.tanh((Math.abs(lift) - 0.009) / 0.003))
-      );
-    };
-  }
-  // Keep the small adjustments below the crest of a full upper pad.
-  const front = region(
-    tissueRegions.Clitoris,
-    0.054 + 0.012 * moundLift(tissue),
-    0.009,
-    0.01,
-    0.0022,
+  const [level, width, length, shift] = tissueRegions.Anus.map(
+    (key) => (tissue?.[key] ?? 0.5) * 2 - 1,
   );
-  const rear = region(tissueRegions.Anus, 0.135, 0.008, 0.008, -0.0019);
-  if (!front && !rear) return;
-  return (x, depth) => (depth < 0.1 ? front : rear)?.(x, depth) ?? 0;
+  if (!scale || (!level && !width && !length && !shift)) return;
+  const envelope = (x, t) => clamp(1 - x * x - t * t) ** 2;
+  const across = 0.008 * (1 + 0.35 * width);
+  const along = 0.008 * (1 + 0.3 * length);
+  const location = 0.135 + 0.0035 * shift;
+  return (x, depth) => {
+    const change =
+      (1 + level) * envelope(x / across, (depth - location) / along) -
+      envelope(x / 0.008, (depth - 0.135) / 0.008);
+    return -0.0019 * scale * change;
+  };
 }
 
 export function regionalShape(tissue) {

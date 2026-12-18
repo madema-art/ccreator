@@ -1,7 +1,6 @@
 import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 import { blendWeights } from "./contour.js";
-import { briefCut, briefHalfWidth } from "./fit.js";
 import { dye, weave } from "./fabric.js";
 
 const smooth = (x) => {
@@ -31,30 +30,6 @@ export function cutDistances(x, y, z, span, width, item) {
       : 0.21 + 0.46 * front;
   const center = -0.061 + (u - bridge) / flare;
   return [high - y, Math.max(y - high + band, (y - center) * flare)];
-}
-
-// Keep local fit changes within the cut, including narrow straps.
-// Printed briefs always cover a central strip, even at minimum width.
-export function briefCoverage(item, width) {
-  if (item.minimal || item.id === "thong")
-    return (point, span) => {
-      const [high, low] = cutDistances(
-        point.x,
-        point.r.y,
-        point.r.z,
-        span,
-        width,
-        item,
-      );
-      return smooth(Math.min(high, low) / 0.003);
-    };
-  return ({ r }) => {
-    const side = Math.abs(r.x);
-    const front = r.z > 0.01;
-    if (!briefCut(item, side, r.y, front, width, 0.062)) return 0;
-    const center = briefHalfWidth(width, front);
-    return smooth((center - side) / 0.003);
-  };
 }
 
 function clip(poly, axis) {
@@ -119,9 +94,8 @@ function textile(item) {
   return map;
 }
 
-export function tailor(hero, settings, item, { mesh, points, faces, span }) {
-  const H = hero.height,
-    anchors = [],
+export function cutPanel(H, settings, item, { points, faces, span }) {
+  const anchors = [],
     vertices = [],
     normals = [],
     uv = [],
@@ -130,7 +104,12 @@ export function tailor(hero, settings, item, { mesh, points, faces, span }) {
     weights = [],
     indices = [];
   for (const v of points) {
-    v.shade = (1 - (v.contourShade ?? 0)) * (1 - 0.78 * (v.contact ?? 0));
+    v.id = undefined;
+    // Carry both broad and fine relief through the seam cuts.
+    v.shade =
+      (1 - (v.recess ?? 0)) *
+      (1 - (v.contourShade ?? 0)) *
+      (1 - 0.78 * (v.contact ?? 0));
     [v.high, v.low] = cutDistances(
       v.x,
       v.r.y,
@@ -190,6 +169,14 @@ export function tailor(hero, settings, item, { mesh, points, faces, span }) {
     g.setAttribute(name, new T.Float32BufferAttribute(values, size));
   g.setAttribute("skinIndex", new T.Uint16BufferAttribute(joints, 4));
   g.setIndex(indices);
+  return { geometry: g, anchors };
+}
+
+export function tailor(hero, settings, item, surface) {
+  const panel = cutPanel(hero.height, settings, item, surface);
+  if (!panel) return false;
+  const { geometry: g, anchors } = panel;
+  const { mesh } = surface;
   const opacity = item.opacity;
   const material = new T.MeshStandardMaterial({
     opacity,

@@ -1,5 +1,5 @@
 import { fanSkirt } from "./open-hem.js";
-import { previewDefaults, tissueRegions } from "./mons.js";
+import { detailDefaults, tissueRegions } from "./mons.js";
 import { wear } from "./intimates.js";
 import { Quaternion, Vector3 } from "three";
 
@@ -108,7 +108,7 @@ const pelvisSections = {
   ],
   ...tissueRegions,
   Opening: ["Vaginal opening"],
-  Preview: Object.keys(previewDefaults),
+  Preview: Object.keys(detailDefaults),
   "Pelvis & upper thighs": [
     "Pelvic contour",
     "Pelvic softness",
@@ -163,17 +163,17 @@ export function pelvisPanel(
         box,
         "p",
         title === "Clitoris"
-          ? "In the stylized view, size 0 hides the glans and 100 gives the largest projection. Hood coverage softens it. Fitted fabric has a smaller range."
+          ? "Size 0 removes the projection and 100 gives the largest projection. Hood coverage softens the outline. Fitted layers follow the same shape at every opacity."
           : "Position moves the contour from front to back. Pelvic contour sets the overall strength.",
       );
     for (const k of fields) control(box, data.tissue, k, k);
     if (title === "Clitoris") {
       const key = "Glans definition";
-      control(box, data.tissue, key, key, previewDefaults[key]);
+      control(box, data.tissue, key, key, detailDefaults[key]);
       el(
         box,
         "p",
-        "Definition separates the outline from the hood. Set it to 0 for the previous smooth shape.",
+        "Definition separates the outline from the hood. Set it to 0 for a smooth transition.",
       );
     }
     if (title === "Labia") {
@@ -182,13 +182,13 @@ export function pelvisPanel(
       el(
         box,
         "p",
-        "0 keeps the original surface. Raise the slider to widen the recessed contour in the stylized view. Opaque fabric stays closed.",
+        "0 keeps the original surface. Raise the slider to widen the recessed contour under fitted fabric and in the stylized view.",
       );
       const inner = section("Inner labia (labia minora)");
       el(
         inner,
         "p",
-        "Choose a starting fullness or adjust it below. Length, spacing and asymmetry affect only the inner folds in the stylized view.",
+        "Choose a starting fullness or adjust it below. Length, spacing and asymmetry affect only the inner folds. Fitted layers follow these edits.",
       );
       const row = el(inner, "div", null, "chips");
       for (const [name, amount] of [
@@ -202,7 +202,7 @@ export function pelvisPanel(
           }),
         );
       }
-      for (const [k, initial] of Object.entries(previewDefaults)) {
+      for (const [k, initial] of Object.entries(detailDefaults)) {
         if (k.startsWith("Inner labia"))
           control(inner, data.tissue, k, k, initial);
       }

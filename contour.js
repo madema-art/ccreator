@@ -5,11 +5,10 @@ import {
   upperMoundSize,
 } from "./pelvic-contact.js";
 import {
-  coveredDetails,
-  stylizedProfile,
+  rearProfile,
+  fineProfile,
   coveredProfile,
   monsPad,
-  moundLift,
   pubicMound,
   moundProfile,
   monsVertex,
@@ -20,26 +19,11 @@ import { poseNormals } from "./pose-normals.js";
 import * as T from "three";
 
 const smooth = (x) => T.MathUtils.smoothstep(x, 0, 1);
-const bell = (x) => Math.exp(-x * x);
 
 // At rest a thigh can touch its opposite. Use the difference between the two
 // leg influences as a second lateral coordinate, independent of preview pose.
 export function lateral(x, y, balance) {
   return x + 0.037 * balance * smooth((-y + 0.018) / 0.062);
-}
-
-export function relief(x, y, z, span, strength) {
-  const u = Math.abs(x),
-    long = z / span;
-  const mask =
-    smooth((y + 0.105) / 0.035) *
-    smooth((0.002 - y) / 0.03) *
-    smooth((0.047 - u) / 0.022);
-  const pad = bell(u / 0.018) * bell((long - 0.6) / 0.39);
-  const valley = bell(u / 0.0039) * bell((long - 0.43) / 0.31);
-  const crease =
-    bell((u - 0.019 - 0.008 * long) / 0.005) * bell((long - 0.52) / 0.48);
-  return strength * mask * (0.0068 * pad - 0.0033 * valley - 0.0027 * crease);
 }
 
 // Keep no more than four normalized influences, as required by the rig.
@@ -114,18 +98,14 @@ export function refinePelvis(hero, settings, source) {
     b.name === "LeftUpLeg" ? 1 : b.name === "RightUpLeg" ? -1 : 0,
   );
   const local = regionalShape(settings.tissue);
-  const covered =
-    source.stylized || source.suit || source.coverage
-      ? coveredProfile(settings.tissue, source.suit?.tension)
-      : null;
+  const broad = coveredProfile(settings.tissue, source.suit?.tension);
+  const fine = fineProfile(settings.tissue);
+  const rear = rearProfile(settings.tissue);
   const padShape = pubicMound(
     settings.tissue,
     settings.weight,
     settings.gender,
   );
-  const detail = covered && coveredDetails(settings.tissue);
-  const exposure = smooth((source.exposure ?? 0) / 0.45);
-  const preview = exposure && stylizedProfile(settings.tissue);
   const points = [],
     verts = [],
     seams = new Map();
@@ -263,13 +243,10 @@ export function refinePelvis(hero, settings, source) {
   const contact = pelvicContact(points, H, settings, apron);
   const hips = mesh.skeleton.bones.findIndex((b) => b.name === "Hips");
   for (const q of points) supportWeights(q, legs, hips, apron);
-  const strength = (settings.tissue?.["Pelvic contour"] ?? 0.5) * 1.65;
   for (const v of points) {
-    const { y, z } = v.r;
-    const d = covered ? 0 : H * relief(v.x, y, z, span, strength);
     const pad = H * v.pad;
-    v.p.y -= d + pad * 0.9;
-    v.p.z += d * 0.28 + pad * 0.16;
+    v.p.y -= pad * 0.9;
+    v.p.z += pad * 0.16;
   }
   const project = moundProfile(verts, H, settings.tissue, settings.gender);
   const mound = [];
@@ -336,50 +313,34 @@ export function refinePelvis(hero, settings, source) {
       for (const q of patch) q.p = q.next;
     }
   }
-  if (preview) {
-    // Refine only the diffuse preview patch after the large-scale solve.
-    // This avoids changing contact or broad smoothing when detail changes.
-    splitEdges(
-      verts.map(
-        ({ point: q }) =>
-          Math.abs(q.across) < 0.028 && q.depth > 0.032 && q.depth < 0.102,
-      ),
-    );
-    faces.length = 0;
-    collectFaces(false);
-  }
-  // Apply the covered contour once, after broad mound fitting. Do not
-  // carve a second groove into the shared skin and suit vertices.
-  const curve = moundLift(settings.tissue);
-  if (covered)
-    for (const v of points) {
-      if (v.depth == null || !v.fade) continue;
-      const profile = covered(v.spread, v.depth);
-      let adjustment = detail?.(v.spread, v.depth) ?? 0;
-      if (preview && v.depth < 0.1 && Math.abs(v.across) < 0.05) {
-        // Cross-fade from cloth to the diffuse preview, never stack peaks.
-        adjustment *= 1 - exposure;
-        const shape = preview(v.across, v.depth);
-        const strength = exposure * v.fade;
-        v.p.y += H * strength * shape.y;
-        v.p.z += H * strength * shape.z;
-        v.recess = strength * shape.shade;
-      }
-      if (adjustment && source.coverage && !source.stylized)
-        adjustment *= source.coverage(v, span);
-      if (!profile && !adjustment) continue;
-      const d = H * v.fade * ((profile?.lift ?? 0) + adjustment);
-      const tip = v.depth < 0.1 ? H * v.fade * adjustment * curve : 0;
-      const front = 1 - smooth((v.depth - 0.042) / 0.051);
-      // Turn the displacement toward the back as the seat rises.
-      const rear = smooth((v.depth - 0.121) / 0.016);
-      v.p.y -= d * (1 - 0.5 * front - 0.35 * rear);
-      v.p.z += d * (front - 0.7 * rear);
-      // Turn the close-fitting panel down along the pad at high fullness.
-      v.p.y -= tip * 0.5 * front;
-      v.p.z -= tip * (front + 0.28);
-      v.contourShade = v.fade * (profile?.shade ?? 0);
+  // Refine after the contact solve and before any garment cuts. Fabric
+  // opacity, cut and shading must never change the topology or sculpt.
+  splitEdges(
+    verts.map(
+      ({ point: q }) =>
+        Math.abs(q.across) < 0.028 && q.depth > 0.032 && q.depth < 0.102,
+    ),
+  );
+  faces.length = 0;
+  collectFaces(false);
+  for (const v of points) {
+    if (v.depth == null || !v.fade) continue;
+    if (v.depth < 0.1 && Math.abs(v.across) < 0.05) {
+      const shape = fine(v.across, v.depth);
+      v.p.y += H * v.fade * shape.y;
+      v.p.z += H * v.fade * shape.z;
+      v.recess = v.fade * shape.shade;
     }
+    const profile = broad(v.spread, v.depth);
+    const adjustment = rear?.(v.spread, v.depth) ?? 0;
+    if (!profile && !adjustment) continue;
+    const d = H * v.fade * ((profile?.lift ?? 0) + adjustment);
+    const front = 1 - smooth((v.depth - 0.042) / 0.051);
+    const back = smooth((v.depth - 0.121) / 0.016);
+    v.p.y -= d * (1 - 0.5 * front - 0.35 * back);
+    v.p.z += d * (front - 0.7 * back);
+    v.contourShade = v.fade * (profile?.shade ?? 0);
+  }
   const edge = new T.Vector3(),
     cross = new T.Vector3();
   for (const [a, b, c] of faces) {
@@ -401,16 +362,14 @@ export function refinePelvis(hero, settings, source) {
   const g = geo.attributes;
   const patches =
     hero.atlas.fitted && hero.apron ? new Float32Array(count) : null;
-  if (patches || preview) {
-    if (patches)
-      for (const q of points)
-        q.contact = hero.apron.contact(Math.abs(q.r.x), q.r.y, q.r.z);
-    geo.setAttribute(
-      "color",
-      new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3),
-    );
-    mesh.material.vertexColors = true;
-  }
+  if (patches)
+    for (const q of points)
+      q.contact = hero.apron.contact(Math.abs(q.r.x), q.r.y, q.r.z);
+  geo.setAttribute(
+    "color",
+    new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3),
+  );
+  mesh.material.vertexColors = true;
   let nearest = 64,
     anchor = -1;
   const region = new Float32Array(count);

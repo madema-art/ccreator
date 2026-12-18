@@ -2,7 +2,7 @@ import { updateInk } from "./illustration.js";
 import { openHem } from "./open-hem.js";
 import { monsVertex } from "./mons.js";
 import { refinePelvis } from "./contour.js";
-import { briefCoverage, tailor } from "./tailoring.js";
+import { tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
 import { basicFit } from "./basics.js";
 import { fitCups } from "./cups.js";
@@ -199,14 +199,6 @@ export async function bodyHair(hero, settings) {
           pos: originalPosition,
           hip,
           suit,
-          stylized: fit.matte,
-          exposure:
-            fit.matte && !suit
-              ? !brief || brief.openGusset
-                ? 1
-                : 1 - (brief.opacity ?? 1)
-              : 0,
-          coverage: brief && briefCoverage(brief, settings.gusset ?? 0.5),
         });
       const fitted =
         surface &&
