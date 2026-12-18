@@ -103,3 +103,49 @@ export async function readRhythm(file) {
   const audio = await decoder.decodeAudioData(await file.arrayBuffer());
   return analyzeSong(audio.getChannelData(0), audio.sampleRate);
 }
+
+// Follow gentle live tempo drift. Unwrap local attack phase relative to
+// the global estimate, with bounded corrections across breakdowns.
+export function beatMap({ levels, rate, bpm, offset }) {
+  if (!bpm) return;
+  const hz = bpm / 60,
+    step = 2,
+    phases = [];
+  for (let t = 0; t <= levels.length / rate + step; t += step) {
+    let x = 0,
+      y = 0,
+      w = 0;
+    for (
+      let i = Math.max(1, Math.floor((t - 6) * rate));
+      i < Math.min(levels.length, (t + 6) * rate);
+      i++
+    ) {
+      const a =
+        Math.max(0, levels[i] - levels[i - 1]) *
+        (1 - Math.abs(i / rate - t) / 6);
+      const phase = 2 * Math.PI * (i / rate - offset) * hz;
+      x += a * Math.cos(phase);
+      y += a * Math.sin(phase);
+      w += a;
+    }
+    const last = phases.at(-1) ?? 0;
+    const d = Math.atan2(y, x) / (2 * Math.PI);
+    const drift = d + Math.round(last - d) - last;
+    phases.push(
+      last +
+        (Math.hypot(x, y) > 0.075 * w
+          ? Math.max(-0.085, Math.min(0.085, drift))
+          : 0),
+    );
+  }
+  return (time) => {
+    const t = Math.max(0, time / step),
+      i = Math.min(Math.floor(t), phases.length - 2);
+    return Math.max(
+      0,
+      (time - offset) * hz -
+        phases[i] -
+        (phases[i + 1] - phases[i]) * Math.min(1, t - i),
+    );
+  };
+}

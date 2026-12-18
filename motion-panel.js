@@ -127,7 +127,7 @@ export function motionPanel({ poses, current, data, refresh, renderer }) {
     const dance = mode === "Deep twerk";
     const clip = clips[mode];
     const stance =
-      clip || mode === "Runway walk"
+      clip || mode === "Runway walk" || mode === "Wide squat"
         ? 0
         : dance
           ? Math.max(0.42, originalStance)
@@ -172,7 +172,8 @@ export function motionPanel({ poses, current, data, refresh, renderer }) {
     );
     if (!surface) surface = motionSurface(hero, active.offsets);
 
-    $("#danceControls").hidden = !dance;
+    $("#danceControls").hidden = !dance && mode !== "Wide squat";
+    $("#danceControls .contactRow").hidden = !dance;
     contact.classList.remove("hit");
     playback(on);
     render();

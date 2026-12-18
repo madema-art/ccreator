@@ -5742,3 +5742,61 @@ test("Stiletto boots share the heel editor and can be swapped for pumps", () => 
   assert(!d.shoeStyle.heels.boot);
   assert.equal(heelStyle(d).color, "#241925");
 });
+
+import { beatMap } from "./disco-track.js";
+import { runwayCue, runwayCamera } from "./catwalk.js";
+import { runwayRoom } from "./runway.js";
+import * as Stage from "three";
+
+test("Runway travels the deck, dances at the review mark and returns on the musical clock", () => {
+  const levels = new Float32Array(6000);
+  for (let i = 0; i < 119; i++) levels[Math.round(i * 50.4)] = 1;
+  const beats = beatMap({ levels, bpm: 120, offset: 0, rate: 100 });
+  assert(Math.abs(beats(50.4) - 100) < 0.09);
+  assert.equal(runwayCue(0).z, -3.2);
+  assert.equal(runwayCue(8).z, -1.6);
+  assert.equal(runwayCue(52).z, -1.6);
+  assert.equal(runwayCue(64).z, -3.2);
+  assert.equal(runwayCue(27).squat, 1);
+  assert(runwayCue(27, 1).intensity > runwayCue(27, 0).intensity);
+  for (let i = 0; i < 640; i++) {
+    const b = i * 0.1,
+      c = runwayCue(b);
+    if (b >= 16 && b <= 44) assert.equal(c.z, 0);
+    const camera = runwayCamera(b, c, 9 / 16);
+    assert([...camera.from, ...camera.to].every(Number.isFinite));
+  }
+});
+test("Runway seeks, follows the knees and restores the editor on exit", () => {
+  for (const weight of [0.8, 1.55]) {
+    const { hero, bones } = fittedHero(weight);
+    const scene = new Stage.Scene(),
+      light = new Stage.DirectionalLight(),
+      camera = new Stage.PerspectiveCamera();
+    scene.add(hero.scene, light);
+    const rest = bones.map((b) => b.quaternion.clone());
+    const room = runwayRoom(scene, hero, { weight }, motionDefaults);
+    assert.equal(light.visible, false);
+    const draw = (beat, name = "Runway show") =>
+      room.draw(beat, 0.6, 1, camera, name, false, true);
+    assert.equal(draw(51), "Runway walk");
+    assert.equal(draw(27), "Wide squat");
+    const pos = (name) =>
+      hero.scene.getObjectByName(name).getWorldPosition(new Vector3());
+    for (const side of ["Left", "Right"]) {
+      const d = pos(side + "Hand").distanceTo(pos(side + "Leg")) / hero.height;
+      assert(d < 0.16, "hand distance " + d);
+    }
+    const foot = pos("LeftFoot");
+    draw(4, "Disco reach");
+    draw(27);
+    assert(foot.distanceTo(pos("LeftFoot")) < 1e-5);
+    room.dispose();
+    assert.equal(light.visible, true);
+    assert.equal(scene.children.length, 2);
+    assert(hero.scene.parent === scene);
+    bones.forEach((b, i) =>
+      assert(b.quaternion.angleTo(rest[i]) < 1e-6, b.name),
+    );
+  }
+});

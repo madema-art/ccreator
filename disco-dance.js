@@ -39,6 +39,7 @@ export const floorMoves = [
   "Bounce",
   "Hop",
   "Deep twerk",
+  "Wide squat",
 ];
 // Keep connected climbs, holds and inversions together.
 export const autoMoves = [
@@ -69,6 +70,7 @@ export function danceFrame(choice, beats) {
       Sway: 2.45,
       Bounce: 2.18,
       Hop: 1.95,
+      "Wide squat": 2,
       "Deep twerk": 480 / 112,
     }[name];
   const cycle =
@@ -113,7 +115,7 @@ export function dancer(hero, data, options) {
     }
     const pole = !!clips[name];
     const stance =
-      pole || name === "Runway walk"
+      pole || name === "Runway walk" || name === "Wide squat"
         ? 0
         : name === "Deep twerk"
           ? Math.max(0.42, data.stance ?? 0)

@@ -136,11 +136,21 @@ Load a character, choose **Disco** on the studio canvas and select **Choose musi
 
 Use **Choose file** to play a single track, including when the drive is disconnected. Browsers without folder access open the single-file picker directly. MP3 and WAV are good choices. Playback and analysis stay in your browser. Closing the scene releases the track and restores the editor camera, pose and lights.
 
-- **Auto mix** plays all five studio moves and 24 pole moves, changing every 16 beats. **Floor mix** cycles the studio moves every eight beats. **Pole mix** keeps the 24-move pole routine. Select an individual move to loop it. Opening Disco from an active Motion preview starts with that move and uses your current physics settings.
+- **Auto mix** plays all six studio moves and 24 pole moves, changing every 16 beats. **Floor mix** cycles the studio moves every eight beats. **Pole mix** keeps the 24-move pole routine. Select an individual move to loop it. Opening Disco from an active Motion preview starts with that move and uses your current physics settings.
 - **BPM** estimates a fixed tempo from the first 90 seconds. For irregular rhythms, tempo changes or a missed beat, type a tempo or use **Tap** in time with the song. Files above 90 MiB use manual tempo. Lighting follows the beat and, when analysis succeeds, the music’s energy.
 - Drag to orbit, scroll to zoom and double-click to frame the performer. Pause or seek on the player. With the stage focused, press **Space** to pause or resume and **F** to toggle fullscreen. Move the pointer or tap to bring back the controls. Select **Exit** to return to the editor.
 
 The scene is for live playback. It does not include music or choreography in character saves or GLB exports.
+
+## Scene 02 · Runway
+
+Open **Runway** next to **Disco** and select **Choose music**. Both scenes use the same local library and file picker.
+
+- **Runway show** brings your character from the entrance to the review mark for a hip roll, wide squat and overhead reach. The order rotates each pass. The dancer turns and walks back before the next entrance.
+- Music drives the footsteps, movement strength, lighting and camera cuts. Use **Tap** or enter a tempo to override automatic tracking. The frame button switches between directed shots and a continuous full-body view.
+- Choose **Wide squat** to keep dancing with hands following the knees. Try it in **Motion** to adjust squat depth or add it to a Disco session.
+
+Runway follows gradual tempo drift and uses the same playback controls as Disco. Choosing a single move keeps the performer at the front. Each pass takes 64 beats. The hand targets follow the knees with a reach limit, so contact and garment clearance can vary with proportions. Exiting restores the editor and leaves the character save unchanged.
 
 ## Preview movement
 

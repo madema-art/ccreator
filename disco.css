@@ -1,4 +1,4 @@
-#disco.glass {
+:is(#disco, #runway).glass {
   right: 68px;
   bottom: 28px;
   gap: 8px;
@@ -18,18 +18,39 @@
   background: #50375d;
 }
 @media (min-width: 801px) and (max-width: 1160px) {
-  #disco.glass {
+  :is(#disco, #runway).glass {
     bottom: 83px;
     right: 20px;
   }
 }
 @media (max-width: 800px) {
-  #disco.glass {
+  :is(#disco, #runway).glass {
     left: 154px;
     right: auto;
     bottom: 10px;
     height: 33px;
     font-size: 12px;
+  }
+}
+#runway.glass {
+  bottom: 76px;
+  background: linear-gradient(120deg, #542337ed, #301d2ae8);
+  border-color: #ffba946b;
+}
+#runway.glass svg {
+  color: #ffcb9d;
+}
+#runway.glass:hover {
+  background: #713548;
+}
+@media (min-width: 801px) and (max-width: 1160px) {
+  #runway.glass {
+    bottom: 130px;
+  }
+}
+@media (max-width: 800px) {
+  #runway.glass {
+    bottom: 49px;
   }
 }
 body:has(main.onStage) {

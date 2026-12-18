@@ -86,7 +86,8 @@ export function viewport({
       document.getElementById("studyPixels").textContent =
         canvas.width + " × " + canvas.height + " px · Idle paused";
     camera.aspect = w / h;
-    if (dancing) camera.fov = Math.max(25, Math.min(78, 26 / camera.aspect));
+    if (dancing && orbit.enabled)
+      camera.fov = Math.max(25, Math.min(78, 26 / camera.aspect));
     camera.updateProjectionMatrix();
     render();
   }
@@ -336,11 +337,12 @@ export function viewport({
     const h = current().height;
     frame(orbit.target.clone(), new T.Vector3(0.12, 0.095, 1), h * 3.39);
   };
-  refresh.dance = () => {
+  refresh.dance = (directed = false) => {
     hide();
     const restore = refresh.bookmark();
     const settings = {};
     for (const key of [
+      "enabled",
       "enablePan",
       "minPolarAngle",
       "maxPolarAngle",
@@ -352,6 +354,7 @@ export function viewport({
     const fov = camera.fov;
     dancing = true;
     Object.assign(orbit, {
+      enabled: !directed,
       enablePan: false,
       minPolarAngle: 0.64,
       maxPolarAngle: 1.64,

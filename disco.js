@@ -2,7 +2,8 @@ import { musicLibrary } from "./music-library.js";
 import { clips, collections } from "./pole-moves.js";
 import { discoRoom } from "./disco-room.js";
 import { dancer, danceFrame, floorMoves, poseMoves } from "./disco-dance.js";
-import { readRhythm } from "./disco-track.js";
+import { runwayRoom } from "./runway.js";
+import { readRhythm, beatMap } from "./disco-track.js";
 
 const stamp = (s) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -38,6 +39,7 @@ export function disco({
     for (const name of list) group.append(new Option(name, name));
     selector.append(group);
   }
+  const discoChoices = [...selector.children];
   let show,
     music,
     url,
@@ -69,29 +71,47 @@ export function disco({
   function draw() {
     if (!show) return;
     const time = position(),
-      beat = Math.max(0, ((time - offset) * tempo) / 60);
-    const move = danceFrame(selector.value, beat);
-    if ($("currentDance").textContent !== move.name)
-      $("currentDance").textContent = move.name;
-    const delta = beat - show.lastBeat;
-    const blend = playing && delta >= 0 && delta < 1.25 && !music?.seeking;
-    show.lastBeat = beat;
-    show.performer.pose(move, beat, blend);
-    const flag = move.name === "Side flag";
-    const elevated =
-      clips[move.name]?.group === "Inverts" ||
-      clips[move.name]?.group === "Holds";
-    const weight = blend ? 1 - Math.exp(-delta * 3.5) : 1;
-    show.x += ((flag ? 0.4 : 0) - show.x) * weight;
-    const center =
-      { "Knees up": 0.27, "All fours": 0.28 }[move.name] ??
-      (elevated ? 0.6 : 0.49);
-    show.y += (center - show.y) * weight;
-    refresh.followDance(show.x, show.y);
+      beat =
+        show.runway && !manual && analysis?.beats
+          ? analysis.beats(time)
+          : Math.max(0, ((time - offset) * tempo) / 60);
     const level =
       analysis?.levels[Math.floor(time * analysis.rate)] ??
       0.38 + 0.18 * Math.sin(beat * 1.57);
-    show.room.draw(beat, level, power.valueAsNumber / 100, camera);
+    if (show.runway) {
+      const name = show.room.draw(
+        beat,
+        level,
+        power.valueAsNumber / 100,
+        camera,
+        selector.value,
+        show.wide,
+        Number.isNaN(show.lastBeat),
+      );
+      show.lastBeat = beat;
+      if ($("currentDance").textContent !== name)
+        $("currentDance").textContent = name;
+    } else {
+      const move = danceFrame(selector.value, beat);
+      if ($("currentDance").textContent !== move.name)
+        $("currentDance").textContent = move.name;
+      const delta = beat - show.lastBeat;
+      const blend = playing && delta >= 0 && delta < 1.25 && !music?.seeking;
+      show.lastBeat = beat;
+      show.performer.pose(move, beat, blend);
+      const flag = move.name === "Side flag";
+      const elevated =
+        clips[move.name]?.group === "Inverts" ||
+        clips[move.name]?.group === "Holds";
+      const weight = blend ? 1 - Math.exp(-delta * 3.5) : 1;
+      show.x += ((flag ? 0.4 : 0) - show.x) * weight;
+      const center =
+        { "Knees up": 0.27, "All fours": 0.28 }[move.name] ??
+        (elevated ? 0.6 : 0.49);
+      show.y += (center - show.y) * weight;
+      refresh.followDance(show.x, show.y);
+      show.room.draw(beat, level, power.valueAsNumber / 100, camera);
+    }
     refresh.render();
     if (music && Number.isFinite(music.duration)) {
       seek.disabled = false;
@@ -169,6 +189,7 @@ export function disco({
     const result = await readRhythm(file).catch(() => null);
     if (track !== music || track.error) return;
     analysis = result;
+    if (show.runway && result?.bpm) result.beats = beatMap(result);
     if (!manual && result?.bpm) {
       tempo = result.bpm;
       offset = result.offset;
@@ -231,7 +252,21 @@ export function disco({
   power.oninput = draw;
   for (const el of [seek, power, bpm])
     el.addEventListener("change", () => el.blur());
-  $("fitDance").onclick = refresh.frameDance;
+  function cameraLabel() {
+    const text = show?.runway
+      ? show.wide
+        ? "Use director camera"
+        : "Use full-body camera"
+      : "Frame dancer";
+    $("fitDance").title = text;
+    $("fitDance").setAttribute("aria-label", text);
+  }
+  $("fitDance").onclick = () => {
+    if (!show?.runway) return refresh.frameDance();
+    show.wide = !show.wide;
+    cameraLabel();
+    draw();
+  };
   const full = $("fullDance");
   full.hidden = !stage.requestFullscreen || !document.fullscreenEnabled;
   function fullscreen() {
@@ -242,13 +277,25 @@ export function disco({
   }
   full.onclick = () =>
     document.fullscreenElement ? document.exitFullscreen() : fullscreen();
-  function open() {
+  function open(runway) {
     if (!current() || show) return;
     const selected = motion.selected();
     motion.close();
     poses.suspend();
     lighting.close();
-    selector.value = selected ?? "Auto mix";
+    selector.replaceChildren(
+      ...(runway
+        ? ["Runway show", "Hip roll", "Wide squat", "Disco reach"].map(
+            (name) => new Option(name, name),
+          )
+        : discoChoices),
+    );
+    selector.value = runway ? "Runway show" : (selected ?? "Auto mix");
+    const label = runway ? "Runway" : "Discothèque";
+    hud.querySelector(".clubName").textContent = label;
+    hud.querySelector(".clubTop small").textContent =
+      "FORMA　 /　 SCENE 0" + (runway ? 2 : 1);
+    hud.setAttribute("aria-label", label + " scene");
     resetTrack();
     $("songName").textContent = "Silent preview";
     $("pickSong").querySelector("span").textContent = "Choose music";
@@ -259,10 +306,14 @@ export function disco({
     );
     for (const el of background) el.inert = true;
     fullscreen();
-    const room = discoRoom(scene, current());
-    const performer = dancer(current(), data, motion.options);
-    const restore = refresh.dance();
+    const room = runway
+      ? runwayRoom(scene, current(), data, motion.options)
+      : discoRoom(scene, current());
+    const performer = runway ? null : dancer(current(), data, motion.options);
+    const restore = refresh.dance(runway);
     show = {
+      runway,
+      wide: false,
       room,
       performer,
       restore,
@@ -271,6 +322,7 @@ export function disco({
       y: 0.49,
       lastBeat: NaN,
     };
+    cameraLabel();
     playback(true);
     stage.tabIndex = -1;
     stage.focus({ preventScroll: true });
@@ -284,7 +336,7 @@ export function disco({
     playing = false;
     library.close();
     unload();
-    show.performer.dispose();
+    show.performer?.dispose();
     show.room.dispose();
     for (const el of show.background) el.inert = false;
     stage.classList.remove("onStage");
@@ -293,10 +345,12 @@ export function disco({
     renderer.shadowMap.needsUpdate = true;
     poses.resume();
     show.restore();
+    const trigger = show.runway ? "runway" : "disco";
     show = null;
-    $("disco").focus({ preventScroll: true });
+    $(trigger).focus({ preventScroll: true });
   }
-  $("disco").onclick = open;
+  $("disco").onclick = () => open(false);
+  $("runway").onclick = () => open(true);
   $("exitDance").onclick = close;
   stage.addEventListener("pointermove", reveal);
   stage.addEventListener("pointerdown", reveal);

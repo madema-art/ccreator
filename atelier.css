@@ -1203,9 +1203,6 @@ body.guided #top .tracker {
   white-space: nowrap;
   font-size: 12px;
 }
-#motionPanel #motions button:nth-last-child(-n+2) {
-  grid-column: span 3;
-}
 #danceControls {
   padding: 20px 0 16px;
   border-bottom: 1px solid var(--line);

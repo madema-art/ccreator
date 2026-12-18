@@ -1,3 +1,4 @@
+import { runwayPose } from "./catwalk.js";
 import { clips, sequence } from "./pole-moves.js";
 import { Vector2, Vector3, MathUtils } from "three";
 
@@ -262,8 +263,9 @@ export function simulation(data, options, mode) {
       output: new Vector3(),
     };
   });
+  const show = mode === "Catwalk" || mode === "Wide squat";
   const stride =
-    mode === "Runway walk"
+    show || mode === "Runway walk"
       ? {
           steps: [new Vector3(), new Vector3()],
           tilt: [0, 0],
@@ -272,7 +274,18 @@ export function simulation(data, options, mode) {
         }
       : null;
   const driver = stride
-    ? (time, target) => runway(time, height, stride, target)
+    ? show
+      ? (time, target) =>
+          runwayPose(
+            time * 2,
+            height,
+            stride,
+            target,
+            data.energy?.(time * 2) ?? 0.5,
+            mode === "Wide squat" ? mode : data.routine,
+            options.depth / 100,
+          )
+      : (time, target) => runway(time, height, stride, target)
     : typeof mode === "function"
       ? mode
       : null;

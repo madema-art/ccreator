@@ -25,6 +25,7 @@ import { headshot } from "./gallery-portrait.js";
 import {
   Music2,
   Disc3,
+  Sparkles,
   Maximize,
   Save,
   Images,
@@ -147,6 +148,7 @@ const icons = {
   ...tools,
   Music2,
   Disc3,
+  Sparkles,
   Maximize,
   Save,
   Images,
@@ -217,6 +219,7 @@ const shadow = new T.Mesh(
     depthWrite: false,
   }),
 );
+shadow.name = "Studio floor shadow";
 shadow.rotation.x = -Math.PI / 2;
 scene.add(shadow);
 import { tools, setupTools, preciseValues } from "./studio-tools.js";
@@ -392,7 +395,11 @@ async function update() {
   busy = true;
   club.close();
   motion.close();
-  $("#poses").disabled = $("#disco").disabled = $("#motion").disabled = true;
+  $("#poses").disabled =
+    $("#runway").disabled =
+    $("#disco").disabled =
+    $("#motion").disabled =
+      true;
   $("#export").disabled = true;
   status.textContent = hero ? "Updating…" : "Building character…";
   clearTimeout(timer);
@@ -453,6 +460,7 @@ async function update() {
   busy = false;
   poses.resume();
   $("#poses").disabled =
+    $("#runway").disabled =
     $("#disco").disabled =
     $("#motion").disabled =
       $("#export").disabled;
@@ -573,7 +581,11 @@ function sync() {
   clearTimeout(timer);
   club.close();
   motion.close();
-  $("#poses").disabled = $("#disco").disabled = $("#motion").disabled = true;
+  $("#poses").disabled =
+    $("#runway").disabled =
+    $("#disco").disabled =
+    $("#motion").disabled =
+      true;
   $("#export").disabled = true;
   if (busy) revision++;
   else timer = setTimeout(update, hero?.key === shapeKey() ? 40 : 140);
