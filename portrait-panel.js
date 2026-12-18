@@ -13,6 +13,7 @@ export const portraitFields = {
     fold: "Nasolabial depth",
   },
   Jaw: {
+    chinCurve: "Chin U-shape",
     chinDrape: "Chin drop",
     chinFold: "Under-chin fold",
     jawBlend: "Jaw softness",

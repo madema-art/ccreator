@@ -3198,6 +3198,75 @@ test("Soft U chin rises symmetrically towards both cheeks and leaves the lips an
   assert(offset(0, 0.011, -0.01)[2] > 0);
 });
 
+test("Chin cleft at zero stays smooth with full jowls and chin roundness", () => {
+  const d = {
+    ...initial,
+    modifiers: {},
+    portrait: {},
+    tissue: {
+      "Jowl fullness": 1,
+      "Jowl sag": 0.99,
+      "Chin roundness": 1,
+      "Double chin": 1,
+      "Under-chin fullness": 0.95,
+    },
+  };
+  applyFeature("Jaw", choices("Jaw")[1], d, catalog);
+  const key = "chin/chin-cleft";
+  assert.equal(d.modifiers[key], -1);
+  assert.equal(buildParams(d, catalog).modifiers[key], undefined);
+  assert.equal(d.modifiers[key], -1);
+  const tissue = deformation(d.tissue);
+  const marks = {
+    eye: [0.032, 0.956, 0.07],
+    lip: [0, 0.904, 0.08],
+    chin: [0, 0.874, 0.076],
+    tip: [0, 0.93, 0.1],
+    wing: [0.02, 0.92, 0.09],
+  };
+  const at = (x, cleft) => {
+    const point = [x, ...marks.chin.slice(1)],
+      out = [...point];
+    sculpt(marks, d.portrait, { ...d, modifiers: { [key]: cleft } })(
+      ...point,
+      out,
+    );
+    tissue.apply(...point, 1, out);
+    return out;
+  };
+  const center = at(0, -1),
+    side = at(0.006, -1);
+  assert(center[2] > side[2]);
+  assert(center[1] <= side[1]);
+  assert.deepEqual(side.slice(1), at(-0.006, -1).slice(1));
+  assert(at(0, 1)[2] < at(0.006, 1)[2]);
+  assert(at(0, -1)[2] > at(0, 0)[2] && at(0, 0)[2] > at(0, 1)[2]);
+});
+
+test("Chin U-shape raises the sides independently of the fold and center cleft", () => {
+  const marks = {
+    eye: [0.032, 0.082, 0],
+    lip: [0, 0.03, 0],
+    chin: [0, 0, 0],
+    tip: [0, 0.055, 0.03],
+    wing: [0.016, 0.05, 0.02],
+  };
+  const at = (x, y) => {
+    const out = [0, 0, 0];
+    sculpt(marks, { chinCurve: 1 })(x, y, 0, out);
+    return out;
+  };
+  assert(at(0, 0)[1] < -0.002);
+  assert(at(0.03, 0.009)[1] > 0.0003);
+  assert.deepEqual(at(0, 0.025), [0, 0, 0]);
+  assert.deepEqual(at(0, -0.05), [0, 0, 0]);
+  assert(validPortrait({ chinCurve: 1 }, {}));
+  assert(!validPortrait({ chinCurve: -0.1 }, {}));
+  assert(
+    toolIndex().some((t) => t.tab === "Jaw" && t.title === "Chin U-shape"),
+  );
+});
+
 import { analyzeSong } from "./disco-track.js";
 import { danceFrame, routine, floorMoves, autoMoves } from "./disco-dance.js";
 

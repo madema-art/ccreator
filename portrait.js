@@ -60,8 +60,13 @@ export function smileWeights(d) {
     eyeBlinkRight: 0,
   };
 }
-export function portraitField(hero, d, json) {
-  if (!d || !Object.keys(d).length) return;
+export function portraitField(hero, d, json, settings = {}) {
+  if (
+    !settings.modifiers?.["chin/chin-cleft"] &&
+    (!d || !Object.keys(d).length)
+  )
+    return;
+  d ??= {};
   const mesh = headMesh(hero);
   const marks = mesh && faceLandmarks(mesh);
   if (!marks) return;
@@ -79,10 +84,10 @@ export function portraitField(hero, d, json) {
       if (Object.hasOwn(weights, key)) face.weights[i] = weights[key];
     });
   }
-  return sculpt(marks, d);
+  return sculpt(marks, d, settings);
 }
 
-export function sculpt({ eye, lip, tip, chin, wing }, d) {
+export function sculpt({ eye, lip, tip, chin, wing }, d, settings = {}) {
   const {
     breadth = 0,
     softness = 0,
@@ -95,6 +100,7 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
     chinPad = 0,
     chinDrape = 0,
     chinFold = 0,
+    chinCurve = 0,
     neckRoll = 0,
     neckLines = 0,
     hood = 0,
@@ -110,6 +116,18 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
     elasticity = 0.5,
     lipPad = 0,
   } = d;
+  const cleft = settings.modifiers?.["chin/chin-cleft"] ?? 0;
+  // More volume below the chin fills the groove. Compensate locally,
+  // leaving a lighter transition on a lean neck.
+  const neckLoad = Math.max(
+    0,
+    Math.min(
+      1,
+      (settings.tissue?.["Double chin"] ?? 0.5) +
+        (settings.tissue?.["Under-chin fullness"] ?? 0.5) -
+        1,
+    ),
+  );
   const s = Math.max(0.72, Math.min(1.32, (eye[1] - chin[1]) / 0.082));
   const bell = (t) => Math.exp(-t * t);
   const ease = (t) => {
@@ -206,7 +224,12 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
           0.0042 * tipLobe);
       out[0] += s * side * rimCover * front * 0.0018 * wingLobe;
     }
-    if (!globe && (chinDrape || chinFold) && u < 0.058 && m < -0.01) {
+    if (
+      !globe &&
+      (chinDrape || chinFold || chinCurve || cleft) &&
+      u < 0.058 &&
+      m < -0.01
+    ) {
       // Follow the surface from the front of the chin around its underside.
       // The fold rises towards the cheeks and fades before the jaw angles.
       const depth = (z - chin[2]) / s;
@@ -216,19 +239,40 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
         ease((0.058 - u) / 0.022) *
         ease((depth + 0.055) / 0.028) *
         ease((c + 0.044) / 0.02);
-      const arc = 0.75 * c + 0.6 * depth + 0.009 - 0.015 * (u / 0.035) ** 2;
+      // Widen the base while raising the sides. Limit the rise near
+      // the corners of the mouth, so a strong U stays below the lips.
+      const radius = (u / 0.035) ** 2;
+      const rise =
+        (((0.019 + 0.008 * chinCurve) * radius) / (1 + 0.25 * radius)) *
+        (1 - 0.26 * chinCurve * bell(radius / 0.37));
+      const arc = 0.85 * c + 0.4 * depth + 0.007 - rise;
       const pad =
         chinDrape *
-        bell(u / 0.026) *
-        bell((c + 0.004) / 0.018) *
+        bell(u / 0.025) *
+        bell((c + 0.002) / 0.017) *
         bell(depth / 0.024);
+      const rim = bell((u / 0.039) ** 2);
       const fold =
         chinFold *
-        bell((u / 0.037) ** 2) *
-        (0.0017 * bell((arc - 0.01) / 0.011) - 0.003 * bell(arc / 0.0055));
+        (0.56 + 0.48 * neckLoad) *
+        rim *
+        (0.0023 * bell((arc - 0.009) / 0.009) - 0.0046 * bell(arc / 0.0046));
+      const curve = chinCurve * rim * bell((arc - 0.008) / 0.014);
       const support = chinDrape * bell((c + 0.018) / 0.019) * bell(u / 0.038);
-      out[1] -= mask * (0.005 * pad + 0.42 * fold);
-      out[2] += mask * (0.0035 * pad + 0.75 * fold + 0.005 * support);
+      const center =
+        -cleft *
+        bell(u / (cleft > 0 ? 0.005 : 0.012)) *
+        bell(c / 0.013) *
+        bell(depth / 0.017);
+      out[1] -=
+        mask * (0.005 * pad + 0.32 * fold + 0.0025 * curve * (1 - 2 * radius));
+      out[2] +=
+        mask *
+        (0.004 * pad +
+          0.9 * fold +
+          0.003 * curve +
+          0.004 * support +
+          (cleft > 0 ? 0.005 : 0.0015) * center);
     }
     if (lipTaper) {
       const taper =

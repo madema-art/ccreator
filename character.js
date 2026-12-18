@@ -38,6 +38,10 @@ export function buildParams(data, catalog) {
     ...p
   } = structuredClone(data);
   for (const k in defaults) delete p[k];
+  // The negative native cleft target also cuts into the underside of
+  // the chin. Shape the smooth end in portraitField on the shared mesh.
+  if (p.modifiers?.["chin/chin-cleft"] < 0)
+    delete p.modifiers["chin/chin-cleft"];
   dress(p);
   if (Object.hasOwn(extensions, p.eyelashes)) p.eyelashes = "eyelashes04";
   if (portrait?.brows) p.eyebrows = "none";

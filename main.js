@@ -892,7 +892,7 @@ function panel() {
   const visibleCount =
     tab === "Glutes"
       ? fields.length
-      : ["Body", "Breasts"].includes(tab)
+      : ["Body", "Breasts", "Jaw"].includes(tab)
         ? 5
         : 4;
   aside.innerHTML =

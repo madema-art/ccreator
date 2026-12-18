@@ -46,7 +46,8 @@ export const anatomy = {
     "Cheek fullness": [[29, 911, 68, 19, 21, 24, 6, 0, 7]],
   },
   Chin: {
-    "Chin roundness": [[11, 874, 76, 10, 15, 24, 5, -3, 4]],
+    // A single pad crosses the midline. Paired peaks leave a false cleft.
+    "Chin roundness": [[0, 874, 76, 18, 15, 24, 5, -3, 4]],
     "Chin point": [[0, 868, 78, 14, 14, 21, 0, -8, 6]],
     "Vertical position": [[0, 876, 74, 33, 20, 33, 0, 10, 0]],
     "Chin crease": [[0, 883, 81, 18, 5, 17, 0, 0, -4]],
@@ -171,6 +172,8 @@ export function deformation(values = {}, age = 0) {
           w: w * (1 + 0.23 * load),
           h: deposit ? Math.max(26, h * (1.15 + 0.55 * load)) : h,
           deposit,
+          mirrorRadius:
+            group === "Jawline & neck" && x > 0 ? 12 : deposit ? 30 : 0,
           d: d * (1 + 0.36 * load),
           dx: dx * power,
           dy: dy * power * hang - 1.4 * fall,
@@ -240,8 +243,10 @@ export function deformation(values = {}, age = 0) {
       for (const f of fields) {
         const ny = (y - f.y) / f.h;
         if (Math.abs(ny) >= 3) continue;
-        // A rounded mirror at the spine keeps the left and right halves tangent.
-        const radial = f.deposit && x < 30 ? (x * x * (60 - x)) / 900 : x;
+        // Let the mirrored jowls and back rolls meet with a smooth tangent.
+        const radius = f.mirrorRadius;
+        const radial =
+          x < radius ? (x * x * (2 * radius - x)) / (radius * radius) : x;
         const nx = (radial - f.x) / f.w,
           nz = (z - f.z) / f.d;
         const r = ny * ny + nx * nx + nz * nz;

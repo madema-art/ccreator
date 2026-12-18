@@ -280,9 +280,9 @@ export const recipes = {
 export const sculptedShapes = {
   Jaw: {
     name: "Soft U chin",
-    row: [10, 12, -52, 6, -18, -24],
+    row: [10, 12, -52, 6, -100, -24],
     detail: {},
-    contours: { chinDrape: 0.78, chinFold: 0.78 },
+    contours: { chinDrape: 0.78, chinFold: 0.78, chinCurve: 0.82 },
   },
   Eyes: {
     name: "Open hood",
@@ -428,6 +428,7 @@ export function applyFeature(key, option, data, catalog) {
           "lidShelf",
           "rimCover",
           "lipTaper",
+          "chinCurve",
           "chinDrape",
           "chinFold",
         ].includes(k) && k in (data.portrait ?? {}),

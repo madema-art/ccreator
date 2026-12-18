@@ -13,6 +13,7 @@ export function addVolume(hero, weight, settings = {}) {
   hero.compliance = 1 - (settings.tissue?.Firmness ?? 0.5);
   const lined = openHem(hero.params?.outfit);
   const tissue = deformation(settings.tissue);
+  const cleft = settings.modifiers?.["chin/chin-cleft"] ?? 0;
   const heel = heelStyle(settings);
   const shape = { ...defaults, ...settings };
   const chestSize = settings.breastSize ?? 0.5;
@@ -29,6 +30,7 @@ export function addVolume(hero, weight, settings = {}) {
   const folds = thighFolds(shape, weight, seatSize);
   if (folds.apronFit) hero.apron = folds;
   if (
+    !cleft &&
     !Object.keys(settings.portrait ?? {}).length &&
     shape.bellySize === 0.5 &&
     !bustFit &&
@@ -53,7 +55,7 @@ export function addVolume(hero, weight, settings = {}) {
   const json = JSON.parse(
     new TextDecoder().decode(bytes.subarray(20, bin - 8)),
   );
-  const sculpt = portraitField(hero, settings.portrait, json);
+  const sculpt = portraitField(hero, settings.portrait, json, settings);
   const attrs = json.meshes[0].primitives[0].attributes;
   function stream(id) {
     const a = json.accessors[id],
