@@ -1,3 +1,4 @@
+import { updateInk } from "./illustration.js";
 import { openHem } from "./open-hem.js";
 import { monsVertex } from "./mons.js";
 import { refinePelvis } from "./contour.js";
@@ -113,7 +114,7 @@ export async function bodyHair(hero, settings) {
   hero.atlas = {
     fit,
     illustrated,
-    ink: illustrated ? { value: settings.surface?.stylization ?? 0.5 } : null,
+    ink: illustrated ? updateInk({}, settings.surface) : null,
     bitmap,
     overlay: canvas,
     samples,
@@ -502,7 +503,7 @@ export async function bake(hero) {
             }) - 1;
       }
   }
-  exportWash(hero.atlas, json, append);
+  exportWash(hero.atlas, json, append, body);
   for (const mesh of hero.hairSources?.keys() ?? []) {
     const primitive = json.meshes[0].primitives.find(
       (p) => json.materials[p.material].name === mesh.material.name,

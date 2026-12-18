@@ -1,3 +1,4 @@
+import { updateInk } from "./illustration.js";
 import { lashOptions } from "./lashes.js";
 import { colorPanel } from "./face-color.js";
 import { portraitPanel, jewelryFit, resetPortrait } from "./portrait-panel.js";
@@ -311,8 +312,8 @@ function styleHair(model, settings) {
 // Pose and Salon edits don't invalidate the high-resolution skin atlas.
 function finishSkin(model, settings) {
   // The style dial changes lighting only. Reuse the atlas while dragging it.
-  const { stylization = 0.5, ...surface } = settings.surface;
-  if (model.atlas.ink) model.atlas.ink.value = stylization;
+  const { stylization, inkStyle, inkDetails, ...surface } = settings.surface;
+  if (model.atlas.ink) updateInk(model.atlas.ink, settings.surface);
   const key = JSON.stringify([surface, settings.skinTint]);
   if (model.surfaceKey === key) return;
   model.atlas.nipples?.update(settings.surface.areola);
@@ -408,7 +409,7 @@ function updateStyleNote() {
   if (note)
     note.textContent = hero?.atlas?.illustrated
       ? "Stylized skin is active for this look."
-      : "This look uses regular skin. Choose All outfits to see the slider on this look.";
+      : "Choose All outfits to preview these finishes with this look.";
 }
 $("#export").onclick = async () => {
   let a = document.createElement("a");
@@ -886,6 +887,8 @@ function panel() {
       }
       if (tab === "Breasts") delete data.surface.areola;
       if (tab === "Skin") {
+        delete data.surface.inkStyle;
+        delete data.surface.inkDetails;
         delete data.surface.stylization;
         delete data.surface.illustrated;
         delete data.surface.tone;

@@ -1,3 +1,4 @@
+import { validInk } from "./illustration.js";
 import { privateBackup } from "./private-backup.js";
 import { validPortrait } from "./portrait-panel.js";
 import { validGroom } from "./grooming.js";
@@ -74,6 +75,7 @@ export function unpack(file, base) {
     const { details, paint, tone, lipTone, pubicHair } = copy.surface;
     const { stylization, illustrated } = copy.surface;
     if (
+      !validInk(copy.surface) ||
       (stylization !== undefined &&
         (!Number.isFinite(stylization) ||
           stylization < 0 ||

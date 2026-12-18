@@ -5044,3 +5044,113 @@ test("paint shading follows concavity and shares a live dial with the shader", (
     );
   assert.equal(g.attributes.restColor.getX(0), Math.fround(0.8));
 });
+
+import { media, inkLabels, updateInk } from "./illustration.js";
+test("finish presets retain independent edits, share the dial and validate imported detail", () => {
+  const base = { ...initial, surface: {} };
+  const ink = updateInk({});
+  const controls = ink.controls;
+  assert.equal(ink.value, 0.5);
+  assert.equal(controls.ink_outline.value, 0.5);
+  assert.equal(controls.ink_grain.value, 0);
+  assert.equal(Object.keys(inkLabels).length, 11);
+  assert.equal(Object.keys(media).length, 6);
+  const grain = controls.ink_grain;
+  const edits = {
+    Pencil: { grain: 0, hatch: 1 },
+    Comic: { grain: 1, dots: 0 },
+  };
+  for (const [inkStyle, defaults] of Object.entries(media)) {
+    assert(existsSync("public/thumbs/ink-" + inkStyle + ".webp"));
+    const surface = {
+      inkStyle,
+      inkDetails: edits,
+      stylization: 0.37,
+      illustrated: true,
+    };
+    const saved = unpack(preset({ ...base, surface }, "Finish"), base).data
+      .surface;
+    assert.deepEqual(saved, surface);
+    updateInk(ink, saved);
+    assert.equal(ink.value, 0.37);
+    assert.equal(ink.controls.ink_grain, grain);
+    for (const key of Object.keys(inkLabels)) {
+      assert(
+        Number.isFinite(defaults[key]) &&
+          defaults[key] >= 0 &&
+          defaults[key] <= 1,
+      );
+      if (key === "folds") continue;
+      assert.equal(
+        controls["ink_" + key].value,
+        edits[inkStyle]?.[key] ?? defaults[key],
+      );
+    }
+  }
+  for (const surface of [
+    { inkStyle: "constructor" },
+    { inkStyle: "other" },
+    { inkDetails: null },
+    { inkDetails: [] },
+    { inkDetails: { Invalid: {} } },
+    ...[
+      { grain: -1 },
+      { grain: NaN },
+      { dots: 2 },
+      { scale: "1" },
+      { hatching: 0.1 },
+      { constructor: 0.5 },
+      null,
+      [],
+    ].map((value) => ({ inkDetails: { Pencil: value } })),
+  ])
+    assert.throws(
+      () => unpack(preset({ ...base, surface }, "Bad ink"), base),
+      /Invalid skin style/,
+    );
+});
+test("exported fold colors follow packed triangle corners on compact meshes", () => {
+  const g = new BufferGeometry();
+  g.setIndex([2, 0, 1]);
+  g.setAttribute("foldWash", new Float32BufferAttribute([0.35, 0.45, 0.9], 1));
+  const atlas = { washGeometry: g, ink: updateInk({}) };
+  const attributes = { POSITION: 0 };
+  const json = {
+    materials: [{ name: "Skin" }],
+    meshes: [{ primitives: [{ material: 0, attributes, indices: 1 }] }],
+    accessors: [
+      { count: 5 },
+      { componentType: 5123, count: 3, bufferView: 0, byteOffset: 2 },
+    ],
+    bufferViews: [{ byteOffset: 2 }],
+  };
+  const body = new Uint8Array(new Uint16Array([0, 0, 4, 2, 1]).buffer);
+  let colors;
+  const bake = () =>
+    exportWash(
+      atlas,
+      json,
+      (b) => {
+        colors = new Float32Array(b.buffer);
+        return 1;
+      },
+      body,
+    );
+  bake();
+  assert.equal(colors.length, 15);
+  assert.equal(colors[0], 1);
+  assert(colors[12] < colors[3] && colors[3] < colors[6] && colors[6] < 1);
+  updateInk(atlas.ink, { inkDetails: { Classic: { folds: 0 } } });
+  bake();
+  assert(colors.every((c) => c === 1));
+  let previous = 1;
+  for (let slider = 1; slider <= 100; slider++) {
+    updateInk(atlas.ink, {
+      stylization: 1,
+      inkDetails: { Classic: { folds: slider / 100 } },
+    });
+    bake();
+    assert(colors[13] > 0 && colors[13] < previous);
+    previous = colors[13];
+  }
+});

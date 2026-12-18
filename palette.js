@@ -1,3 +1,4 @@
+import { inkLabels, media } from "./illustration.js";
 import {
   completeLook,
   looks,
@@ -156,7 +157,7 @@ function spectrum({ root, button, el, sync, change, remember }, surface) {
   );
 }
 export function stylizationPanel(
-  { root, control, el, button, change },
+  { root, control, el, button, change, section },
   { surface },
 ) {
   el(root, "h3", "Stylized skin");
@@ -183,9 +184,42 @@ export function stylizationPanel(
     all ? "Stylized skin stays on when you change outfits." : "",
     all ? undefined : "autoStyle",
   );
+  const selected = surface.inkStyle ?? "Classic";
+  const grid = el(root, "div", null, "inkSwatches");
+  for (const name of Object.keys(media)) {
+    const pick = button(
+      grid,
+      name,
+      () =>
+        change(() => {
+          surface.inkStyle = name;
+        }),
+      name === selected,
+    );
+    const sample = document.createElement("img");
+    sample.src = "/thumbs/ink-" + name + ".webp";
+    sample.alt = "";
+    pick.prepend(sample);
+  }
   control(root, surface, "stylization", "Stylization");
   const ends = el(root, "div", "Soft paint", "ends");
   el(ends, "span", "Graphic ink");
+  const box = section("Finish details");
+  const byStyle = (surface.inkDetails ??= {});
+  const values = (byStyle[selected] ??= {});
+  el(
+    box,
+    "p",
+    "Each finish remembers its settings. Double-click a slider to restore its starting value.",
+  );
+  for (const [key, label] of Object.entries(inkLabels)) {
+    if (key === "outline") el(box, "h3", "Light & color");
+    if (key === "wash") el(box, "h3", "Surface texture");
+    control(box, values, key, label, media[selected][key]);
+  }
+  button(box, "Reset " + selected + " details", () =>
+    change(() => delete byStyle[selected]),
+  ).className = "basepick";
 }
 export function skinPanel(ui, data) {
   const { root, button, control, section, change } = ui,

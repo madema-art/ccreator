@@ -1,3 +1,4 @@
+import { updateInk } from "./illustration.js";
 import { MeshLambertMaterial, Float32BufferAttribute } from "three";
 import { bindNipples } from "./nipple-position.js";
 import { chestFrames } from "./areola.js";
@@ -97,16 +98,95 @@ export function foldWash(g) {
   return new Float32BufferAttribute(wash, 1);
 }
 
-function paintLight(shader, ink) {
+// Bind-space coordinates keep the marks on the character during camera
+// moves, skinning and soft-tissue motion. Blend the three projections across
+// curved surfaces instead of changing direction at texture seams.
+const printShader = `
+varying vec3 inkPoint;
+varying vec3 inkAxis;
+float paperHash(vec2 p) {
+  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float paperNoise(vec2 p) {
+  vec2 i=floor(p), w=fract(p);
+  w=w*w*(3.-2.*w);
+  return mix(mix(paperHash(i),paperHash(i+vec2(1.,0.)),w.x),
+             mix(paperHash(i+vec2(0.,1.)),paperHash(i+vec2(1.)),w.x),w.y)-.5;
+}
+float penStroke(float phase, float thickness) {
+  float aa=clamp(fwidth(phase)*.55,.008,.48);
+  float coverage=1.-smoothstep(thickness-aa,thickness+aa,abs(fract(phase)-.5));
+  return mix(coverage,2.*thickness,smoothstep(.18,.46,aa));
+}
+float printLayer(vec2 uv,float shade) {
+  vec2 p=mat2(.832,.555,-.555,.832)*uv;
+  float weight=1.;
+  if (ink_hatch>0.) {
+    float wobble=.04*sin(p.y*1.5)+.03*sin(p.x*2.3);
+    float lines=penStroke(p.x+wobble,.055+.092*shade);
+    float crossLines=penStroke(p.y*1.16+wobble,.085);
+    weight*=1.-.85*ink_hatch*max(lines*(.04+.96*shade),crossLines*smoothstep(.45,.9,shade));
+  }
+  if (ink_dots>0.) {
+    float radius=.035+.321*shade;
+    float aa=clamp(.45*length(fwidth(p)),.01,.5);
+    float dotInk=1.-smoothstep(radius-aa,radius+aa,length(fract(p)-.5));
+    dotInk=mix(dotInk,3.14159*radius*radius,smoothstep(.19,.48,aa));
+    weight*=1.-.86*ink_dots*dotInk;
+  }
+  return weight;
+}
+vec3 printSurface(vec3 color,float shade) {
+  float frequency=220.*exp2(3.4*(.5-ink_scale));
+  float detail=1.-.37*smoothstep(.84,.94,inkPoint.y);
+  vec3 q=inkPoint*frequency;
+  vec3 axes=inkAxis*inkAxis;
+  axes*=axes;
+  axes/=max(.0001,axes.x+axes.y+axes.z);
+  if (ink_wash>0.) {
+    vec2 a=q.xy+q.z*vec2(.45,.87);
+    float bloom=paperNoise(.074*a)+.45*paperNoise(.19*(q.yz-q.x*.7))+.14*paperNoise(a);
+    color*=1.+ink_wash*detail*(bloom*vec3(.25,.62,.86)+vec3(.07,.065,.04));
+  }
+  if (ink_grain>0.) {
+    vec2 paper=(q.xy+vec2(-.65,.48)*q.z)*4.;
+    float fine=paperNoise(paper)/(1.+.28*length(fwidth(paper)));
+    color*=1.+ink_grain*.96*detail*fine;
+  }
+  if (ink_hatch+ink_dots>0.) {
+    color*=mix(1.,dot(axes,vec3(printLayer(q.yz,shade),printLayer(q.xz,shade),printLayer(q.xy,shade))),detail);
+  }
+  return color;
+}
+`;
+
+function paintLight(shader, ink, height) {
   shader.uniforms.formaInk = ink;
+  shader.uniforms.inkHeight = { value: height };
+  Object.assign(shader.uniforms, ink.controls);
+  const uniforms = Object.keys(ink.controls)
+    .map((key) => "uniform float " + key + ";")
+    .join("\n");
   shader.vertexShader =
-    "attribute float foldWash; varying float vWash;\n" +
+    `uniform float inkHeight;
+    attribute float foldWash;
+    varying float vWash;
+    varying vec3 inkPoint;
+    varying vec3 inkAxis;
+    ` +
     shader.vertexShader.replace(
       "#include <begin_vertex>",
-      "#include <begin_vertex>\n vWash=foldWash;",
+      `#include <begin_vertex>
+        vWash=foldWash;
+        inkPoint=position/inkHeight;
+        inkAxis=abs(normal);`,
     );
   shader.fragmentShader =
     "uniform float formaInk; varying float vWash;\n" +
+    uniforms +
+    printShader +
     shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `
@@ -122,18 +202,26 @@ function paintLight(shader, ink) {
     outgoingLight*=value/max(light,.0001);
     float edge=abs(dot(normal, isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)));
     float rim=mix(.14,.31,formaInk);
-    float line=1.-smoothstep(.0,rim+fwidth(edge),edge);
     float shadow=1.-smoothstep(.36,1.14,value);
     outgoingLight*=mix(vec3(1.045,1.,.96),vec3(.91,.78,1.04),shadow);
-    outgoingLight*=1.-vec3(.52,.76,.68)*vWash*(.54+.46*formaInk);
-    outgoingLight*=mix(vec3(1.),vec3(.19,.11,.23),line*(.33+.67*formaInk));
+    outgoingLight*=1.-vec3(.52,.76,.68)*vWash*(.54+.46*formaInk)*ink_folds;
+    outgoingLight*=1.-(.98*ink_shadows-.49)*shadow;
+    outgoingLight*=1.+vec3(.52,.06,-.75)*(ink_warmth-.5);
+    float gray=dot(outgoingLight,luminosity);
+    outgoingLight=max(vec3(0.),mix(vec3(gray),outgoingLight,2.*ink_saturation));
+    outgoingLight=printSurface(outgoingLight,shadow);
+    // A colored rim on the light-facing silhouette, fading with the lamps.
+    vec3 edgeHue=mix(vec3(.24,1.2,2.1),vec3(2.2,.3,1.15),smoothstep(-.6,.6,normal.x));
+    outgoingLight+=edgeHue*ink_edge*ink_edge*(1.-smoothstep(.06,.64,edge))*min(light,1.)*.67;
+    float contour=1.-smoothstep(.0,rim*(.4+1.2*ink_outline)+fwidth(edge),edge);
+    outgoingLight*=mix(vec3(1.),vec3(.19,.11,.23),min(1.,contour*(.33+.67*formaInk)*2.*ink_outline));
     #include <opaque_fragment>`,
     );
 }
 
 // GLB viewers supply their own lighting. Carry the light-independent
 // pigment wash in COLOR_0, preserving existing vertex contact shadows.
-export function exportWash(atlas, json, append) {
+export function exportWash(atlas, json, append, body) {
   const g = atlas.washGeometry;
   if (!g) return;
   const part = json.meshes[0].primitives.find(
@@ -141,15 +229,35 @@ export function exportWash(atlas, json, append) {
   );
   const { foldWash, restColor, color } = g.attributes;
   const base = restColor ?? color;
-  const count = foldWash.count;
-  if (json.accessors[part.attributes.POSITION].count !== count) return;
+  const count = json.accessors[part.attributes.POSITION].count;
   const colors = new Float32Array(count * 3);
   const tint = [0.52, 0.76, 0.68];
-  for (let i = 0; i < count; i++) {
-    const depth = foldWash.getX(i) * (0.54 + 0.46 * atlas.ink.value);
+  const folds = atlas.ink.controls.ink_folds.value;
+  const strength = (0.54 + 0.46 * atlas.ink.value) * folds;
+  function write(i, dest) {
+    const depth = foldWash.getX(i) * strength;
     for (let c = 0; c < 3; c++)
-      colors[3 * i + c] =
+      colors[3 * dest + c] =
         (base?.getComponent(i, c) ?? 1) * (1 - depth * tint[c]);
+  }
+  if (count === foldWash.count) {
+    for (let i = 0; i < count; i++) write(i, i);
+  } else {
+    // Ara can compact the live mesh per material. Match triangle corners
+    // back to the shared GLB vertex stream, as for teeth in volume.js.
+    const a = json.accessors[part.indices],
+      view = json.bufferViews[a.bufferView];
+    if (a.count !== g.index.count) return;
+    const Type = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array }[
+      a.componentType
+    ];
+    const packed = new Type(
+      body.buffer,
+      body.byteOffset + (view.byteOffset || 0) + (a.byteOffset || 0),
+      a.count,
+    );
+    colors.fill(1);
+    for (let j = 0; j < a.count; j++) write(g.index.getX(j), packed[j]);
   }
   part.attributes.COLOR_0 =
     json.accessors.push({
@@ -171,8 +279,12 @@ export function applyMatte(hero, fit) {
       map: material.map,
       vertexColors: material.vertexColors,
     });
-  if (matte)
-    matte.onBeforeCompile = (shader) => paintLight(shader, hero.atlas.ink);
+  if (matte) {
+    const ink = hero.atlas.ink;
+    if (!ink.controls) updateInk(ink, { stylization: ink.value });
+    matte.onBeforeCompile = (shader) =>
+      paintLight(shader, ink, hero.height ?? 1);
+  }
   const remove = [];
   hero.scene.traverse((o) => {
     if (!o.isMesh) return;

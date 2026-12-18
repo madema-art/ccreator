@@ -43,7 +43,11 @@ Press **Ctrl+K** and search for **Stylization**, or open **Skin** from a body ar
 
 At **0**, soft painted shadows follow the studio lights. **50** is the default illustrated look. At **100**, shadows separate into graphic bands with darker contours. Double-click the slider to reset to 50. The dial affects shading only. It leaves mesh resolution, body shape and clothing opacity alone.
 
-The settings travel with the character. GLB exports preserve the matte pigment and fold shading in vertex colors. Moving light bands and view-dependent contours are studio effects.
+Choose **Classic**, **Watercolor**, **Pencil**, **Comic**, **Pastel** or **Neon**. Classic keeps the original slider response for existing saves. The main slider is shared across finishes.
+
+Open **Finish details** to adjust ink outline, crease shading, shadow depth, edge light, warmth and saturation. Layer watercolor washes, paper grain, pencil hatching and halftone dots in any combination. Pattern scale controls the size of these marks. For example, try Pencil with higher paint saturation for colored pencil, or add a little edge light to Comic.
+
+Each finish remembers its own settings per character. Double-click a detail slider to restore its preset value, or use the reset button below the sliders for just the current finish. Skin reset clears all finishes. GLB exports preserve the matte pigment and crease shading in vertex colors. Texture effects, color grading, light bands and contours are studio effects.
 
 ## Light the studio
 

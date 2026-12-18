@@ -2011,3 +2011,38 @@ body.lighting :is(#inspector, #motionPanel) {
   border: 1px solid #405059;
   font-size: 12px;
 }
+
+#inspector .inkSwatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 7px;
+  margin: 12px 0 16px;
+}
+#inspector .inkSwatches button {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 3px 3px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c6d4db;
+  background: #1c272e;
+  border: 1px solid #324149;
+  border-radius: 10px;
+}
+#inspector .inkSwatches img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: 7px;
+}
+#inspector .inkSwatches button:hover {
+  border-color: #8ba3ae;
+}
+#inspector .inkSwatches button[aria-pressed="true"] {
+  background: #203e39;
+  color: #b8f4e4;
+  border-color: var(--gold);
+}

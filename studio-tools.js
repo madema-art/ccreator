@@ -1,3 +1,4 @@
+import { inkLabels, media } from "./illustration.js";
 import { portraitFields, jewelFields, jewels } from "./portrait-panel.js";
 import { salon } from "./salon.js";
 import {
@@ -197,6 +198,7 @@ export function toolIndex() {
           ],
           Skin: [
             "Stylization",
+            ...Object.values(inkLabels),
             "Skin color",
             "Hue",
             "Texture",
@@ -294,6 +296,9 @@ export function toolIndex() {
         if (n === "Stylization")
           aliases =
             "stylized skin mode stylised stylisation matte soft paint graphic ink all outfits cel shading";
+        if (n === "Stylization") aliases += " " + Object.keys(media).join(" ");
+        if (Object.values(inkLabels).includes(n))
+          aliases += " stylized skin finish detail";
         if (n === "No clothing") aliases = "bare remove clothes unclothed nude";
         if (n === "Vintage pantyhose")
           aliases =
