@@ -1,5 +1,5 @@
 import { studyRatio } from "./study.js";
-import { withLife } from "./life.js";
+import { livingView } from "./living.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -38,13 +38,12 @@ export function viewport({
   } catch {}
   let last = 0,
     tick;
-  const draw = () => renderer.render(scene, camera);
+  const live = livingView({ scene, camera, renderer, stage, orbit, idle });
   const render = () => {
     last = performance.now();
     lights.view(camera);
     const hero = current();
-    if (!studyScale && idle.checked && hero) withLife(hero, last / 1000, draw);
-    else draw();
+    live.draw(hero, last, dancing, studyScale);
   };
   // Active playback already renders each frame. Only wake a still preview.
   function loop(now) {
@@ -360,6 +359,33 @@ export function viewport({
     studyScale = scale;
     schedule();
     resize();
+  };
+  refresh.live = live;
+  let spin;
+  refresh.turn = () => {
+    cancelAnimationFrame(spin);
+    let previous = performance.now();
+    function rotate(now) {
+      if (!live.lab.turn || dancing || studyScale) return;
+      const offset = camera.position.clone().sub(orbit.target);
+      offset.applyAxisAngle(
+        new T.Vector3(0, 1, 0),
+        Math.min(0.1, (now - previous) * 0.00035),
+      );
+      previous = now;
+      camera.position.copy(orbit.target).add(offset);
+      orbit.update();
+      spin = requestAnimationFrame(rotate);
+    }
+    if (live.lab.turn) spin = requestAnimationFrame(rotate);
+  };
+  refresh.faceDetail = () => {
+    refresh.focus("head");
+    frame(
+      orbit.target.clone(),
+      camera.position.clone().sub(orbit.target),
+      0.56,
+    );
   };
   refresh.render = render;
   refresh.bookmark = () => {

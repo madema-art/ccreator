@@ -188,6 +188,9 @@ export function lightingPanel(lights, camera, render) {
   });
   return {
     close,
+    reference(enabled) {
+      lights.configure(enabled ? studio : settings);
+    },
     refresh: () => {
       if (!panel.hidden) display();
     },

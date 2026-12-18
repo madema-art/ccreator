@@ -1,3 +1,5 @@
+import { livingPanel } from "./living-panel.js";
+import { fullyDressed, livingMaterials } from "./living-materials.js";
 import { studyLook, studyTools } from "./study.js";
 import { updateInk } from "./illustration.js";
 import { lashOptions } from "./lashes.js";
@@ -268,6 +270,15 @@ const club = disco({
   poses,
   lighting,
 });
+livingPanel({
+  refresh,
+  current: () => hero,
+  lighting,
+  study,
+  toggleStudy,
+  update,
+  bake,
+});
 function dispose(root) {
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -280,6 +291,8 @@ function dispose(root) {
   });
 }
 function previewSettings(source) {
+  if (refresh.live.lab.weight != null)
+    source = { ...source, weight: refresh.live.lab.weight };
   return ageLook(fittingSettings(study.active ? studyLook(source) : source));
 }
 function shapeKey(settings = previewSettings(data), inStudy = study.active) {
@@ -356,6 +369,9 @@ async function buildModel(settings, inStudy = false, stale = () => false) {
     model.pose = stanceRig(model);
     model.pose(settings.stance);
     finishSkin(model, settings);
+    model.bodyMass = Math.min(1, settings.weight / 1.8);
+    model.liveDressed = fullyDressed(model);
+    model.liveMaterials = livingMaterials(model);
     return model;
   } catch (e) {
     model.atlas?.bitmap?.close();
@@ -378,7 +394,10 @@ async function update() {
     current = revision;
     try {
       const inStudy = study.active;
-      const portraitKey = inStudy ? null : JSON.stringify(data);
+      const portraitKey =
+        inStudy || refresh.live.lab.weight != null
+          ? null
+          : JSON.stringify(data);
       const settings = previewSettings(snapshot());
       const { stance } = settings;
       const key = shapeKey(settings, inStudy);
@@ -460,9 +479,10 @@ function updateStyleNote() {
 $("#export").onclick = async () => {
   let a = document.createElement("a");
   const title = $("#title").value;
-  const original = study.active
-    ? await buildModel(ageLook(fittingSettings(snapshot())))
-    : null;
+  const original =
+    study.active || refresh.live.lab.weight != null
+      ? await buildModel(ageLook(fittingSettings(snapshot())))
+      : null;
   let bytes;
   try {
     bytes = await bake(original ?? hero);

@@ -111,7 +111,7 @@ export function motionPanel({ poses, current, data, refresh, renderer }) {
         ? 0
         : Math.min(clips[mode] ? 0.25 : 0.08, (now - last) / 1000);
     last = now;
-    render(dt);
+    render(dt * refresh.live.lab.rate);
     frame = requestAnimationFrame(animate);
   }
   function playback(on) {

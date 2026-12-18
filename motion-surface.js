@@ -1,3 +1,4 @@
+import { tissueDriver } from "./dynamics.js";
 import {
   motionContact,
   contactField,
@@ -9,8 +10,8 @@ import {
   MeshDepthMaterial,
   RGBADepthPacking,
   Vector3,
-  Vector2,
   Vector4,
+  Vector2,
   Matrix4,
   Box3,
 } from "three";
@@ -181,6 +182,29 @@ function patch(material, uniforms, hem, recovery, contactColor) {
         #endif`,
       );
     }
+    if (contact && material.isMeshStandardMaterial) {
+      const varying = "varying vec2 livePressure;\n";
+      shader.vertexShader =
+        varying +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+        livePressure=vec2(0.);`,
+        );
+      shader.fragmentShader =
+        varying +
+        "uniform vec2 pressureDisplay;\n" +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+        outgoingLight*=1.+vec3(.16,-.16,-.21)*pressureDisplay.x*livePressure.y;
+        if(pressureDisplay.y>.5){
+          vec3 heat=mix(vec3(.01,.78,.71),vec3(1.,.17,.025),livePressure.x);
+          outgoingLight=mix(outgoingLight*.55,heat,smoothstep(.025,.44,livePressure.x)*.88);
+        }
+        #include <opaque_fragment>`,
+        );
+    }
     if (contact) {
       // The depth pass normally skips normals when displacement maps are
       // absent. Contact redistribution uses the skinned surface normal too.
@@ -193,7 +217,20 @@ function patch(material, uniforms, hem, recovery, contactColor) {
         contactField +
         shader.vertexShader.replace(
           "#include <skinning_vertex>",
-          "#include <skinning_vertex>\n" + contactPass,
+          "#include <skinning_vertex>\n" +
+            contactPass +
+            (material.isMeshStandardMaterial
+              ? `
+          #ifdef USE_SKINNING
+          float loadNow=smoothstep(.0004,.018,length(modelMatrix*vec4(transformed,1.)-vec4(contactPoint,1.))/bodyHeight);
+          float trace=0.;
+          for(int j=0;j<2;j++){
+            float r=length(contactPoint-palmTrace[j].xyz)/max(.0001,palmTrace[j].w);
+            trace=max(trace,(1.-smoothstep(.5,1.23,r))*(1.-contactWeights[j+2]));
+          }
+          livePressure=vec2(loadNow,max(loadNow,trace*.58));
+          #endif`
+              : ""),
         );
     }
     shader.vertexShader =
@@ -279,6 +316,8 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
     lapLoad: { value: new Vector2() },
     supine: { value: new Vector2() },
     ...contact?.uniforms,
+    pressureDisplay: { value: new Vector2() },
+    palmTrace: { value: [new Vector4(), new Vector4()] },
     bodyHeight: { value: hero.height },
     inertia: { value: offsets },
     seatSplit: { value: new Vector3() },
@@ -330,17 +369,32 @@ export function motionSurface(hero, offsets, { anchor = true } = {}) {
       });
     }
   });
+  const advance = tissueDriver(hero, uniforms);
+  let base = offsets;
+  hero.liveMotion = (s, dt) => {
+    advance(s, dt, base);
+    uniforms.pressureDisplay.value.set(
+      s && hero.liveDressed ? s.flush / 100 : 0,
+      s?.heat ? 1 : 0,
+    );
+    if (uniforms.palmAt)
+      uniforms.palmTrace.value.forEach((p, i) => {
+        const next = uniforms.palmAt.value[i];
+        p.lerp(next, p.w > 0 ? 1 - Math.exp(-dt * 6) : 1);
+      });
+  };
   return {
     setMotion(state) {
       contact?.update(state);
       hem?.update(uniforms);
-      uniforms.inertia.value = state.offsets;
+      base = uniforms.inertia.value = state.offsets;
       uniforms.seatSplit.value = state.split;
       uniforms.apronDrape.value
         .copy(state.apron)
         .multiplyScalar(hero.apron?.apronFit ?? 0);
     },
     dispose() {
+      delete hero.liveMotion;
       restore.forEach((fn) => fn());
     },
   };

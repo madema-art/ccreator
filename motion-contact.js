@@ -280,7 +280,7 @@ export function motionContact(hero) {
 // across different skeleton orientations, garments and shadow passes.
 export const contactField = `
 #ifdef USE_SKINNING
-uniform vec4 palmAt[2],lapPad[2];
+uniform vec4 palmAt[2],lapPad[2],palmTrace[2];
 uniform float compliance;
 uniform vec4 capsuleA[12], capsuleB[12];
 uniform vec4 bendAt[7], bendIn[7], bendAlong[7];

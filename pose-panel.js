@@ -23,7 +23,12 @@ export function posePanel({ current, data, refresh, renderer, lighting }) {
   function draw(dt, seek) {
     const view = current()?.studioPose;
     if (!view) return;
-    phase = view.animate(dt, +speed.value, +jiggle.value, seek);
+    phase = view.animate(
+      dt * refresh.live.lab.rate,
+      +speed.value,
+      +jiggle.value,
+      seek,
+    );
     renderer.shadowMap.needsUpdate = true;
     refresh.render();
   }

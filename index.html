@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/atelier.css" />
     <link rel="stylesheet" href="/disco.css" />
     <link rel="stylesheet" href="/poses.css" />
+    <link rel="stylesheet" href="/living.css" />
   </head>
   <body>
     <header id="top">
@@ -79,6 +80,8 @@
         </button>
       </div>
       <div id="backdrop" class="glass" aria-label="Studio environment">
+        <button id="livingToggle" aria-expanded="false" aria-label="Living studio" aria-controls="livingPanel" title="Living studio and Realism Lab">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-9 5 18 3-9h5"/></svg><span>Living</span></button>
         <button
           id="lighting"
           aria-controls="lightPanel"
@@ -310,6 +313,7 @@
         <i data-lucide="circle-help"></i>
       </button>
     </main>
+    <section id="livingPanel" aria-label="Living studio" hidden></section>
     <div id="inspector">
       <div id="switcher">
         <div id="workspaces" role="group" aria-label="Editor">

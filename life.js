@@ -1,11 +1,11 @@
-import { MathUtils } from "three";
+import {
+  performanceFrame,
+  expressionKeys,
+  temperaments,
+} from "./performance.js";
+import { MathUtils, Vector3, Quaternion } from "three";
 
-export const idleMorphs = [
-  "eyeBlinkLeft",
-  "eyeBlinkRight",
-  "mouthSmile",
-  "browInnerUp",
-];
+export const idleMorphs = ["eyeBlinkLeft", "eyeBlinkRight", ...expressionKeys];
 const fixations = [
   [0, 0, 0],
   [1.7, 0.071, 0.021],
@@ -46,8 +46,17 @@ export function lifeFrame(seconds) {
 
 // Layer on the current pose for this draw alone. Keep the clavicles and
 // neck in world space so contacts, the head and accessories stay registered.
-export function withLife(hero, time, draw) {
-  const f = lifeFrame(time);
+export function withLife(hero, time, draw, settings, camera, effort = 0) {
+  const t = settings ? time * temperaments[settings.personality][0] : time;
+  const f = settings
+    ? performanceFrame(
+        settings,
+        t,
+        lifeFrame(t),
+        lifeFrame(Math.max(0, t - 0.016)),
+        effort,
+      )
+    : lifeFrame(t);
   const root = hero.scene,
     undo = [];
   function remember(bone) {
@@ -85,28 +94,79 @@ export function withLife(hero, time, draw) {
         local.decompose(b.position, b.quaternion, b.scale.clone());
       });
     }
+    const head = root.getObjectByName("Head");
+    if (head && settings && (f.nod || f.tilt)) {
+      // Playback already attaches rigid accessories. In the editor apply
+      // the same head transform temporarily and restore their parent.
+      for (const mesh of [hero.salon, ...(hero.finery || [])]) {
+        if (mesh?.parent !== root) continue;
+        const anchor =
+          mesh.userData.joint === "Neck" ? root.getObjectByName("Neck") : head;
+        if (!anchor) continue;
+        mesh.updateMatrix();
+        const local = mesh.matrix.clone();
+        anchor.attach(mesh);
+        undo.push(() => {
+          root.add(mesh);
+          local.decompose(mesh.position, mesh.quaternion, mesh.scale);
+        });
+      }
+      remember(head);
+      head.rotateX(f.nod);
+      head.rotateZ(f.tilt);
+      const neck = root.getObjectByName("Neck");
+      if (neck && spine) neck.translateY(0.0015 * hero.height * f.swallow);
+    }
     for (const side of ["Left", "Right"]) {
       const eye = root.getObjectByName(side + "Eye");
       if (!eye) continue;
       remember(eye);
-      eye.rotateY(f.lookX);
-      eye.rotateX(f.lookY);
+      let x = f.lookX,
+        y = f.lookY;
+      if (camera && settings?.attention && head) {
+        const dir = camera.position
+          .clone()
+          .sub(eye.getWorldPosition(new Vector3()))
+          .normalize()
+          .applyQuaternion(head.getWorldQuaternion(new Quaternion()).invert());
+        // Always relax back to neutral when the viewer moves behind the head.
+        const gain =
+          (settings.attention / 100) * MathUtils.smoothstep(dir.z, 0.18, 0.8);
+        x =
+          x * (1 - 0.87 * gain) +
+          gain * MathUtils.clamp(Math.atan2(dir.x, dir.z), -0.43, 0.43);
+        y =
+          y * (1 - 0.87 * gain) -
+          gain *
+            MathUtils.clamp(
+              Math.asin(MathUtils.clamp(dir.y, -1, 1)),
+              -0.29,
+              0.29,
+            );
+      }
+      eye.rotateY(x);
+      eye.rotateX(y);
     }
-    const weights = [f.blink, f.blink, f.smile, f.brow];
+    const weights = f.values ?? {
+      eyeBlinkLeft: f.blink,
+      eyeBlinkRight: f.blink,
+      mouthSmile: f.smile,
+      browInnerUp: f.brow,
+    };
     root.traverse((m) => {
       if (!m.morphTargetDictionary || !m.morphTargetInfluences) return;
       const values = m.morphTargetInfluences;
-      idleMorphs.forEach((key, i) => {
+      idleMorphs.forEach((key) => {
         const index = m.morphTargetDictionary[key];
-        if (index == null) return;
+        if (index == null || !weights[key]) return;
         const base = values[index];
-        values[index] = base + (1 - base) * weights[i];
+        values[index] = base + (1 - base) * weights[key];
         undo.push(() => {
           values[index] = base;
         });
       });
     });
-    return draw();
+    return draw(f);
   } finally {
     for (const restore of undo) restore();
     root.updateMatrixWorld(true);

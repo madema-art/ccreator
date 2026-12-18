@@ -1,0 +1,307 @@
+#backdrop #livingToggle {
+  width: auto;
+  height: 28px;
+  padding: 0 12px 0 0;
+  border-radius: 0;
+  border-right: 1px solid #ffffff35;
+  outline: none;
+  gap: 7px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+}
+#livingToggle svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--gold);
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+#backdrop #livingToggle:is(:hover, [aria-expanded="true"], :focus-visible) {
+  color: var(--gold);
+}
+#backdrop #livingToggle:focus-visible {
+  outline: 2px solid var(--gold);
+}
+body:has(#livingPanel:not([hidden])) :is(#inspector, #motionPanel) {
+  display: none !important;
+}
+#livingPanel {
+  background: var(--ink);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--paper);
+  font-size: 14px;
+}
+.liveHeading,
+.liveFoot,
+.liveSelect,
+.liveCheck,
+.liveNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.liveHeading,
+.liveFoot,
+.liveBody {
+  padding: 18px var(--pad);
+}
+#livingPanel h1 {
+  font:
+    500 36px/1 "Newsreader Variable",
+    serif;
+  letter-spacing: -1px;
+  margin: 4px auto 0 0;
+}
+#liveFPS {
+  font:
+    600 11px "Manrope Variable",
+    sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#livingPanel button,
+#livingPanel select {
+  border: 1px solid var(--line);
+  background: var(--well);
+  border-radius: 7px;
+  white-space: normal;
+  color: var(--paper);
+  font:
+    600 12px/1.4 "Manrope Variable",
+    sans-serif;
+  min-height: 35px;
+  min-width: 0;
+  padding: 6px;
+  cursor: pointer;
+}
+#livingPanel button:hover {
+  border-color: var(--gold);
+}
+#livingPanel button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--gold);
+  border-color: #568479;
+}
+#livingPanel .liveHeading button {
+  margin-left: 14px;
+  border-radius: 50%;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  font-size: 21px;
+}
+.liveRow {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 5px;
+  margin: 12px 0;
+}
+.liveRow.modes {
+  margin: 0 var(--pad) 10px;
+  background: #0d1418;
+  padding: 4px;
+  border-radius: 10px;
+  gap: 1px;
+}
+#livingPanel .modes button {
+  background: transparent;
+  border-color: transparent;
+  padding: 4px;
+}
+#livingPanel .modes button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #112723;
+}
+.liveRow:is(.pair, .roomTiles) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+  gap: 7px;
+}
+.roomTiles button::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--preview);
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+#livingPanel .roomTiles button {
+  justify-content: flex-start;
+  padding: 8px;
+}
+.liveNav {
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line);
+}
+#livingPanel .liveNav button {
+  background: none;
+  border: none;
+  color: var(--soft);
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  flex: auto;
+  min-height: 41px;
+  font-size: 13px;
+}
+#livingPanel .liveNav button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.liveBody {
+  overflow: auto;
+  flex: 1;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#livingPanel .liveBody h3 {
+  font:
+    600 12px "Manrope Variable",
+    sans-serif;
+  letter-spacing: 1.45px;
+  color: var(--soft);
+  text-transform: uppercase;
+  margin: 25px 0 11px;
+}
+#livingPanel .liveBody h3:first-child {
+  margin-top: 0;
+}
+#livingPanel .liveBody p {
+  font:
+    500 13px/1.55 "Manrope Variable",
+    sans-serif;
+  color: var(--soft);
+  margin: 12px 0;
+}
+#livingPanel label {
+  font-size: 14px;
+  font-weight: 550;
+  min-height: 32px;
+  cursor: pointer;
+}
+#livingPanel input {
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+#livingPanel input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+}
+#livingPanel .liveSelect {
+  margin: 12px 0;
+}
+#livingPanel select {
+  min-width: 46%;
+  font-size: 13px;
+}
+#livingPanel .liveDial {
+  display: block;
+  margin: 17px 0;
+}
+#livingPanel .liveDial output {
+  float: right;
+  font:
+    650 13px "Manrope Variable",
+    sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#livingPanel input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 7px 0 0;
+  height: 18px;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--gold) var(--amount),
+      #36424b var(--amount)
+    )
+    center/100% 4px no-repeat;
+}
+#livingPanel input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--gold);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+#livingPanel details {
+  border-top: 1px solid var(--line);
+  padding-block: 13px;
+}
+#livingPanel summary {
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 620;
+}
+.liveFoot {
+  color: var(--soft);
+  font-size: 12px;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+}
+#liveWipe {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  z-index: 1;
+  pointer-events: none;
+  border-left: 1px solid #fff9;
+}
+#liveWipe:before,
+#liveWipe:after {
+  position: absolute;
+  top: 82px;
+  background: #10151ad9;
+  color: white;
+  border-radius: 4px;
+  font:
+    600 11px "Manrope Variable",
+    sans-serif;
+  padding: 4px 9px;
+}
+#liveWipe:before {
+  content: "Edit";
+  right: 8px;
+}
+#liveWipe:after {
+  content: "Living";
+  left: 8px;
+}
+@media (max-width: 1100px) {
+  #backdrop #livingToggle span {
+    display: none;
+  }
+}
+@media (max-width: 945px) {
+  #backdrop #lighting span {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  #livingPanel {
+    grid-column: 1;
+    min-height: 0;
+  }
+  .liveHeading {
+    padding-block: 8px;
+  }
+  #livingPanel h1 {
+    font-size: 26px;
+  }
+  .liveRow.modes {
+    margin-bottom: 0;
+  }
+  .liveFoot {
+    display: none;
+  }
+}

@@ -29,6 +29,40 @@ In **Face → Mouth → Smile & lips**, choose **Upper teeth smile** to set smil
 
 **Poses → Idle animation** adds blinks, small changes in gaze and expression, breathing and weight shifts in the editor, poses, Motion and Disco. Switch it off to inspect a still frame. The preference stays in this browser and defaults to off for reduced motion. Idle movement is preview-only.
 
+## Living studio
+
+Choose **Living** beside **Lighting** above the viewport. On small screens use the pulse icon. Try a complete outfit such as **Tank & shorts**, choose **Playful** and **Laugh**, then open **Lab → Compare with Edit**. Drag **Wipe position** while orbiting the model. Use **Edit** to return to the original animation and materials.
+
+| Mode | What changes |
+| --- | --- |
+| Edit | Original preview and the existing idle toggle |
+| Live | Default mode with expression, gaze, skin, hair, fabric and dynamic tissue controls |
+| Studio | Live plus five generated lighting environments, adjustable lens, exposure and color grading |
+| Cinematic | Studio plus depth-based focus blur and optional frame blending for motion trails |
+| Pencil Study | Open from Lab to inspect the shape in graphite. Exit to return to the outfit. |
+
+**Presence** has eight personality profiles, eight expression choices including Rest, independent facial controls, camera attention and eye settings. Turn on **Idle animation** to see the glances, staggered blinks, breathing, head movement and changes after exertion. The toggle is shared with Poses. It defaults off for reduced motion. Expression choices affect preview, including during playback. Disco keeps its own stage, camera and musical timing.
+
+**Surface** controls the skin finish, hair highlights and secondary movement, garment finish and soft tissue. A regular full outfit enables the added skin detail and textile treatments. Select a fabric to preview the weave, lighting and small movements on supported separate garments. Ease offsets the garment surface. Salon hair with strand coordinates supports root shadow and tip sway. The clothing and hair geometry in a save remain unchanged.
+
+**Camera** controls use millimeters for lens length. Focus follows the orbit target with an adjustable offset. Choose **Download Cycles kit** with a complete outfit to obtain a private ZIP with a GLB, light settings, instructions and an offline Blender script. Extract it into a fresh folder. With Blender 4.3 or newer on the path, run the following command from that folder.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python portrait.py
+```
+
+The script renders a 1200 × 1500 portrait to Portrait.png, overwriting any existing file of that name. It uses the base rig, material textures, lens length, light palette and exposure. Blender chooses portrait framing and uses Cycles area lights and skin scattering. Live poses, expressions and viewport effects stay in FORMA. Keep the kit private because it includes your model.
+
+**Lab** can temporarily apply standard lights, rotate the model, test gravity in three stances, vary playback speed, inspect contact and try three alternative builds. Compare shows Edit on the left and Living on the right with a shared camera. Body builds are compared one at a time. Switching builds regenerates the preview and stops Motion. Open Motion and then Living to inspect a playing movement. The contact overlay colors vertices by the size of the solver correction. These colors are diagnostic, with orange indicating larger corrections. The FPS display measures viewport draw frequency during activity.
+
+Closing Living clears Lab overrides and restores the original build and lights. Living settings are local preferences shared across characters in that browser. **Reset studio** restores the Living defaults. Character saves, portraits and GLB exports exclude these temporary adjustments.
+
+### Implementation and limits
+
+The motion solver couples eight region offsets with compliant distance constraints at 120 Hz. It uses body mass and pelvic orientation to redistribute movement during poses, Motion and Disco. The existing capsule, pole and floor tests still handle local contacts. Pressure tint follows compression and a short trail around palm contacts. The mesh can still intersect at extreme angles. The system approximates soft tissue, hair and fabric. It does not simulate every strand, garment panel or anatomical layer.
+
+The real-time renderer uses shader approximations for diffusion, surface detail, eye optics and hair. Room presets provide generated HDR illumination and blurred backgrounds on compatible WebGL hardware. They contain no furniture or navigable interiors. Studio and Cinematic use a full-resolution render target. Use Live or Edit on slower GPUs. The optional Blender kit handles offline path tracing.
+
 ## Optional private GitHub backup
 
 Install the current Windows launcher once for the desktop backup service. Studio auto-updates do not replace the launcher. Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github.com, then restart FORMA. Open the desired character and select **Gallery → GitHub backup**. Verify the account in the confirmation. The launcher can create a private `forma-saves` repository under your own account if needed. The Gallery and local autosave work offline without this connection.

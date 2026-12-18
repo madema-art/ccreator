@@ -5429,3 +5429,134 @@ test("plain fitting uses a diffuse material without ink or a baked wash", () => 
   assert.doesNotMatch(shader.fragmentShader, /formaInk/);
   exportWash(hero.atlas, {}, () => assert.fail("unexpected pigment wash"));
 });
+
+import {
+  settings as livingDefaults,
+  choices as livingChoices,
+} from "./living.js";
+import { cage as softCage } from "./dynamics.js";
+import { fullyDressed } from "./living-materials.js";
+import { performanceFrame, expressionKeys } from "./performance.js";
+
+test("Living studio normalizes stored values and keeps the lab transient", () => {
+  const s = livingDefaults({
+    quality: "broken",
+    lens: -1,
+    wet: Infinity,
+    heat: true,
+    weight: 1.65,
+    backdrop: "bad",
+    personality: "Shy",
+    attention: 0,
+  });
+  assert.equal(s.quality, "Live");
+  assert.equal(s.lens, 24);
+  assert.equal(s.wet, 61);
+  assert.equal(s.attention, 0);
+  assert.equal(s.personality, "Shy");
+  assert.equal(s.backdrop, true);
+  assert(!("heat" in s || "weight" in s));
+});
+test("Every expression and temperament blends within morph limits, including a delayed blink", () => {
+  const left = lifeFrame(1.69),
+    right = lifeFrame(1.674);
+  for (const personality of livingChoices.personality)
+    for (const expression of livingChoices.expression) {
+      const s = {
+        ...livingDefaults({
+          personality,
+          expression,
+          intensity: 100,
+          asymmetry: 100,
+        }),
+        animate: true,
+      };
+      const f = performanceFrame(s, 1.69, left, right, 1);
+      assert(f.values.eyeBlinkLeft > f.values.eyeBlinkRight);
+      for (const k of expressionKeys)
+        assert(f.values[k] >= 0 && f.values[k] <= 1);
+      const paused = performanceFrame(
+        { ...s, animate: false },
+        1.69,
+        left,
+        right,
+        1,
+      );
+      assert.equal(paused.breath, 0);
+      assert.equal(paused.values.eyeBlinkLeft, 0);
+      if (expression === "Laugh") assert(paused.values.jawOpen > 0.3);
+    }
+});
+test("Live rig restores expression, eye, head and accessories after an interrupted render", () => {
+  const hero = poleTestHero(1.7),
+    scene = hero.scene,
+    head = scene.getObjectByName("Head");
+  const salon = (hero.salon = new Mesh());
+  scene.add(salon);
+  const eye = new Bone();
+  eye.name = "LeftEye";
+  head.add(eye);
+  const original = head.quaternion.clone();
+  head.morphTargetDictionary = { jawOpen: 0 };
+  head.morphTargetInfluences = [0.1];
+  const s = { ...livingDefaults({ expression: "Laugh" }), animate: true };
+  assert.throws(
+    () =>
+      withLife(
+        hero,
+        0.01,
+        () => {
+          assert.equal(salon.parent, head);
+          assert(head.morphTargetInfluences[0] > 0.1);
+          throw Error("interrupt");
+        },
+        s,
+        { position: new Vector3(0.2, 1.7, 1) },
+      ),
+    /interrupt/,
+  );
+  assert.equal(salon.parent, scene);
+  assert(original.equals(head.quaternion));
+  assert.equal(eye.quaternion.w, 1);
+  assert.equal(head.morphTargetInfluences[0], 0.1);
+});
+test("Cage shares load, respects body mass and remains stable at both extremes", () => {
+  const inputs = Array.from({ length: 8 }, () => new Vector3());
+  const gravity = new Vector3(0, 1, -1);
+  const run = (mass, firmness, rate = 60, enabled = 100) => {
+    const advance = softCage(1.8),
+      s = livingDefaults({
+        firmness,
+        density: 100 - firmness,
+        damping: 0,
+        gravity: enabled,
+      });
+    let result;
+    for (let i = 0; i < rate * 2; i++)
+      result = advance(inputs, 1 / rate, gravity, s, mass);
+    assert(result.every((v) => v.length() <= 0.090001));
+    return result;
+  };
+  const heavy = run(1, 0);
+  assert(heavy[0].length() > run(0, 0)[0].length());
+  assert(heavy[0].length() > run(1, 100)[0].length());
+  assert(heavy[0].distanceTo(run(1, 0, 30)[0]) < 1e-5);
+  assert(run(0.5, 50, 60, 0)[0].length() < 1e-9);
+  inputs[0].z = 0.05;
+  const loaded = run(0.5, 50, 60, 0);
+  assert(loaded[2].length() > 1e-6);
+  assert.equal(inputs[0].z, 0.05);
+});
+test("Detailed skin and the portrait kit require complete clothing and the regular skin mode", () => {
+  const params = { top: "tank_top", bottom: "resort_shorts" };
+  assert(fullyDressed({ params, atlas: {} }));
+  for (const atlas of [
+    { illustrated: true },
+    { fit: { matte: true } },
+    { chest: {} },
+  ])
+    assert(!fullyDressed({ params, atlas }));
+  for (const top of [undefined, "bikini_top", "none"])
+    assert(!fullyDressed({ params: { ...params, top } }));
+  assert(!fullyDressed({ params: { ...params, bottom: "bikini_bottom" } }));
+});
