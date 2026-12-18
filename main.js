@@ -1,3 +1,4 @@
+import { studyLook, studyTools } from "./study.js";
 import { updateInk } from "./illustration.js";
 import { lashOptions } from "./lashes.js";
 import { colorPanel } from "./face-color.js";
@@ -234,6 +235,12 @@ const refresh = viewport({
   identify: pickFeature,
   select: (key) => openTab(key, "focus"),
 });
+const study = studyTools(refresh, toggleStudy);
+function toggleStudy(active) {
+  study.set(active);
+  updateStyleNote();
+  sync();
+}
 const lighting = lightingPanel(syncLights, camera, refresh.render);
 const poses = posePanel({
   current: () => hero,
@@ -272,10 +279,14 @@ function dispose(root) {
     }
   });
 }
-function shapeKey(settings = ageLook(fittingSettings(data))) {
+function previewSettings(source) {
+  return ageLook(fittingSettings(study.active ? studyLook(source) : source));
+}
+function shapeKey(settings = previewSettings(data), inStudy = study.active) {
   const { surface, skinTint, portraits, stance, hairDesign, ...shape } =
     settings;
   shape.illustrated = !!surface?.illustrated;
+  shape.pencilStudy = inStudy;
   if (Object.hasOwn(salon, shape.hair)) {
     shape.hair = "none";
     shape.hairTint = "#ffffff";
@@ -321,6 +332,37 @@ function finishSkin(model, settings) {
   paintSurface(model, settings);
   model.surfaceKey = key;
 }
+// The study is a temporary render. Build exports from the actual character,
+// including any outfit changes made while inspecting the body.
+async function buildModel(settings, inStudy = false, stale = () => false) {
+  const model = await createCharacter(buildParams(settings, catalog), {
+    assetsUrl: "/assets/",
+    animations: "none",
+    detail: "high",
+  });
+  if (stale()) {
+    dispose(model.scene);
+    return;
+  }
+  try {
+    await bodyHair(model, settings);
+    if (inStudy) model.atlas.ink.study = study.uniforms;
+    addVolume(model, settings.weight, settings);
+    model.atlas.refit?.();
+    delete model.atlas.refit;
+    if (settings.outfit !== noClothing) drape(model, settings);
+    dressPortrait(model, settings);
+    styleHair(model, settings);
+    model.pose = stanceRig(model);
+    model.pose(settings.stance);
+    finishSkin(model, settings);
+    return model;
+  } catch (e) {
+    model.atlas?.bitmap?.close();
+    dispose(model.scene);
+    throw e;
+  }
+}
 async function update() {
   revision++;
   if (busy) return;
@@ -335,10 +377,11 @@ async function update() {
   do {
     current = revision;
     try {
-      const portraitKey = JSON.stringify(data);
-      const settings = ageLook(fittingSettings(snapshot()));
+      const inStudy = study.active;
+      const portraitKey = inStudy ? null : JSON.stringify(data);
+      const settings = previewSettings(snapshot());
       const { stance } = settings;
-      const key = shapeKey(settings);
+      const key = shapeKey(settings, inStudy);
       if (hero?.key === key) {
         poses.suspend();
         updateSuit(hero, liquidSuit(settings));
@@ -353,27 +396,13 @@ async function update() {
         $("#export").disabled = current !== revision;
         continue;
       }
-      const weight = settings.weight;
-      let next = await createCharacter(buildParams(settings, catalog), {
-        assetsUrl: "/assets/",
-        animations: "none",
-        detail: "high",
-      });
-      if (current !== revision && key !== shapeKey()) {
-        dispose(next.scene);
-        continue;
-      }
-      await bodyHair(next, settings);
-      addVolume(next, weight, settings);
-      next.atlas.refit?.();
-      delete next.atlas.refit;
-      if (settings.outfit !== noClothing) drape(next, settings);
-      dressPortrait(next, settings);
-      styleHair(next, settings);
-      next.pose = stanceRig(next);
-      next.pose(stance);
+      const next = await buildModel(
+        settings,
+        inStudy,
+        () => current !== revision && key !== shapeKey(),
+      );
+      if (!next) continue;
       next.key = key;
-      finishSkin(next, settings);
       if (hero) {
         poses.suspend();
         scene.remove(hero.scene);
@@ -405,16 +434,42 @@ async function update() {
   updateStyleNote();
 }
 function updateStyleNote() {
-  const note = $("aside .autoStyle");
+  const toggle = $("aside .studyToggle");
+  if (toggle) {
+    toggle.setAttribute("aria-pressed", String(study.active));
+    toggle.textContent = study.active
+      ? "Exit Pencil Study"
+      : "Pencil Study · no clothing";
+    toggle.onclick = () => toggleStudy(!study.active);
+  }
+  const note = $("aside .styleNote");
+  if (note && study.active) {
+    note.textContent =
+      "Adjust the drawing under Pencil Study in the viewport. These finishes apply when you exit.";
+    return;
+  }
   if (note)
-    note.textContent = hero?.atlas?.illustrated
-      ? "Stylized skin is active for this look."
-      : "Choose All outfits to preview these finishes with this look.";
+    note.textContent = data.surface.illustrated
+      ? "Stylized skin stays on when you change outfits."
+      : hero?.atlas?.illustrated
+        ? "Stylized skin is active for this look."
+        : "Choose All outfits to preview these finishes with this look.";
 }
 $("#export").onclick = async () => {
   let a = document.createElement("a");
   const title = $("#title").value;
-  const bytes = await bake(hero);
+  const original = study.active
+    ? await buildModel(ageLook(fittingSettings(snapshot())))
+    : null;
+  let bytes;
+  try {
+    bytes = await bake(original ?? hero);
+  } finally {
+    if (original) {
+      original.atlas.bitmap.close();
+      dispose(original.scene);
+    }
+  }
   a.href = URL.createObjectURL(new Blob([bytes]));
   a.download = (title || "Character") + ".glb";
   a.click();
@@ -1602,6 +1657,7 @@ async function galleryPortrait(entry, liveOnly) {
 function switchCharacter(file, restoring = false) {
   const entry = file && unpack(file, base);
   if (!creations.beforeSwitch()) return false;
+  if (study.active) study.set(false);
   poses.clear();
   previous = restoring ? null : draft();
 

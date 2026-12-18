@@ -197,6 +197,7 @@ export function toolIndex() {
             "Hair color",
           ],
           Skin: [
+            "Pencil Study",
             "Stylization",
             ...Object.values(inkLabels),
             "Skin color",
@@ -299,6 +300,9 @@ export function toolIndex() {
         if (n === "Stylization") aliases += " " + Object.keys(media).join(" ");
         if (Object.values(inkLabels).includes(n))
           aliases += " stylized skin finish detail";
+        if (n === "Pencil Study")
+          aliases =
+            "high resolution hi-res high res nude mode no clothing drawing graphite inspect sculpt";
         if (n === "No clothing") aliases = "bare remove clothes unclothed nude";
         if (n === "Vintage pantyhose")
           aliases =

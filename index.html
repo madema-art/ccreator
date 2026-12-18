@@ -261,6 +261,23 @@
           </div>
         </div>
       </section>
+      <section id="studyTools" aria-label="Pencil Study controls" hidden>
+        <button class="studyExit" type="button" aria-label="Exit Pencil Study">Exit ×</button>
+        <details>
+          <summary title="Adjust drawing and resolution">Pencil Study</summary>
+          <label>Resolution
+            <select aria-label="Study resolution">
+              <option value="1">Native</option>
+              <option value="2" selected>2×</option>
+              <option value="3">3×</option>
+            </select>
+          </label>
+          <small id="studyPixels"></small>
+          <fieldset aria-label="Drawing controls"></fieldset>
+          <button class="studyReset" type="button">Reset drawing</button>
+          <p>Preview only. Clothing returns on exit. Save and GLB export keep your outfit and body edits.</p>
+        </details>
+      </section>
       <div id="status" role="status">Building character…</div>
       <div id="tools" class="glass">
         <button id="turnLeft" title="Rotate left" aria-label="Rotate left">

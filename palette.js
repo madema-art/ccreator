@@ -161,6 +161,15 @@ export function stylizationPanel(
   { surface },
 ) {
   el(root, "h3", "Stylized skin");
+  const study = el(
+    root,
+    "button",
+    "Pencil Study · no clothing",
+    "basepick studyToggle",
+  );
+  study.setAttribute("aria-label", "Pencil Study");
+  study.title =
+    "Inspect the model in high-resolution pencil. Your outfit returns on exit.";
   const row = el(root, "div", null, "baseActions");
   const all = !!surface.illustrated;
   button(
@@ -182,7 +191,7 @@ export function stylizationPanel(
     root,
     "p",
     all ? "Stylized skin stays on when you change outfits." : "",
-    all ? undefined : "autoStyle",
+    all ? "styleNote" : "styleNote autoStyle",
   );
   const selected = surface.inkStyle ?? "Classic";
   const grid = el(root, "div", null, "inkSwatches");

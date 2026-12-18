@@ -5154,3 +5154,65 @@ test("exported fold colors follow packed triangle corners on compact meshes", ()
     previous = colors[13];
   }
 });
+
+import { studyLook, studyRatio, studyUniforms } from "./study.js";
+test("Pencil Study uses the unclothed matte mesh without replacing the saved wardrobe or finish", () => {
+  const original = {
+    ...initial,
+    outfit: "lounge",
+    layers: {
+      lingerie: { bra: "supportive" },
+      finishes: { supportive: { opacity: 1 } },
+    },
+    shoes: "heels",
+    surface: {
+      inkStyle: "Comic",
+      stylization: 0.86,
+      inkDetails: { Pencil: { grain: 0.05 } },
+    },
+  };
+  const before = structuredClone(original);
+  const view = studyLook(original);
+  const fit = basicFit(view, buildParams(view, catalog));
+  assert(fit.bare && fit.matte);
+  assert.deepEqual(view.layers, {});
+  assert.equal(view.shoes, "none");
+  assert.equal(view.surface.inkStyle, "Pencil");
+  assert.deepEqual(original, before);
+  assert.deepEqual(studyLook(view), view);
+});
+test("Pencil Study supersamples inside the viewport and GPU limits, then restores the previous ratio", () => {
+  assert.equal(studyRatio(900, 600, 1, 2, 8192), 2);
+  assert.equal(studyRatio(900, 600, 1, 3, 8192), 3);
+  assert.equal(studyRatio(4000, 250, 1, 3, 8192), 8192 / 4000);
+  assert.equal(studyRatio(2000, 2000, 1, 3, 8192), 1.5);
+  assert.equal(studyRatio(900, 600, 2, 1, 8192), 2);
+  assert.equal(studyRatio(900, 600, 1.25, 0, 8192), 1.25);
+});
+test("Pencil Study uses live graphite controls and independent ridge and fold shading", () => {
+  const g = new BufferGeometry();
+  g.setAttribute(
+    "position",
+    new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
+  );
+  g.setIndex([0, 1, 2]);
+  g.computeVertexNormals();
+  g.attributes.normal.setXYZ(0, -0.6, 0, 0.8);
+  const material = new MeshPhysicalMaterial();
+  const ink = updateInk({ study: studyUniforms() });
+  const hero = {
+    scene: new Scene(),
+    atlas: { material, illustrated: true, ink },
+  };
+  const mesh = new Mesh(g, material);
+  hero.scene.add(mesh);
+  applyMatte(hero, { matte: false, braOpacity: 1 });
+  assert(g.attributes.studyRidge.getX(0) > 0);
+  assert.equal(g.attributes.foldWash.getX(0), 0);
+  const shader = { ...ShaderLib.lambert, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /outgoingLight=studyDrawing/);
+  assert.match(shader.vertexShader, /vRidge=studyRidge/);
+  assert.equal(shader.uniforms.study_pressure, ink.study.study_pressure);
+  assert.notEqual(studyUniforms().study_pressure, ink.study.study_pressure);
+});

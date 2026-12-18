@@ -49,6 +49,14 @@ Open **Finish details** to adjust ink outline, crease shading, shadow depth, edg
 
 Each finish remembers its own settings per character. Double-click a detail slider to restore its preset value, or use the reset button below the sliders for just the current finish. Skin reset clears all finishes. GLB exports preserve the matte pigment and crease shading in vertex colors. Texture effects, color grading, light bands and contours are studio effects.
 
+### Pencil Study
+
+Press **Ctrl+K**, search for **Pencil Study**, then click **Pencil Study · no clothing**. You can also find it in **Skin** or **Clothing → Looks**. This is a temporary figure drawing for inspecting the current model. It hides clothing and shoes, pauses idle movement and keeps the camera and selected pose available while you sculpt.
+
+Expand **Pencil Study** in the viewport for **Pencil pressure**, **Line spacing**, **Fold contrast** and **Paper texture**. Double-click a slider to reset it. The fine strokes follow the surface as you orbit. Adjust the studio lights to read shapes in shadow. Native, 2× and 3× set a target drawing resolution. The studio preserves native density, limits extra sampling to a nine-megapixel budget and displays the actual pixel dimensions. The high-detail mesh stays unchanged.
+
+**Exit** returns to the normal preview. Shape edits stay with the character. Save and GLB export use the actual wardrobe and finish, including any changes you make during inspection. Drawing controls are local to this session. Switching characters or reloading exits the study.
+
 ## Light the studio
 
 Open **Lighting** (the sun beside the backdrop colors). Start with **Studio**, **Soft**, **Golden hour**, **Dramatic** or **Neon**. Set color and intensity separately for **Main**, **Fill**, **Rim** and **Room**. Room illuminates the whole scene. Main and Rim also offer shadow strength when the material supports shadows.

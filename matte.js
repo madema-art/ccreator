@@ -54,7 +54,7 @@ export function removeGarment(name, fit) {
 // Estimate fold depth from the bend across each edge, independent of model
 // scale. Blur once along the topology so individual triangles don't print
 // through the wash. The attribute follows the same bones as the surface.
-export function foldWash(g) {
+export function foldWash(g, sign = 1) {
   const { position: p, normal: n } = g.attributes;
   const shade = new Float32Array(p.count);
   const degree = new Uint32Array(p.count);
@@ -69,7 +69,10 @@ export function foldWash(g) {
       dz * (n.getZ(a) - n.getZ(b));
     const fold = Math.min(
       1,
-      Math.max(0, (bend / Math.sqrt(dx * dx + dy * dy + dz * dz + 1e-12)) * 2),
+      Math.max(
+        0,
+        ((sign * bend) / Math.sqrt(dx * dx + dy * dy + dz * dz + 1e-12)) * 2,
+      ),
     );
     shade[a] += fold;
     shade[b] += fold;
@@ -162,6 +165,49 @@ vec3 printSurface(vec3 color,float shade) {
 }
 `;
 
+// Keep a constant physical scale for each layer of graphite. The extra
+// fine pass resolves at close range and fades out below a pixel at distance.
+const studyShader = `
+uniform float study_pressure, study_spacing, study_relief, study_tooth;
+varying float vRidge;
+
+float graphite(vec2 p,float tone) {
+  vec2 q=mat2(.857,.515,-.515,.857)*p;
+  float wobble=.055*sin(q.y*.58)+.021*sin(q.y*1.7+q.x*.6);
+  float dash=paperNoise(q*vec2(1.9,.13));
+  float soft=penStroke(q.x+wobble+.069*dash,.036+.077*tone)*(.73+.53*dash);
+  float crossTone=penStroke(q.y*1.41+q.x*.23+.049*sin(q.x*.84),.061);
+  float fine=q.x*3.7+q.y*.31+wobble;
+  float tooth=penStroke(fine,.075)*(1.-smoothstep(.16,.75,fwidth(fine)));
+  return soft*(.12+.68*tone)+crossTone*.4*smoothstep(.46,.97,tone)+tooth*.35*tone;
+}
+
+vec3 studyDrawing(vec3 lightColor,vec3 albedo,vec3 n,vec3 view) {
+  vec3 luma=vec3(.2126,.7152,.0722);
+  float pigment=dot(albedo,luma);
+  float light=dot(lightColor,luma)/max(.0001,pigment);
+  float facing=abs(dot(n,view));
+  float relief=study_relief*(.55*vRidge-.97*vWash);
+  float depth=1.-smoothstep(.26,1.38,light+relief);
+  float tone=clamp(.79*depth+.21*(1.-sqrt(pigment))-relief*.48,0.,1.);
+  vec3 p=inkPoint*(630.*exp2(3.2*(.45-study_spacing)));
+  vec3 axis=inkAxis*inkAxis;
+  axis*=axis;
+  axis/=max(.0001,axis.x+axis.y+axis.z);
+  float lines=dot(axis,vec3(graphite(p.yz,tone),graphite(p.xz,tone),graphite(p.xy,tone)));
+  vec2 paper=(p.xy+p.z*vec2(-.57,.43))*6.;
+  float grain=paperNoise(paper)/(1.+.32*length(fwidth(paper)));
+  float contour=1.-smoothstep(.0,.28+fwidth(facing),facing);
+  float pencil=.68*tone+.091*smoothstep(.31,.56,tone)
+              +(.09+.69*study_pressure)*lines
+              +(.48+.42*study_pressure)*contour
+              +.44*study_relief*vWash;
+  float mark=clamp(pencil+.62*study_tooth*grain,0.,1.);
+  vec3 graphiteColor=mix(vec3(.91,.885,.812),vec3(.026,.028,.036),1.-pow(1.-mark,1.44));
+  return graphiteColor*smoothstep(.0,.29,light);
+}
+`;
+
 function paintLight(shader, ink, height) {
   shader.uniforms.formaInk = ink;
   shader.uniforms.inkHeight = { value: height };
@@ -183,6 +229,27 @@ function paintLight(shader, ink, height) {
         inkPoint=position/inkHeight;
         inkAxis=abs(normal);`,
     );
+  if (ink.study) {
+    Object.assign(shader.uniforms, ink.study);
+    shader.vertexShader =
+      "attribute float studyRidge; varying float vRidge;\n" +
+      shader.vertexShader.replace(
+        "vWash=foldWash;",
+        "vWash=foldWash; vRidge=studyRidge;",
+      );
+    shader.fragmentShader =
+      "varying float vWash;\n" +
+      uniforms +
+      printShader +
+      studyShader +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `outgoingLight=studyDrawing(outgoingLight,diffuseColor.rgb,normal,
+         isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition));
+      #include <opaque_fragment>`,
+      );
+    return;
+  }
   shader.fragmentShader =
     "uniform float formaInk; varying float vWash;\n" +
     uniforms +
@@ -282,6 +349,7 @@ export function applyMatte(hero, fit) {
   if (matte) {
     const ink = hero.atlas.ink;
     if (!ink.controls) updateInk(ink, { stylization: ink.value });
+    if (ink.study) matte.customProgramCacheKey = () => "forma-graphite-study";
     matte.onBeforeCompile = (shader) =>
       paintLight(shader, ink, hero.height ?? 1);
   }
@@ -300,6 +368,8 @@ export function applyMatte(hero, fit) {
     }
     if (!matte || o.material !== material) return;
     o.geometry.setAttribute("foldWash", foldWash(o.geometry));
+    if (hero.atlas.ink.study)
+      o.geometry.setAttribute("studyRidge", foldWash(o.geometry, -1));
     hero.atlas.washGeometry = o.geometry;
     if (fit.matte) {
       hero.atlas.chest = chestFrames(o.geometry.attributes);

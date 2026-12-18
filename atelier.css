@@ -2046,3 +2046,75 @@ body.lighting :is(#inspector, #motionPanel) {
   color: #b8f4e4;
   border-color: var(--gold);
 }
+
+#inspector .studyToggle {
+  color: #c2f4e7;
+  background: #203d38;
+  border: 1px solid #498375;
+  padding: 10px;
+}
+#studyTools {
+  position: absolute;
+  top: 74px;
+  right: clamp(8px, 1.5vw, 22px);
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 154px);
+  overflow: auto;
+  z-index: 3;
+  padding: 6px;
+  background: #131b21ef;
+  border: 1px solid #53756d;
+  border-radius: 14px;
+  color: #ebf1f4;
+  font-size: 13px;
+  box-shadow: 0 6px 26px #050a1026;
+}
+#studyTools details[open] {
+  width: min(240px, 65vw);
+}
+#studyTools summary {
+  color: #b8f4e4;
+  cursor: pointer;
+  padding: 8px 72px 8px 7px;
+  font-weight: 600;
+}
+#studyTools .studyExit {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+#studyTools :is(button,select) {
+  color: inherit;
+  background: #25353c;
+  border: 1px solid #3d525b;
+  padding: 6px 9px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+#studyTools button:hover { background: #375851; }
+#studyTools fieldset { border: none; padding: 0; margin: 0; }
+#studyTools label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin: 11px 9px 6px;
+}
+#studyTools output {
+  color: #a8e4d6;
+  font-variant-numeric: tabular-nums;
+}
+#studyTools input { width: 100%; accent-color: var(--gold); margin: 7px 0; }
+#studyTools small, #studyTools p {
+  display: block;
+  margin: 6px 9px;
+  color: #a8bbc3;
+  line-height: 1.4;
+  font-size: 12px;
+}
+#studyTools .studyReset { margin: 4px 9px; }
+#studyTools:not([hidden]) { display: block; }
+#studyTools[hidden] { display: none; }
+#studyTools details:not([open]) { min-width: 196px; }
+#studyTools input { background: #50656a; cursor: pointer; }
+#studyTools output { padding: 2px 7px; background: #233339; }

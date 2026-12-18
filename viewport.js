@@ -1,3 +1,4 @@
+import { studyRatio } from "./study.js";
 import { withLife } from "./life.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -22,6 +23,13 @@ export function viewport({
   orbit.minDistance = 0.22;
   orbit.maxDistance = 10;
   let dancing = false;
+  let studyScale = 0;
+  const baseRatio = renderer.getPixelRatio();
+  const gl = renderer.getContext();
+  const maxSide = Math.min(
+    gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+  );
   const idle = document.querySelector("#idleLife");
   idle.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   try {
@@ -35,12 +43,12 @@ export function viewport({
     last = performance.now();
     lights.view(camera);
     const hero = current();
-    if (idle.checked && hero) withLife(hero, last / 1000, draw);
+    if (!studyScale && idle.checked && hero) withLife(hero, last / 1000, draw);
     else draw();
   };
   // Active playback already renders each frame. Only wake a still preview.
   function loop(now) {
-    if (!idle.checked || document.hidden) return;
+    if (studyScale || !idle.checked || document.hidden) return;
     if (
       current() &&
       now - last >= 1000 / 30 - 1 &&
@@ -53,7 +61,8 @@ export function viewport({
   }
   function schedule() {
     cancelAnimationFrame(tick);
-    if (idle.checked && !document.hidden) tick = requestAnimationFrame(loop);
+    if (!studyScale && idle.checked && !document.hidden)
+      tick = requestAnimationFrame(loop);
   }
   idle.onchange = () => {
     try {
@@ -68,7 +77,13 @@ export function viewport({
   function resize() {
     const { clientWidth: w, clientHeight: h } = stage;
     if (!w || !h) return;
-    renderer.setSize(w, h);
+    const ratio = studyRatio(w, h, baseRatio, studyScale, maxSide);
+    renderer.setDrawingBufferSize(w, h, ratio);
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    if (studyScale)
+      document.getElementById("studyPixels").textContent =
+        canvas.width + " × " + canvas.height + " px · Idle paused";
     camera.aspect = w / h;
     if (dancing) camera.fov = Math.max(25, Math.min(78, 26 / camera.aspect));
     camera.updateProjectionMatrix();
@@ -340,6 +355,11 @@ export function viewport({
       resize();
       restore();
     };
+  };
+  refresh.study = (scale) => {
+    studyScale = scale;
+    schedule();
+    resize();
   };
   refresh.render = render;
   refresh.bookmark = () => {
