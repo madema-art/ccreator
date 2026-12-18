@@ -155,9 +155,42 @@ function spectrum({ root, button, el, sync, change, remember }, surface) {
     change(() => delete surface.tone),
   );
 }
+export function stylizationPanel(
+  { root, control, el, button, change },
+  { surface },
+) {
+  el(root, "h3", "Stylized skin");
+  const row = el(root, "div", null, "baseActions");
+  const all = !!surface.illustrated;
+  button(
+    row,
+    "Automatic",
+    () => change(() => delete surface.illustrated),
+    !all,
+  );
+  button(
+    row,
+    "All outfits",
+    () =>
+      change(() => {
+        surface.illustrated = true;
+      }),
+    all,
+  );
+  el(
+    root,
+    "p",
+    all ? "Stylized skin stays on when you change outfits." : "",
+    all ? undefined : "autoStyle",
+  );
+  control(root, surface, "stylization", "Stylization");
+  const ends = el(root, "div", "Soft paint", "ends");
+  el(ends, "span", "Graphic ink");
+}
 export function skinPanel(ui, data) {
   const { root, button, control, section, change } = ui,
     s = data.surface;
+  stylizationPanel(ui, data);
   spectrum(ui, s);
   const d = (s.details ??= {});
   button(root, "Natural variation", () =>

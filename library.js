@@ -72,6 +72,15 @@ export function unpack(file, base) {
   }
   if (copy.surface) {
     const { details, paint, tone, lipTone, pubicHair } = copy.surface;
+    const { stylization, illustrated } = copy.surface;
+    if (
+      (stylization !== undefined &&
+        (!Number.isFinite(stylization) ||
+          stylization < 0 ||
+          stylization > 1)) ||
+      (illustrated !== undefined && typeof illustrated !== "boolean")
+    )
+      throw Error("Invalid skin style");
     if (pubicHair !== undefined && !validGroom(pubicHair))
       throw Error("Invalid pubic hair settings");
     if (

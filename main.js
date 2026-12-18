@@ -52,7 +52,7 @@ import {
 import { groomingPanel } from "./grooming.js";
 import { defaults, sections, options, beards } from "./shaping.js";
 import { paintSurface } from "./surface.js";
-import { skinPanel, makeupPanel } from "./palette.js";
+import { skinPanel, makeupPanel, stylizationPanel } from "./palette.js";
 import { stanceRig, pelvisPanel, pelvisFields } from "./stance.js";
 import { bodyHair, bake } from "./fur.js";
 import { fittingSettings, setTopless } from "./basics.js";
@@ -274,6 +274,7 @@ function dispose(root) {
 function shapeKey(settings = ageLook(fittingSettings(data))) {
   const { surface, skinTint, portraits, stance, hairDesign, ...shape } =
     settings;
+  shape.illustrated = !!surface?.illustrated;
   if (Object.hasOwn(salon, shape.hair)) {
     shape.hair = "none";
     shape.hairTint = "#ffffff";
@@ -309,7 +310,10 @@ function styleHair(model, settings) {
 }
 // Pose and Salon edits don't invalidate the high-resolution skin atlas.
 function finishSkin(model, settings) {
-  const key = JSON.stringify([settings.surface, settings.skinTint]);
+  // The style dial changes lighting only. Reuse the atlas while dragging it.
+  const { stylization = 0.5, ...surface } = settings.surface;
+  if (model.atlas.ink) model.atlas.ink.value = stylization;
+  const key = JSON.stringify([surface, settings.skinTint]);
   if (model.surfaceKey === key) return;
   model.atlas.nipples?.update(settings.surface.areola);
   model.updateCups?.();
@@ -397,6 +401,14 @@ async function update() {
     $("#motion").disabled =
       $("#export").disabled;
   previews(hero, data);
+  updateStyleNote();
+}
+function updateStyleNote() {
+  const note = $("aside .autoStyle");
+  if (note)
+    note.textContent = hero?.atlas?.illustrated
+      ? "Stylized skin is active for this look."
+      : "This look uses regular skin. Choose All outfits to see the slider on this look.";
 }
 $("#export").onclick = async () => {
   let a = document.createElement("a");
@@ -874,6 +886,8 @@ function panel() {
       }
       if (tab === "Breasts") delete data.surface.areola;
       if (tab === "Skin") {
+        delete data.surface.stylization;
+        delete data.surface.illustrated;
         delete data.surface.tone;
         delete data.surface.lipTone;
         delete data.surface.details;
@@ -933,6 +947,7 @@ function panel() {
           change(() => restoreOutfit(data, previous)),
         );
     }
+    stylizationPanel(kit, data);
     kit.el(aside, "h3", "Featured");
     featuredLooks(kit, data, (...args) => {
       if (!hero?.studioPose) refresh.focus(...args);
@@ -1319,6 +1334,7 @@ function panel() {
     applyMode(mode);
   }
   areaOptions(tab, kit);
+  updateStyleNote();
   if (prevTab === tab)
     for (const e of aside.querySelectorAll(".fold"))
       e.open = openFolds.get(e.firstChild.textContent) ?? e.open;

@@ -4961,3 +4961,86 @@ test("Runway walk alternates feet, loops on two beats and resets after Disco", (
     assert(bones.every((b) => b.quaternion.w === 1));
   }
 });
+
+import { foldWash, exportWash, applyMatte } from "./matte.js";
+import { ShaderLib } from "three";
+test("stylization persists at both endpoints without changing outfit coverage", () => {
+  const base = { ...initial, surface: {}, outfit: "lounge", layers: {} };
+  for (const surface of [
+    {},
+    { stylization: 0 },
+    { stylization: 0.5, illustrated: true },
+    { stylization: 1, illustrated: false },
+  ]) {
+    const d = unpack(preset({ ...base, surface }, "Paint"), base).data;
+    assert.deepEqual(d.surface, surface);
+    assert(!basicFit(d, buildParams(d, catalog)).matte);
+    d.outfit = "no_clothing";
+    assert(basicFit(d, buildParams(d, catalog)).matte);
+  }
+  for (const surface of [
+    { stylization: -0.01 },
+    { stylization: 1.01 },
+    { stylization: "1" },
+    { stylization: null },
+    { stylization: NaN },
+    { illustrated: 1 },
+  ])
+    assert.throws(
+      () => unpack(preset({ ...base, surface }, "Bad paint"), base),
+      /Invalid skin style/,
+    );
+});
+test("paint shading follows concavity and shares a live dial with the shader", () => {
+  const g = new BufferGeometry();
+  g.setAttribute(
+    "position",
+    new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
+  );
+  g.setIndex([0, 1, 2]);
+  g.computeVertexNormals();
+  assert.deepEqual([...foldWash(g).array], [0, 0, 0]);
+  g.attributes.normal.setXYZ(0, 0.6, 0, 0.8);
+  const material = new MeshPhysicalMaterial();
+  const hero = {
+    scene: new Scene(),
+    atlas: { material, illustrated: true, ink: { value: 0 } },
+  };
+  const mesh = new Mesh(g, material);
+  hero.scene.add(mesh);
+  applyMatte(hero, { matte: false, braOpacity: 1 });
+  assert.equal(hero.atlas.chest, undefined);
+  assert(mesh.material.isMeshLambertMaterial);
+  const shader = { ...ShaderLib.lambert, uniforms: {} };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /float bands/);
+  assert.match(shader.vertexShader, /vWash=foldWash/);
+  const colors = [];
+  g.setAttribute(
+    "restColor",
+    new Float32BufferAttribute(new Array(9).fill(0.8), 3),
+  );
+  for (const value of [0, 0.5, 1]) {
+    hero.atlas.ink.value = value;
+    assert.equal(shader.uniforms.formaInk.value, value);
+    const attributes = { POSITION: 0 };
+    const json = {
+      materials: [{ name: "Skin" }],
+      meshes: [{ primitives: [{ material: 0, attributes }] }],
+      accessors: [{ count: 3 }],
+    };
+    exportWash(hero.atlas, json, (bytes) => {
+      colors.push(new Float32Array(bytes.buffer));
+      return 0;
+    });
+    assert.equal(json.accessors[attributes.COLOR_0].count, 3);
+  }
+  for (let i = 0; i < 9; i++)
+    assert(
+      colors[2][i] > 0 &&
+        colors[2][i] < colors[1][i] &&
+        colors[1][i] < colors[0][i] &&
+        colors[0][i] < 0.8,
+    );
+  assert.equal(g.attributes.restColor.getX(0), Math.fround(0.8));
+});

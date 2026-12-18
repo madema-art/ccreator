@@ -196,6 +196,7 @@ export function toolIndex() {
             "Hair color",
           ],
           Skin: [
+            "Stylization",
             "Skin color",
             "Hue",
             "Texture",
@@ -290,6 +291,9 @@ export function toolIndex() {
         if (n === "Bare Minimum")
           aliases =
             "base layers micro set bikini top bottom transparency minimal";
+        if (n === "Stylization")
+          aliases =
+            "stylized skin mode stylised stylisation matte soft paint graphic ink all outfits cel shading";
         if (n === "No clothing") aliases = "bare remove clothes unclothed nude";
         if (n === "Vintage pantyhose")
           aliases =

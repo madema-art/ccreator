@@ -37,6 +37,14 @@ The first backup writes the linked character to `latest.forma.json` on the defau
 
 For character work, check the owner's private `forma-saves` default branch and latest commit for `latest.forma.json` before using any older files. Verify its title and keep private character data out of the public app and releases.
 
+## Stylized skin
+
+Press **Ctrl+K** and search for **Stylization**, or open **Skin** from a body area. The same setting appears in **Clothing → Looks**. **Automatic** follows the outfit’s existing coverage rules. **All outfits** keeps the painted finish on even with opaque clothes.
+
+At **0**, soft painted shadows follow the studio lights. **50** is the default illustrated look. At **100**, shadows separate into graphic bands with darker contours. Double-click the slider to reset to 50. The dial affects shading only. It leaves mesh resolution, body shape and clothing opacity alone.
+
+The settings travel with the character. GLB exports preserve the matte pigment and fold shading in vertex colors. Moving light bands and view-dependent contours are studio effects.
+
 ## Light the studio
 
 Open **Lighting** (the sun beside the backdrop colors). Start with **Studio**, **Soft**, **Golden hour**, **Dramatic** or **Neon**. Set color and intensity separately for **Main**, **Fill**, **Rim** and **Room**. Room illuminates the whole scene. Main and Rim also offer shadow strength when the material supports shadows.

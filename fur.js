@@ -5,7 +5,7 @@ import { briefCoverage, tailor } from "./tailoring.js";
 import { fittedBrief, removePanels, removeExportPanels } from "./fit.js";
 import { basicFit } from "./basics.js";
 import { fitCups } from "./cups.js";
-import { applyMatte, matteAtlas, exportMatte } from "./matte.js";
+import { applyMatte, matteAtlas, exportMatte, exportWash } from "./matte.js";
 import { noClothing } from "./wardrobe.js";
 import { dressSuit, exportSuit } from "./liquid.js";
 import { liquidSuit, legacyShoe, selection } from "./intimates.js";
@@ -100,7 +100,10 @@ export async function bodyHair(hero, settings) {
       type: image.mimeType,
     }),
   );
-  if (fit.matte) bitmap = await matteAtlas(bitmap, fit.stockings);
+  // A style preference can extend the matte finish to a covered look.
+  // Clothing, tailoring and anatomical overlays still use the actual fit.
+  const illustrated = fit.matte || !!settings.surface?.illustrated;
+  if (illustrated) bitmap = await matteAtlas(bitmap, fit.stockings);
   const canvas = document.createElement("canvas");
   const w = (canvas.width = bitmap.width),
     h = (canvas.height = bitmap.height);
@@ -109,6 +112,8 @@ export async function bodyHair(hero, settings) {
   // Keep clothing and hair on a separate layer so color edits never recolor them.
   hero.atlas = {
     fit,
+    illustrated,
+    ink: illustrated ? { value: settings.surface?.stylization ?? 0.5 } : null,
     bitmap,
     overlay: canvas,
     samples,
@@ -221,7 +226,7 @@ export async function bodyHair(hero, settings) {
           hip,
           cup: top && attr(top.indices),
         });
-      if (fit.removeTop || fit.matte || fit.braOpacity < 1)
+      if (fit.removeTop || illustrated || fit.braOpacity < 1)
         applyMatte(hero, fit);
       if (fit.upper && fit.upper.opacity > 0) fitCups(hero, fit.upper);
     };
@@ -409,10 +414,10 @@ export async function bake(hero) {
   const sourceAtlas = json.bufferViews[image.bufferView];
   if (
     hero.atlas.fit.removeTop ||
-    hero.atlas.fit.matte ||
+    hero.atlas.illustrated ||
     hero.atlas.fit.braOpacity < 1
   )
-    exportMatte(json, hero.atlas.fit);
+    exportMatte(json, { ...hero.atlas.fit, matte: hero.atlas.illustrated });
   if (hero.atlas.fitted) removeExportPanels(json);
   image.bufferView = append(png);
   image.mimeType = "image/png";
@@ -431,7 +436,7 @@ export async function bake(hero) {
     cut.index = json.textures.push({ ...texture, source }) - 1;
   }
   // Match the studio lip mask in the green roughness channel of the GLB.
-  if (gloss > 0 && !hero.atlas.fit.matte && !skin.metallicRoughnessTexture) {
+  if (gloss > 0 && !hero.atlas.illustrated && !skin.metallicRoughnessTexture) {
     const tile = document.createElement("canvas");
     tile.width = tile.height = 1024;
     const ctx = tile.getContext("2d");
@@ -497,6 +502,7 @@ export async function bake(hero) {
             }) - 1;
       }
   }
+  exportWash(hero.atlas, json, append);
   for (const mesh of hero.hairSources?.keys() ?? []) {
     const primitive = json.meshes[0].primitives.find(
       (p) => json.materials[p.material].name === mesh.material.name,
