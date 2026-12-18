@@ -93,6 +93,8 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
     fold = 0,
     jawBlend = 0,
     chinPad = 0,
+    chinDrape = 0,
+    chinFold = 0,
     neckRoll = 0,
     neckLines = 0,
     hood = 0,
@@ -110,6 +112,10 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
   } = d;
   const s = Math.max(0.72, Math.min(1.32, (eye[1] - chin[1]) / 0.082));
   const bell = (t) => Math.exp(-t * t);
+  const ease = (t) => {
+    const a = Math.max(0, Math.min(1, t));
+    return a * a * (3 - 2 * a);
+  };
   return (x, y, z, out, globe = false) => {
     if (
       y > eye[1] + 0.052 * s ||
@@ -128,10 +134,6 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
     // Translate brows, sockets, eyeballs, nose and mouth together. Taper
     // into the temples, hairline and chin so the skull stays fixed.
     if (d.featureHeight != null) {
-      const ease = (t) => {
-        const a = Math.max(0, Math.min(1, t));
-        return a * a * (3 - 2 * a);
-      };
       const mask =
         ease((0.052 - v) / 0.028) *
         ease(c / 0.022) *
@@ -203,6 +205,30 @@ export function sculpt({ eye, lip, tip, chin, wing }, d) {
         (0.0006 * bell(u / 0.005) * bell((n + 0.009) / 0.004) -
           0.0042 * tipLobe);
       out[0] += s * side * rimCover * front * 0.0018 * wingLobe;
+    }
+    if (!globe && (chinDrape || chinFold) && u < 0.058 && m < -0.01) {
+      // Follow the surface from the front of the chin around its underside.
+      // The fold rises towards the cheeks and fades before the jaw angles.
+      const depth = (z - chin[2]) / s;
+      const mask =
+        s *
+        ease((-m - 0.01) / 0.01) *
+        ease((0.058 - u) / 0.022) *
+        ease((depth + 0.055) / 0.028) *
+        ease((c + 0.044) / 0.02);
+      const arc = 0.75 * c + 0.6 * depth + 0.009 - 0.015 * (u / 0.035) ** 2;
+      const pad =
+        chinDrape *
+        bell(u / 0.026) *
+        bell((c + 0.004) / 0.018) *
+        bell(depth / 0.024);
+      const fold =
+        chinFold *
+        bell((u / 0.037) ** 2) *
+        (0.0017 * bell((arc - 0.01) / 0.011) - 0.003 * bell(arc / 0.0055));
+      const support = chinDrape * bell((c + 0.018) / 0.019) * bell(u / 0.038);
+      out[1] -= mask * (0.005 * pad + 0.42 * fold);
+      out[2] += mask * (0.0035 * pad + 0.75 * fold + 0.005 * support);
     }
     if (lipTaper) {
       const taper =

@@ -278,6 +278,12 @@ export const recipes = {
 // Extra morphs for these cards are stored as ordinary slider values. Leave
 // expression, skin, makeup, iris color and the rest of the portrait alone.
 export const sculptedShapes = {
+  Jaw: {
+    name: "Soft U chin",
+    row: [10, 12, -52, 6, -18, -24],
+    detail: {},
+    contours: { chinDrape: 0.78, chinFold: 0.78 },
+  },
   Eyes: {
     name: "Open hood",
     row: [7, 14, 15, -31, 57, 32, 15],
@@ -372,7 +378,7 @@ export function featureField([name, g, i, pair], data, catalog, base) {
 // Share the editor's left/right bindings with the guide and thumbnail renderer.
 export function applyFeature(key, option, data, catalog) {
   const fields = groups[key].slice(1);
-  if (key !== "Eyes")
+  if (key !== "Eyes" && !(key === "Jaw" && option.contours))
     for (const desc of Object.values(detailGroups(key, fields)).flat()) {
       featureField(desc, data, catalog).reset();
     }
@@ -417,8 +423,14 @@ export function applyFeature(key, option, data, catalog) {
     sculptedShapes[key] &&
     Object.keys(sculptedShapes[key].contours).some(
       (k) =>
-        ["lidRoll", "lidShelf", "rimCover", "lipTaper"].includes(k) &&
-        k in (data.portrait ?? {}),
+        [
+          "lidRoll",
+          "lidShelf",
+          "rimCover",
+          "lipTaper",
+          "chinDrape",
+          "chinFold",
+        ].includes(k) && k in (data.portrait ?? {}),
     )
   ) {
     // Switching away clears this card's defaults. Preserve custom values

@@ -3085,7 +3085,7 @@ test("Facial contour cards are opt-in, searchable, composable and save as ordina
     outfit: "lounge",
     weight: 1.3,
   };
-  const sections = ["Eyes", "Nose", "Mouth"];
+  const sections = ["Eyes", "Nose", "Mouth", "Jaw"];
   const select = (data, key, index = 1) =>
     applyFeature(key, choices(key)[index], data, catalog);
   const id = (data, key) =>
@@ -3131,6 +3131,11 @@ test("Facial contour cards are opt-in, searchable, composable and save as ordina
   assert.equal(data.modifiers["forma/6-6-Right"], undefined);
   assert.equal(id(data, "Nose"), choices("Nose")[1].id);
   assert.equal(id(data, "Mouth"), choices("Mouth")[1].id);
+  data.portrait.chinFold = 0.4;
+  assert.equal(id(data, "Jaw"), undefined);
+  select(data, "Jaw", 0);
+  assert.equal(data.portrait.chinFold, 0.4);
+  assert.equal(data.portrait.chinDrape, undefined);
   const legacy = structuredClone(base);
   legacy.portrait.lowerLid = 0.5;
   select(legacy, "Eyes", 2);
@@ -3150,6 +3155,8 @@ test("New contour controls displace the intended landmarks and leave the eyeball
     ["lidShelf", [0.032, 1.52, 0.15], 1, 1],
     ["rimCover", [0.009, 1.495, 0.176], 1, -1],
     ["lipTaper", [0.02, 1.464, 0.164], 1, -1],
+    ["chinDrape", landmarks.chin, 1, -1],
+    ["chinFold", [0, 1.43, 0.154], 2, -1],
   ]) {
     const at = (value, globe = false) => {
       const result = [...point];
@@ -3162,6 +3169,33 @@ test("New contour controls displace the intended landmarks and leave the eyeball
     assert(sign * (at(1)[axis] - point[axis]) > 0.0005, key);
     if (key.startsWith("lid")) assert.deepEqual(at(1, true), point);
   }
+});
+
+test("Soft U chin rises symmetrically towards both cheeks and leaves the lips and neck fixed", () => {
+  const landmarks = {
+    eye: [0.032, 0.082, 0],
+    tip: [0, 0.055, 0.03],
+    lip: [0, 0.03, 0],
+    chin: [0, 0, 0],
+    wing: [0.016, 0.05, 0.02],
+  };
+  const shape = sculpt(landmarks, { chinFold: 1, chinDrape: 1 });
+  const offset = (x, y, z) => {
+    const out = [0, 0, 0];
+    shape(x, y, z, out);
+    return out;
+  };
+  for (const point of [
+    landmarks.lip,
+    [0, 0.021, 0],
+    [0, -0.05, -0.035],
+    [0.06, 0, 0],
+  ])
+    assert.deepEqual(offset(...point), [0, 0, 0]);
+  const left = offset(-0.03, 0.011, -0.01);
+  assert.deepEqual(left, offset(0.03, 0.011, -0.01));
+  assert(left[2] < 0);
+  assert(offset(0, 0.011, -0.01)[2] > 0);
 });
 
 import { analyzeSong } from "./disco-track.js";

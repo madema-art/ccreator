@@ -13,6 +13,8 @@ export const portraitFields = {
     fold: "Nasolabial depth",
   },
   Jaw: {
+    chinDrape: "Chin drop",
+    chinFold: "Under-chin fold",
     jawBlend: "Jaw softness",
     chinPad: "Rounded chin pad",
     neckRoll: "Chin to neck blend",
@@ -120,7 +122,7 @@ export function portraitPanel(
       Skin: "Facial tissue",
       Brows: "Individual brow hairs",
     }[tab] ?? "Soft contours",
-    tab === "Brows" || tab === "Face" || tab === "Mouth",
+    tab === "Brows" || tab === "Face" || tab === "Mouth" || tab === "Jaw",
   );
   if (tab === "Mouth")
     button(box, "Upper teeth smile", () =>
