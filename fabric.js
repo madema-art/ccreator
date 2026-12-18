@@ -66,6 +66,8 @@ export function weave(fabric, x, y) {
   }
   if (fabric === "Chiffon")
     return 0.62 + 0.16 * Math.sin(12 * x + Math.sin(3 * y)) ** 2;
+  if (fabric === "Polyester")
+    return 0.91 + 0.09 * Math.cos(18 * x + 8 * y) ** 2;
   if (fabric === "Nylon") return 0.84 + 0.11 * Math.cos(x * 13) ** 2;
   return 1;
 }

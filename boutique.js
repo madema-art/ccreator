@@ -15,6 +15,7 @@ import {
   wear,
 } from "./intimates.js";
 import { equip } from "./wardrobe.js";
+import { sundayLook, heelFinish } from "./sunday.js";
 import "./boutique.css";
 
 const liningLimit = Math.round((1 - liningOpacity) * 100);
@@ -103,7 +104,7 @@ function suitOptions(ui, editor, finish, data) {
 }
 
 function hoseOptions(ui, editor, finish, data) {
-  const item = pieces.vintage;
+  const item = pieces[data.layers.lingerie.hose];
   ui.control(
     editor,
     finish,
@@ -155,13 +156,29 @@ function hoseOptions(ui, editor, finish, data) {
 }
 
 export function featuredLooks(ui, data, focus) {
+  const b = ui.button(ui.root, "Easter Sunday", () => {
+    ui.change(() => sundayLook(data));
+    focus("body");
+  });
+  b.className = "currentCut";
+  b.setAttribute("aria-label", "Easter Sunday");
+  const img = ui.el(b, "img");
+  img.src = "/thumbs/part-sunday.webp";
+  img.alt = "";
+  b.prepend(img);
+  ui.el(b, "small", "Wear full look");
+  ui.el(
+    ui.root,
+    "p",
+    "Includes Sunday Best makeup, matching nails, pearls, a watch, a wedding band and a purse. Edit pieces in Wardrobe and Jewelry.",
+  );
   featuredPiece(ui, data, focus, pieces.liquid, !!liquidSuit(data));
   featuredPiece(
     ui,
     data,
     focus,
     pieces.vintage,
-    !!selection(data, "hose")?.pantyhose,
+    selection(data, "hose")?.id === "vintage",
   );
 }
 function featuredPiece(ui, data, focus, item, active) {
@@ -302,6 +319,19 @@ export function boutique(ui, data, redraw) {
         "p",
         `At 0–${liningLimit}% babydoll transparency, the lining keeps studio skin at any pantyhose or gusset setting.`,
       );
+    if (item.id === "cone") {
+      const row = el(editor, "div", null, "chips");
+      for (const [name, color, trim] of [
+        ["White", "#fffdf8", "#d6c9bd"],
+        ["Beige", "#e1c1a0", "#b79678"],
+      ])
+        button(
+          row,
+          name,
+          () => change(() => Object.assign(finish, { color, trim })),
+          (finish.color ?? item.color) === color,
+        );
+    }
     if (item.fittedCup) {
       const patch = item.id === "pasties";
       if (patch)
@@ -377,6 +407,25 @@ export function shoePanel(ui, data) {
   const current = heelStyle(data);
   el(root, "h3", "Heel collection");
   const grid = el(root, "div", null, "merch pumps");
+  const boot = current && data.shoeStyle.heels?.boot;
+  card(
+    ui,
+    grid,
+    "boot",
+    "Thigh-high stiletto boots",
+    (boot ? current.height : 10) + " cm",
+    !!boot,
+    () =>
+      change(() => {
+        equip(data, "shoes", "heels");
+        data.shoeStyle.heels = {
+          ...heelFinish,
+          boot: true,
+          height: 10,
+          color: "#211925",
+        };
+      }),
+  );
   heels.forEach(([name, height, , material], type) => {
     card(
       ui,
@@ -384,7 +433,7 @@ export function shoePanel(ui, data) {
       "pump" + type,
       name,
       (current?.type === type ? current.height : height) + " cm",
-      current?.type === type,
+      !boot && current?.type === type,
       () =>
         change(() => {
           equip(data, "shoes", "heels");
@@ -396,7 +445,15 @@ export function shoePanel(ui, data) {
   const editor = el(root, "section", null, "fitting");
   const style = (data.shoeStyle[data.shoes] ??= {});
   const row = el(editor, "div", null, "lineup");
-  el(row, "b", current ? heels[current.type][0] : "Shoe color");
+  el(
+    row,
+    "b",
+    boot
+      ? "Thigh-high stiletto boots"
+      : current
+        ? heels[current.type][0]
+        : "Shoe color",
+  );
   button(row, "Reset", () => change(() => delete data.shoeStyle[data.shoes]));
   button(row, "Barefoot", () => change(() => equip(data, "shoes", "none")));
   if (current) {

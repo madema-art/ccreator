@@ -13,12 +13,14 @@ export const fabrics = {
 };
 export function fullyDressed(hero) {
   const { top, bottom } = hero.params || {};
+  const lower =
+    hero.drape?.material.name === "Easter Sunday skirt" ? "skirt" : bottom;
   return !!(
     typeof top === "string" &&
     typeof bottom === "string" &&
     top &&
     bottom &&
-    ![top, bottom].some((k) => k === "none" || k.startsWith("bikini")) &&
+    ![top, lower].some((k) => k === "none" || k.startsWith("bikini")) &&
     !hero.atlas?.chest &&
     !hero.atlas?.illustrated &&
     !hero.atlas?.fit?.matte

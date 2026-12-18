@@ -1,37 +1,88 @@
 import * as T from "three";
 import { selection } from "./intimates.js";
+import { lilac, plum } from "./sunday.js";
 import { waist } from "./nightie.js";
 import { dye, weave } from "./fabric.js";
 
+// Watercolor sprigs get denser toward the double ribbon at the hem.
+function sprigs(ctx, item) {
+  ctx.scale(4, 2);
+  ctx.fillStyle = item.color;
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = item.trim;
+  for (const [y, h] of [
+    [0, 32],
+    [477, 3],
+    [486, 12],
+    [508, 4],
+  ])
+    ctx.fillRect(0, y, 512, h);
+  const ellipse = (x, y, w, h, a, c) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, h, a, 0, 2 * Math.PI);
+    ctx.fill();
+  };
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < 16; j++) {
+      ctx.save();
+      ctx.translate(
+        14 + j * 32 + 5 * Math.sin(i * 2 + j * 5),
+        58 + i * 49 + 14 * Math.sin(j * 2 + i),
+      );
+      ctx.scale(0.28 + 0.029 * i, 0.53 + 0.068 * i);
+      ctx.rotate(Math.sin(4 * j + i) * 0.75);
+      for (let k = -1; k <= 1; k += 2)
+        ellipse(k * 7, 8, 2.2, 6, -k * 0.85, "#647863");
+      for (const [x, y, r, c] of [
+        [5, -8, 3, item.trim],
+        [-8, -3, 2.5, "#b74971"],
+        [0, 1, 4, "#fff5ed"],
+      ]) {
+        for (let k = 0; k < 5; k++) {
+          const a = 1.257 * k;
+          ellipse(x + r * Math.cos(a), y + r * Math.sin(a), r, r * 0.65, a, c);
+        }
+        ellipse(x, y, r * 0.52, r * 0.52, 0, "#daa34c");
+      }
+      ctx.restore();
+    }
+}
 function cloth(item, repeats, length) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext("2d"),
     img = ctx.createImageData(512, 512);
-  for (let y = 0; y < 512; y++)
-    for (let x = 0; x < 512; x++) {
-      const u = (repeats * x) / 512,
-        v = (length * y) / 512;
-      const edge =
-        y > 506 ||
-        (!item.nightie && (y < 14 || Math.abs(y - 475) < 2)) ||
-        (item.split && (x < 3 || x > 508));
-      const lace = !item.nightie && y > 475 && !edge;
-      const color = edge ? item.edge : item.main;
-      const a = edge ? 1 : weave(lace ? "Lace" : item.fabric, u, v);
-      const pixel = (y * 512 + x) * 4;
-      for (let c = 0; c < 3; c++) img.data[pixel + c] = color[c];
-      let density = 1;
-      if (item.nightie) {
-        // A double layer sweeps across the hip and thins toward the hem.
-        const bias = Math.sin((Math.PI * y) / 512) ** 2;
-        const seam = Math.min(1, y / 64);
-        density = edge ? 1 : (1 + 0.52 * bias) * seam;
+  if (item.sunday) {
+    canvas.width = 2048;
+    canvas.height = 1024;
+    sprigs(ctx, item);
+  } else {
+    for (let y = 0; y < 512; y++)
+      for (let x = 0; x < 512; x++) {
+        const u = (repeats * x) / 512,
+          v = (length * y) / 512;
+        const edge =
+          y > 506 ||
+          (!item.nightie && (y < 14 || Math.abs(y - 475) < 2)) ||
+          (item.split && (x < 3 || x > 508));
+        const lace = !item.nightie && y > 475 && !edge;
+        const color = edge ? item.edge : item.main;
+        const a = edge ? 1 : weave(lace ? "Lace" : item.fabric, u, v);
+        const pixel = (y * 512 + x) * 4;
+        for (let c = 0; c < 3; c++) img.data[pixel + c] = color[c];
+        let density = 1;
+        if (item.nightie) {
+          // A double layer sweeps across the hip and thins toward the hem.
+          const bias = Math.sin((Math.PI * y) / 512) ** 2;
+          const seam = Math.min(1, y / 64);
+          density = edge ? 1 : (1 + 0.52 * bias) * seam;
+        }
+        img.data[pixel + 3] = 255 * a * density;
       }
-      img.data[pixel + 3] = 255 * a * density;
-    }
-  ctx.putImageData(img, 0, 0);
+    ctx.putImageData(img, 0, 0);
+  }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.flipY = false;
@@ -41,11 +92,31 @@ function cloth(item, repeats, length) {
 // Enclose each horizontal slice with a convex support polygon. Ease the
 // envelope outward toward the hem so the fabric clears both thighs.
 export function drape(hero, settings) {
-  const item = dye(selection(settings, "slip"));
+  const sunday =
+    settings.layers?.dress === "sunday" &&
+    hero.params.top === "peplum_top" &&
+    (settings.layers.solo
+      ? settings.layers.solo === "dress"
+      : !settings.layers.hidedress);
+  const style = settings.layers?.styles?.sunday;
+  const item = dye(
+    sunday
+      ? {
+          sunday: true,
+          name: "Easter Sunday skirt",
+          color: style?.color ?? lilac,
+          trim: style?.trim ?? plum,
+          opacity: 1,
+          hem: 0.218,
+          folds: 16,
+          flare: 0.101,
+        }
+      : selection(settings, "slip"),
+  );
   if (
     !item ||
     item.opacity === 0 ||
-    hero.params.top !== "bikini_top" ||
+    (!sunday && hero.params.top !== "bikini_top") ||
     hero.params.bottom !== "bikini_bottom"
   )
     return;
@@ -60,7 +131,7 @@ export function drape(hero, settings) {
     new TextDecoder().decode(bytes.subarray(20, start - 8)),
   );
   const hip = json.nodes.find((n) => n.name === "Hips").translation[1] / H;
-  const top = hip + (item.nightie ? waist : 0.157),
+  const top = hip + (sunday ? 0.136 : item.nightie ? waist : 0.157),
     base = hip - 0.52 + item.hem;
   const normals = Array.from({ length: 36 }, (_, i) => [
     Math.sin((turn * i) / 36),
@@ -75,9 +146,10 @@ export function drape(hero, settings) {
   hero.scene.traverse((obj) => {
     if (
       !obj.isMesh ||
-      !/^(Skin|Bikini bottom|Bikini waist ties|Bikini top)$/.test(
-        obj.material.name,
-      )
+      (!(sunday && obj.material.name === "Peplum top") &&
+        !/^(Skin|Bikini bottom|Bikini waist ties|Bikini top)$/.test(
+          obj.material.name,
+        ))
     )
       return;
     const { position, skinIndex, skinWeight } = obj.geometry.attributes;
@@ -107,9 +179,23 @@ export function drape(hero, settings) {
   });
   for (let j = 0; j < normals.length; j++) {
     for (let i = rows - 1; i >= 0; i--)
-      support[i][j] = Math.max(support[i][j], support[i + 1][j] - 0.006);
+      support[i][j] = Math.max(
+        support[i][j],
+        support[i + 1][j] - (sunday ? 0.013 : 0.006),
+      );
     for (let i = 1; i <= rows; i++)
       support[i][j] = Math.max(support[i][j], support[i - 1][j] - 0.0014);
+  }
+  if (sunday) {
+    // Soften the peplum-to-skirt transition. The allowance below absorbs
+    // the small difference at convex peaks without flattening out the folds.
+    for (let pass = 0; pass < 4; pass++) {
+      const previous = support.map((row) => row.slice());
+      for (let i = 1; i < rows; i++)
+        for (let j = 0; j < normals.length; j++)
+          support[i][j] =
+            (previous[i - 1][j] + 2 * previous[i][j] + previous[i + 1][j]) / 4;
+    }
   }
   const pos = [],
     uv = [],
@@ -173,7 +259,7 @@ export function drape(hero, settings) {
     wide.setX(i, x + 0.47 * belowHip * Math.tanh(x / (0.079 * H)));
   }
   geo.morphAttributes.position = [wide];
-  if (item.nightie) {
+  if (item.nightie || sunday) {
     // Let the free hem travel forward and rise at the sides with the knees.
     // The waist stays anchored and the stance target remains independent.
     const squat = geo.attributes.position.clone();
@@ -214,11 +300,11 @@ export function drape(hero, settings) {
   const material = new T.MeshStandardMaterial({
     name: item.name,
     map: cloth(item, Math.round(perimeter / 0.064), ((top - base) * H) / 0.064),
-    transparent: true,
+    transparent: !sunday,
     opacity: item.opacity,
     side: T.DoubleSide,
     roughness: item.fabric === "Satin" ? 0.29 : 0.74,
-    depthWrite: false,
+    depthWrite: sunday,
   });
   const mesh = (hero.drape = new T.Mesh(geo, material));
   hero.scene.add(mesh);

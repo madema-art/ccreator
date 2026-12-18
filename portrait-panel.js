@@ -88,11 +88,13 @@ export function validPortrait(p, a) {
       k === "browColor" ? hex(v) : Object.hasOwn(fields, k) && unit(v),
     ) &&
     valid(a, (k, v) =>
-      k === "color" || k === "metal"
-        ? hex(v)
-        : Object.hasOwn(jewels, k)
-          ? typeof v === "string" && Object.hasOwn(jewels[k], v)
-          : Object.hasOwn(fit, k) && unit(v),
+      ["purse", "wedding", "manicure"].includes(k)
+        ? typeof v === "boolean"
+        : k === "purseColor" || k === "color" || k === "metal"
+          ? hex(v)
+          : Object.hasOwn(jewels, k)
+            ? typeof v === "string" && Object.hasOwn(jewels[k], v)
+            : Object.hasOwn(fit, k) && unit(v),
     )
   );
 }
@@ -163,6 +165,23 @@ export function portraitPanel(
 }
 export function jewelryFit({ section, button, control, el, change }, data) {
   const d = data.adornments;
+  const box = section("Hands & handbag", true);
+  const row = el(box, "div", null, "chips");
+  for (const [key, label] of [
+    ["manicure", "Match nails to lipstick"],
+    ["wedding", "Wedding band"],
+    ["purse", "Top-handle purse"],
+  ])
+    button(
+      row,
+      label,
+      () =>
+        change(() => {
+          d[key] = !d[key];
+        }),
+      !!d[key],
+    );
+  if (d.purse) control(box, d, "purseColor", "Purse color", "#68234f", true);
   for (const [slot, items] of Object.entries(jewels)) {
     const box = section(
       { frame: "Eyeglasses", ear: "Fitted earrings", chain: "Necklaces" }[slot],

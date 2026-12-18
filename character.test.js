@@ -248,7 +248,7 @@ test("legacy and v2 editable characters, malformed data and makeup recipes", () 
     unpack({ data: { weight: 0.77 }, title: "old" }, base).data.weight,
     0.77,
   );
-  assert.equal(Object.keys(makeup).length, 20);
+  assert.equal(Object.keys(makeup).length, 21);
   for (const name of Object.keys(makeup)) {
     const data = { ...base, surface: { paint: recipe(name), tone: "#112244" } };
     assert.deepEqual(unpack(preset(data, name), base).data, data);
@@ -4845,8 +4845,8 @@ test("maximum back deposits settle with gravity and keep smooth, ordered surface
       }
     }
 });
-test("six fitted styles leave saved dimensions untouched and support independent cup sizing", () => {
-  assert.equal(braStyles.length, 6);
+test("seven fitted styles leave saved dimensions untouched and support independent cup sizing", () => {
+  assert.equal(braStyles.length, 7);
   const base = {
     ...initial,
     breastSize: 0.84,
@@ -5667,4 +5667,78 @@ test("Live sequence drives the fitted rig and releases pose, accessories and mat
     assert.equal(hair.parent, hero.scene);
     assert(bones.every((b, i) => original[i].equals(b.quaternion)));
   }
+});
+
+import { sundayLook, plum, lilac } from "./sunday.js";
+test("Sunday separates keep character identity, restore the dress and round-trip as editable pieces", () => {
+  const base = {
+    ...initial,
+    weight: 1.58,
+    shoeStyle: {},
+    outfit: "office",
+    shoes: "sneakers",
+    makeup: 0,
+    layers: {},
+    accessories: [],
+    earrings: "none",
+    earringMetal: "silver",
+    adornments: { frame: "oval" },
+    surface: {},
+    portrait: { smile: 0.44 },
+  };
+  const d = structuredClone(base);
+  sundayLook(d);
+  assert.equal(d.weight, base.weight);
+  assert.deepEqual(d.portrait, base.portrait);
+  assert.equal(d.adornments.frame, "oval");
+  assert(d.adornments.manicure && d.adornments.purse && d.adornments.wedding);
+  assert.equal(d.surface.paint.name, "Sunday Best");
+  assert(chestSupport(d, buildParams(d, catalog)) > 0);
+  assert.equal(d.adornments.purseColor, plum);
+  assert.equal(heelStyle(d).color, plum);
+  assert.deepEqual(d.layers.lingerie, {
+    bra: "cone",
+    brief: "polyester",
+    hose: "whiteTights",
+  });
+  assert.equal(buildParams(d, catalog).garmentStyles.peplum_top.color, lilac);
+  d.layers.finishes = {
+    whiteTights: { gussetColor: "#f7f7fa", gussetOpacity: 0.87 },
+    cone: { color: "#e1c1a0", cup: 0.65 },
+  };
+  d.layers.hidedress = true;
+  assert.equal(buildParams(d, catalog).top, "bikini_top");
+  assert.equal(selection(d, "bra").color, "#e1c1a0");
+  delete d.layers.hidedress;
+  wear(d, ["supportive", "whiteTights", "polyester"]);
+  assert.equal(buildParams(d, catalog).top, "peplum_top");
+  assert.equal(selection(d, "bra").id, "supportive");
+  assert.equal(selection(d, "hose").id, "whiteTights");
+  assert.deepEqual(unpack(preset(d, "Easter"), base).data, d);
+  d.adornments.purseColor = "oops";
+  assert.throws(() => unpack(preset(d, "Invalid"), base));
+});
+test("Stiletto boots share the heel editor and can be swapped for pumps", () => {
+  const d = {
+    ...initial,
+    shoes: "heels",
+    layers: {},
+    shoeStyle: {
+      heels: {
+        type: 1,
+        boot: true,
+        height: 10,
+        color: "#241925",
+        pattern: "patent",
+      },
+    },
+  };
+  assert(existsSync("public/thumbs/int-boot.webp"));
+  assert.equal(unpack(preset(d, "Boots"), d).data.shoeStyle.heels.boot, true);
+  assert.equal(heelStyle(d).height, 10);
+  d.layers.hideShoes = true;
+  assert.equal(heelStyle(d), undefined);
+  equip(d, "shoes", "heels");
+  assert(!d.shoeStyle.heels.boot);
+  assert.equal(heelStyle(d).color, "#241925");
 });

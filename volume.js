@@ -1,3 +1,4 @@
+import { bustAnchor } from "./foundation.js";
 import { BufferAttribute } from "three";
 import { portraitField, toothShow } from "./portrait.js";
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
@@ -91,6 +92,28 @@ export function addVolume(hero, weight, settings = {}) {
         (buffer.byteOffset || 0) +
         (accessor.byteOffset || 0),
       accessor.count,
+    );
+  }
+  // Use the same pre-deformation landmark as the concentric stitched panels.
+  let apex;
+  if (support && selection(settings, "bra")?.id === "cone") {
+    const a = json.accessors[attrs.TEXCOORD_0],
+      b = json.bufferViews[a.bufferView];
+    const uv = new Float32Array(
+      bytes.buffer,
+      bytes.byteOffset + bin + (b.byteOffset || 0) + (a.byteOffset || 0),
+      2 * a.count,
+    );
+    apex = bustAnchor(
+      indices(
+        json.meshes[0].primitives.find(
+          (p) => json.materials[p.material].name === "Skin",
+        ),
+      ),
+      pos,
+      uv,
+      h,
+      hipHeight,
     );
   }
   // Keep the shoe and ankle fixed. Ease into knee flexion, counterbalance
@@ -204,6 +227,11 @@ export function addVolume(hero, weight, settings = {}) {
         Math.max(0, 1 - ((t - 0.715) / 0.12) ** 2) ** 2 *
         (1 - (side / 0.13) ** 4) ** 2 *
         (1 - Math.exp(-(((v - 0.01) / 0.043) ** 2)));
+      if (apex) {
+        const distance = Math.hypot(side - apex[0], t - hipHeight - apex[1]);
+        const taper = Math.max(0, 1 - distance / 0.047);
+        out[2] += h * 0.022 * taper * taper * Math.min(1, (v - 0.01) / 0.035);
+      }
       const center = bell(side / (0.016 + 0.009 * (1 - support)));
       const gather = footprint * support * (0.13 + fullness * 0.87);
       // Lower-cup support moves the volume upward and inward. The

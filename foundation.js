@@ -25,7 +25,7 @@ export function braPattern(item, [x, y], size = 0.5) {
     low = item.id === "balconette",
     plunge = item.id === "pushUp",
     bare = item.id === "strapless",
-    full = item.id === "supportive";
+    full = item.id === "supportive" || item.id === "cone";
   const ease = 0.78 + 0.44 * (item.cup ?? 0.5);
   const width = (0.041 + 0.017 * Math.min(1, size)) * ease;
   const depth = (0.036 + 0.019 * Math.min(1, size)) * ease;
@@ -80,6 +80,15 @@ export function braPattern(item, [x, y], size = 0.5) {
         b + 0.94 * arc,
         cap - b,
       );
+      if (item.id === "cone" && border >= 0) {
+        const radius = Math.hypot(a, b);
+        if (
+          radius < 0.94 &&
+          (Math.abs(radius * 7 - Math.round(radius * 7)) < 0.083 ||
+            Math.abs(b) < 0.018)
+        )
+          return 2;
+      }
       if (border >= 0) return border < 0.058 && !tape && !belt ? 2 : 1;
     }
     if (belt) return string || t - bottom < 0.003 || top - t < 0.002 ? 2 : 1;

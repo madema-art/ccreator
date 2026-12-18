@@ -23,6 +23,17 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 - Open **Gallery** to see saved characters. Save named copies in this browser, download an editable `.forma.json` file or import one to continue working. The current draft autosaves locally. **Restore** returns to the single previous character saved by New or opening another draft. Save a file before clearing browser storage or moving to another device or site.
 - **Export GLB** downloads the current rigged model and its visible materials once generation finishes. Keep the Forma file for editing. GLB import and animation clips are outside the current editor.
 
+## Easter Sunday
+
+Open **Clothing → Looks → Featured → Easter Sunday** to wear the full outfit. **Ctrl+K** also finds it. Applying the look replaces clothing, jewelry and makeup in one undoable edit. It leaves the face, hair, body and glasses alone.
+
+- Use **Clothing → Wardrobe** to hide, solo, edit or remove individual pieces. For just the floral dress choose **Dresses → Easter Sunday dress**. The sash and hem ribbons share a color control.
+- Under **Clothing → Lingerie**, choose **Bras → Classic cone cup**, **Briefs → Classic polyester panties** or **Stockings → White tights**. The bra has white and beige options. Hide the dress to see the foundations.
+- **Sunday Best** makeup pairs a berry lip with plum shadow, liner and blush. **Accessories → Hands & handbag** has linked nail polish, a left-hand wedding band and a top-handle purse. Pearl drops, a pearl necklace and a ladies’ gold watch are separate choices farther down.
+- The outfit comes with matching plum 9 cm heels. **Clothing → Shoes → Thigh-high stiletto boots** adds a separate patent pair with adjustable color, finish and height.
+
+The skirt and purse follow the rig. They can intersect the body in deep bends or fast gestures. Save a Forma file to keep the layers editable. GLB exports the visible look in the normal bind pose.
+
 ## Smile and idle animation
 
 In **Face → Mouth → Smile & lips**, choose **Upper teeth smile** to set smile, lip separation and tooth visibility together. Adjust **Upper teeth show** and **Lower teeth show** independently. Open the lips enough to see the effect. The lower row follows the jaw and its travel is limited near the upper row. Older files keep their existing bite. The smile carries through to GLB.

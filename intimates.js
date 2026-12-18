@@ -21,6 +21,7 @@ export const shades = {
 export const textiles = [
   "Lace",
   "Nylon",
+  "Polyester",
   "Chiffon",
   "Satin",
   "Fishnet",
@@ -54,12 +55,21 @@ export const pastieShapes = ["round", "heart", "star", "flower"];
 export const braStyles = [
   "pushUp",
   "supportive",
+  "cone",
   "strapless",
   "tieBra",
   "balconette",
   "pasties",
 ];
 group("bra", [
+  [
+    "cone",
+    "Classic cone cup",
+    "Satin",
+    "Ivory",
+    1,
+    { color: "#fffdf8", trim: "#d6c9bd", lift: 0.64 },
+  ],
   ["pushUp", "Push-up", "Satin", "Garnet", 1, { lift: 1 }],
   ["supportive", "Supportive", "Rib knit", "Ivory", 1, { lift: 0.36 }],
   ["strapless", "Strapless", "Satin", "Iris", 1, { lift: 0.26 }],
@@ -128,6 +138,22 @@ group("bra", [
   ],
 ]);
 group("brief", [
+  [
+    "polyester",
+    "Classic polyester panties",
+    "Polyester",
+    "Ivory",
+    1,
+    {
+      color: "#fffdf8",
+      trim: "#e6d9ce",
+      rise: 0.113,
+      leg: 0.46,
+      back: 0.2,
+      panel: true,
+      band: 0.008,
+    },
+  ],
   [
     "openBrief",
     "Crotchless panties",
@@ -256,6 +282,20 @@ group("brief", [
   ],
 ]);
 group("hose", [
+  [
+    "whiteTights",
+    "White tights",
+    "Nylon",
+    "Ivory",
+    0.96,
+    {
+      color: "#fffdfa",
+      gussetColor: "#fffdfa",
+      gussetOpacity: 1,
+      pantyhose: true,
+      full: true,
+    },
+  ],
   [
     "vintage",
     "Vintage pantyhose",
@@ -474,6 +514,16 @@ export function wear(data, ids, replace = false) {
     delete l["hide" + slot];
     if (slot === "bra") delete l.hidetop;
     if (slot === "brief") delete l.hidebottom;
+    // Swap foundations without taking off the dress or the other pieces.
+    if (
+      !replace &&
+      ["bra", "brief", "hose"].includes(slot) &&
+      ((l.dress && !l.hidedress) || id === "whiteTights")
+    ) {
+      chosen[slot] = id;
+      delete chosen.body;
+      continue;
+    }
     if (pieces[id].pantyhose) {
       // Adding hosiery under a visible nightie must work in either order.
       // A standalone pair still starts with no other base layers.
@@ -544,10 +594,15 @@ export function liquidSuit(data, params) {
 // The suit uses a built-in support layer so no second cup mesh can
 // intersect its surface. Catalogue bras feed the same fit and motion scale.
 export function chestSupport(data, params) {
+  const underDress =
+    params?.top === "peplum_top" &&
+    data.layers?.dress === "sunday" &&
+    !data.layers.hidedress &&
+    !data.layers.solo;
   if (
     data.layers?.topless ||
     data.outfit === "no_clothing" ||
-    (params && params.top !== "bikini_top")
+    (params && params.top !== "bikini_top" && !underDress)
   )
     return 0;
   const suit = liquidSuit(data, params);

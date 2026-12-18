@@ -514,6 +514,8 @@ export async function bake(hero) {
     if (primitive)
       Object.assign(primitive, exportGeometry(mesh.geometry, json, append));
   }
+  for (const mesh of hero.extras ?? [])
+    await exportAccessory(mesh, json, append);
   if (hero.cups) await exportAccessory(hero.cups, json, append);
   if (hero.brief && hero.brief.material.opacity > 0)
     await exportAccessory(hero.brief, json, append);

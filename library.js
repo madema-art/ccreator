@@ -154,6 +154,7 @@ export function unpack(file, base) {
         (style.color != null && !hex(style.color)) ||
         (style.pattern != null &&
           !["nappa", "patent", "leather"].includes(style.pattern)) ||
+        (style.boot != null && typeof style.boot !== "boolean") ||
         (style.type != null &&
           (!Number.isInteger(style.type) || !heels[style.type])) ||
         (style.height != null &&
@@ -181,7 +182,7 @@ export function unpack(file, base) {
         if (
           !(key === "color" ||
           key === "trim" ||
-          (id === "vintage" && key === "gussetColor")
+          (pieces[id].pantyhose && key === "gussetColor")
             ? hex(v)
             : id === "liquid" && Object.hasOwn(suitChoices, key)
               ? suitChoices[key].includes(v)
@@ -191,7 +192,7 @@ export function unpack(file, base) {
                   ? textiles.includes(v)
                   : (["opacity", "support"].includes(key) ||
                       (pieces[id].fittedCup && key === "cup") ||
-                      (id === "vintage" && key === "gussetOpacity") ||
+                      (pieces[id].pantyhose && key === "gussetOpacity") ||
                       (id === "liquid" &&
                         ["shine", "tension"].includes(key))) &&
                     Number.isFinite(v) &&

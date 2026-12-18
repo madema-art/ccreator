@@ -1,8 +1,11 @@
+import { lilac, plum } from "./sunday.js";
 import { pieces as lingerie } from "./intimates.js";
 import { pieces, jewels } from "./garments.js";
 import { outfitParts, looks, noClothing } from "./wardrobe.js";
 const pretty = (id) =>
-  id.replaceAll("_", " ").replace(/^./, (l) => l.toUpperCase());
+  id === "sunday"
+    ? "Easter Sunday dress"
+    : id.replaceAll("_", " ").replace(/^./, (l) => l.toUpperCase());
 const fabrics = [
   "solid",
   "linen",
@@ -68,11 +71,21 @@ export function wardrobePanel(ui, data, gallery, edit) {
     const row = el(root, "article", null, "worn"),
       image = el(row, "img");
     const piece = lingerie[id];
-    image.src =
-      "/thumbs/" + (piece ? "int-" : slots[slot] ? "part-" : "") + id + ".webp";
+    const boot =
+      slot === "Shoes" && id === "heels" && data.shoeStyle.heels?.boot;
+    image.src = boot
+      ? "/thumbs/int-boot.webp"
+      : "/thumbs/" +
+        (piece ? "int-" : slots[slot] ? "part-" : "") +
+        id +
+        ".webp";
     image.alt = "";
     const info = el(row, "div");
-    el(info, "b", piece?.name ?? pretty(id));
+    el(
+      info,
+      "b",
+      boot ? "Thigh-high stiletto boots" : (piece?.name ?? pretty(id)),
+    );
     const buttons = el(info, "div");
     const hidden = l.solo ? l.solo !== slot : l["hide" + slot];
     button(buttons, hidden ? "Show" : "Hide", () =>
@@ -115,7 +128,16 @@ export function wardrobePanel(ui, data, gallery, edit) {
     if (chosen && !covered(slot)) {
       const styles = (l.styles ??= {});
       const style = (styles[chosen] ??= {});
-      control(box, style, "color", "Garment color", "#51424b", true);
+      control(
+        box,
+        style,
+        "color",
+        "Garment color",
+        chosen === "sunday" ? lilac : "#51424b",
+        true,
+      );
+      if (chosen === "sunday")
+        control(box, style, "trim", "Sash and ribbon", plum, true);
       const line = el(box, "label", "Fabric"),
         select = el(line, "select");
       select.add(new Option("Original", ""));
@@ -163,7 +185,7 @@ export function jewelryPanel({ root, el, button, section, change }, data) {
     for (const id of items)
       button(
         grid,
-        pretty(id),
+        id === "watch_gold" ? "Ladies’ gold watch" : pretty(id),
         () =>
           change(() => {
             if (key === "earrings") delete data.adornments.ear;
@@ -185,7 +207,7 @@ export function jewelryPanel({ root, el, button, section, change }, data) {
       const on = data.accessories.includes(id);
       button(
         grid,
-        pretty(id),
+        id === "watch_gold" ? "Ladies’ gold watch" : pretty(id),
         () =>
           change(() => {
             data.accessories = on

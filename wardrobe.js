@@ -1,3 +1,4 @@
+import { lilac } from "./sunday.js";
 import { startCut } from "./pixie-cuts.js";
 import { fitIntimates } from "./intimates.js";
 export const looks = {
@@ -49,6 +50,12 @@ export function dress(p) {
     p.bottom = !gown && bottom && showing("bottom") ? bottom : "bikini_bottom";
     p.jacket = jacket && showing("jacket") ? jacket : "none";
     p.garmentStyles = layers.styles || {};
+    if (gown && dress === "sunday") {
+      p.top = "peplum_top";
+      const { color = lilac, pattern = "solid" } = layers.styles?.sunday ?? {};
+      p.garmentStyles = { ...p.garmentStyles, peplum_top: { color, pattern } };
+      delete p.garmentStyles.sunday;
+    }
   }
   fitIntimates(p, wardrobe);
   // The fitted bottom already occupies the underwear slot.
@@ -65,6 +72,8 @@ export function equip(data, slot, id) {
     if (id === noClothing) data.shoes = "none";
   }
   if (slot === "shoes") {
+    if (id === "heels" && data.shoeStyle?.heels)
+      delete data.shoeStyle.heels.boot;
     delete data.layers.hideShoes;
     delete data.layers.solo;
   }

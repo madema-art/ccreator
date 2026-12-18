@@ -15,7 +15,7 @@ export const pieces = {
     "long_tunic",
     "bikini_top",
   ],
-  dress: ["cocktail_dress", "ankara_gown", "wedding_gown"],
+  dress: ["sunday", "cocktail_dress", "ankara_gown", "wedding_gown"],
   bottom: [
     "fitted_mini_skirt",
     "pencil_skirt_midi",

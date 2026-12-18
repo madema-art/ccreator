@@ -259,6 +259,7 @@ export function skinPanel(ui, data) {
 const collections = {
   Soft: ["Everyday", "Clean Girl", "Soft Glam", "Coquette", "1990s Supermodel"],
   Glam: [
+    "Sunday Best",
     "Bombshell",
     "Full Glam",
     "Old Hollywood",

@@ -116,6 +116,9 @@ export function toolIndex() {
         }[tab],
       );
       if (tab === "Lingerie") {
+        add("Classic cone cup", "bras", "bullet bra white beige");
+        add("White tights", "stockings", "pantyhose hosiery");
+        add("Classic polyester panties", "briefs", "underwear");
         add("Bras", "bras", "push up supportive strapless string balconette");
         add("Cup size", "bras", "bra size coverage");
         add("Pasties", "bras", "shape size");
@@ -141,6 +144,10 @@ export function toolIndex() {
           ? [
               ...Object.values(jewelFields).flatMap(Object.values),
               ...Object.values(jewels).flatMap(Object.values),
+              "Match nails to lipstick",
+              "Wedding band",
+              "Top-handle purse",
+              "Ladies’ gold watch",
               "Decorative temples",
               "Frame color",
               "Metal color",
@@ -225,6 +232,7 @@ export function toolIndex() {
             ...Object.values(cosmetics).flatMap((o) => Object.keys(o)),
           ],
           Outfit: [
+            "Easter Sunday",
             "Liquid Gloss bodysuit",
             "Vintage pantyhose",
             "Bare Minimum",
@@ -232,7 +240,7 @@ export function toolIndex() {
             "No clothing",
             "Restore outfit",
           ],
-          Shoes: ["Barefoot"],
+          Shoes: ["Barefoot", "Thigh-high stiletto boots"],
           Breasts: [
             "Focus chest",
             "Areolas",

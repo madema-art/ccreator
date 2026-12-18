@@ -1,3 +1,4 @@
+import { finishingTouches, polish } from "./finishing.js";
 import { livingPanel } from "./living-panel.js";
 import { fullyDressed, livingMaterials } from "./living-materials.js";
 import { studyLook, studyTools } from "./study.js";
@@ -346,6 +347,7 @@ function finishSkin(model, settings) {
   model.atlas.nipples?.update(settings.surface.areola);
   model.updateCups?.();
   paintSurface(model, settings);
+  polish(model, settings);
   model.surfaceKey = key;
 }
 // The study is a temporary render. Build exports from the actual character,
@@ -368,6 +370,7 @@ async function buildModel(settings, inStudy = false, stale = () => false) {
     delete model.atlas.refit;
     if (settings.outfit !== noClothing) drape(model, settings);
     dressPortrait(model, settings);
+    finishingTouches(model, settings);
     styleHair(model, settings);
     model.pose = stanceRig(model);
     model.pose(settings.stance);
@@ -651,6 +654,7 @@ $("#random").onclick = () =>
 const navigate = setupTools(openTab, refresh.focus);
 let mode, areaTool;
 function openTab(k, action) {
+  if (action === "stockings") return editPiece("hose", openTab);
   if (action === "bras" || action === "briefs")
     return editPiece(action === "bras" ? "bra" : "brief", openTab);
   areaTool = null;
@@ -1031,11 +1035,11 @@ function panel() {
           change(() => restoreOutfit(data, previous)),
         );
     }
-    stylizationPanel(kit, data);
     kit.el(aside, "h3", "Featured");
     featuredLooks(kit, data, (...args) => {
       if (!hero?.studioPose) refresh.focus(...args);
     });
+    stylizationPanel(kit, data);
   }
   if (tab === "Breasts" && data.outfit !== noClothing) {
     const row = kit.el(aside, "div", null, "baseActions");
@@ -1518,7 +1522,9 @@ function pickFeature(hit) {
     d = hero.height - point.y;
   let key = "Face";
   const material = hit.object.material.name;
-  if (hero.finery?.includes(hit.object)) return "Jewelry";
+  if (material === "Thigh-high stiletto boots") return "Shoes";
+  if (hero.extras?.includes(hit.object) || hero.finery?.includes(hit.object))
+    return "Jewelry";
 
   if (hit.object === hero.cups) return "Breasts";
   if (hit.object === hero.brief) return "Pelvis";

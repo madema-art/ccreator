@@ -76,6 +76,7 @@ export const cosmetics = {
 };
 export const looks = {
   "No Makeup": [],
+  "Sunday Best": ["a31844", "6c4173", "d9566c", 98, 80, 92, 74, 87, 53, 11],
   "The Escort": ["a40c34", "633d32", "c06054", 100, 72, 89, 46, 100, 76, 8],
   "The Stripper": [
     "e00969",
@@ -129,6 +130,15 @@ export function recipe(name) {
     Foundation: 0.35,
     "Lip liner": l / 200,
     ...{
+      "Sunday Best": {
+        Foundation: 0.75,
+        Powder: 0.58,
+        Pencil: 0.78,
+        "Lip liner": 0.85,
+        "Lip linerColor": "#681735",
+        Mascara: 0.97,
+        Concealer: 0.63,
+      },
       "The Escort": {
         "Lip liner": 0.82,
         "Lip linerColor": "#570e25",
