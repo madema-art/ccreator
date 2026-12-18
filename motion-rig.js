@@ -33,20 +33,22 @@ function leg(root, side) {
   return {
     // If a wide stance has already used most of the leg's reach, lower
     // the pelvis just enough to keep the far foot on its mark.
-    correction(offset, lift) {
-      const dx = a.x + offset.x - c.x,
-        dz = a.z + offset.z - c.z;
+    correction(offset, lift, step) {
+      const start = step ? position(hip) : a.clone().add(offset);
+      const end = step ? c.clone().add(step) : c;
+      const dx = start.x - end.x,
+        dz = start.z - end.z;
       return (
-        a.y +
-        offset.y -
-        c.y -
+        start.y -
+        end.y -
         lift -
         Math.sqrt(Math.max(0, (l1 + l2) ** 2 - dx * dx - dz * dz))
       );
     },
-    solve(lift, turnout) {
+    solve(lift, turnout, step, tilt) {
       const start = position(hip),
         end = c.clone();
+      if (step) end.add(step);
       end.y += lift;
       const dir = end.clone().sub(start),
         d = Math.min(l1 + l2, dir.length());
@@ -63,7 +65,7 @@ function leg(root, side) {
       toe.x += (side === "Left" ? 1 : -1) * turnout;
       const direction = pole
         .clone()
-        .lerp(toe.normalize(), amount * amount * (3 - 2 * amount));
+        .lerp(toe.normalize(), step ? 1 : amount * amount * (3 - 2 * amount));
       const mid = start
         .clone()
         .addScaledVector(dir, along)
@@ -80,7 +82,14 @@ function leg(root, side) {
         );
       aim(hip, upper, mid.clone().sub(start), base[0]);
       aim(knee, lower, end.sub(mid), base[1]);
-      setWorldRotation(foot, base[2]);
+      setWorldRotation(
+        foot,
+        tilt
+          ? new Quaternion()
+              .setFromAxisAngle(new Vector3(1, 0, 0), tilt)
+              .multiply(base[2])
+          : base[2],
+      );
     },
     reset() {
       [hip, knee, foot].forEach((bone, i) => bone.quaternion.copy(rest[i]));
@@ -189,6 +198,24 @@ export function motionRig(hero, pole = false) {
               new Quaternion().slerp(aim, pose.down).multiply(segment.rest),
             );
           };
+          if (pose.steps) {
+            const swing = -sign * 0.31 * pose.swing;
+            point(
+              arm,
+              upper,
+              sign * (0.17 + 0.36 * pose.clearance),
+              -1,
+              swing - 0.13,
+            );
+            point(
+              arm.forearm,
+              lower,
+              sign * (0.018 + 0.12 * pose.clearance),
+              -1,
+              swing + 0.19,
+            );
+            return;
+          }
           // Reach forward for balance, leaving the elbows soft and clear
           // of the knees even at the bottom of the squat.
           point(
@@ -204,21 +231,27 @@ export function motionRig(hero, pole = false) {
       return arm;
     });
   return {
-    apply({ root: offset, air, offsets, pose }) {
+    apply({ root: offset, air, offsets, pose, stride }) {
       root.position.copy(origin).add(offset);
+      if (stride) torso(stride);
       root.position.y -= Math.max(
         0,
-        ...legs.map((limb) => limb.correction(offset, air)),
+        ...legs.map((limb, i) =>
+          limb.correction(offset, air, stride?.steps[i]),
+        ),
       );
       if (pose) torso(pose);
       if (lap !== undefined)
         hero.drape.morphTargetInfluences[lap] = pose
           ? pose.down * pose.depth
           : 0;
-      for (const limb of legs) limb.solve(air, pose?.turnout ?? 0);
+      legs.forEach((limb, i) =>
+        limb.solve(air, pose?.turnout ?? 0, stride?.steps[i], stride?.tilt[i]),
+      );
       const drop = (air - offset.y) / hero.height;
       arms.forEach(({ bone, rest, balance }, i) => {
-        if (pose && balance) return balance(pose, i ? -1 : 1);
+        if ((pose || stride) && balance)
+          return balance(pose ?? stride, i ? -1 : 1);
         const swing = ((offset.x + offsets[5].x) * 1.35) / hero.height;
         const raise =
           (drop * 2.3 + (offsets[5].y / hero.height) * 3) * (i ? -1 : 1);

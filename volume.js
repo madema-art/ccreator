@@ -1,5 +1,5 @@
 import { BufferAttribute } from "three";
-import { portraitField } from "./portrait.js";
+import { portraitField, toothShow } from "./portrait.js";
 // Ara's mesh uses one shared, metre-scale position stream for body and garments.
 // Apply the same smooth displacement to both and keep the original rig and UVs.
 import { deformation, refitRig } from "./tissue.js";
@@ -391,6 +391,31 @@ export function addVolume(hero, weight, settings = {}) {
     }
   }
   warp(pos, norm, bounds, null, packedRecovery);
+  const show = toothShow(settings.portrait);
+  // Match triangle corners across the packed GLB and the live primitive.
+  // The jaw target identifies the lower row even when mouth height changes.
+  if (show.upper || show.lower) {
+    const part = json.meshes[0].primitives.find(
+      (p) => json.materials[p.material]?.name === "Teeth",
+    );
+    if (part)
+      hero.scene.traverse((o) => {
+        if (o.material?.name !== "Teeth") return;
+        const g = o.geometry,
+          jaw = g.morphAttributes.position?.[o.morphTargetDictionary?.jawOpen];
+        if (!jaw) return;
+        const packed = indices(part),
+          live = g.index.array;
+        const visited = new Set();
+        for (let j = 0; j < packed.length; j++) {
+          const i = packed[j];
+          if (visited.has(i)) continue;
+          visited.add(i);
+          pos[3 * i + 1] +=
+            jaw.getY(live[j]) < -0.003 ? show.lower : show.upper;
+        }
+      });
+  }
   const seen = new Map();
   hero.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -413,6 +438,16 @@ export function addVolume(hero, weight, settings = {}) {
       ) {
         release = recovery(position.array);
         warp(position.array, normal.array, null, o, release);
+        if (o.material?.name === "Teeth" && (show.upper || show.lower)) {
+          const jaw =
+            o.geometry.morphAttributes.position?.[
+              o.morphTargetDictionary?.jawOpen
+            ];
+          if (jaw)
+            for (const i of new Set(o.geometry.index.array))
+              position.array[3 * i + 1] +=
+                jaw.getY(i) < -0.003 ? show.lower : show.upper;
+        }
       }
     }
     seen.set(position, release);

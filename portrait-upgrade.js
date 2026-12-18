@@ -1,3 +1,4 @@
+import { upperSmile } from "./portrait.js";
 import { roundPortrait } from "./round-profile.js";
 
 // Identify only the requested legacy portrait locally. No file, name,
@@ -113,6 +114,77 @@ export async function upgradePortrait(storage, validate) {
     if (raw === null) storage.removeItem("formaLibrary");
     else storage.setItem("formaLibrary", raw);
     throw e;
+  }
+  return true;
+}
+
+// Only apply to the exact requested save. A newer draft, even one with
+// the same title, should keep its edits. Retain the pre-edit Gallery copy.
+export async function upgradeSmile(storage, validate) {
+  const marker = "forma-upper-smile-v1";
+  if (storage.getItem(marker)) return false;
+  const raw = storage.getItem("formaLibrary"),
+    current = storage.getItem("forma");
+  const items = JSON.parse(raw || "[]"),
+    draft = JSON.parse(current);
+  if (!Array.isArray(items)) return false;
+  async function exact(file) {
+    if (file?.data?.portrait?.upperTeeth != null || !file?.data?.portrait)
+      return false;
+    const bytes = new TextEncoder().encode(canonical([file.title, file.data]));
+    const hash = await crypto.subtle.digest("SHA-256", bytes);
+    return (
+      Array.from(new Uint8Array(hash), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join("") ===
+      "cff7ef867352d3c439df952025bd74cc5d4fae4336e9a6397f74280d871cdac7"
+    );
+  }
+  const active = await exact(draft);
+  let saved;
+  for (const f of items)
+    if (await exact(f)) {
+      saved = f;
+      break;
+    }
+  if (!saved && !active) return false;
+  const src = active ? draft : saved;
+  validate(src);
+  const original = backupEntry(src);
+  original.title = src.title.slice(0, 18) + " · Before smile";
+  function update(f) {
+    const copy = structuredClone(f);
+    Object.assign(copy.data.portrait, upperSmile);
+    validate(copy);
+    return copy;
+  }
+  if (
+    raw !== storage.getItem("formaLibrary") ||
+    current !== storage.getItem("forma")
+  )
+    return false;
+  const list = [
+    original,
+    ...items.map((f) =>
+      f === saved ? { ...update(f), saved: Date.now() } : f,
+    ),
+  ];
+  storage.setItem("formaLibrary", JSON.stringify(list));
+  try {
+    if (active) storage.setItem("forma", JSON.stringify(update(draft)));
+    storage.setItem(
+      marker,
+      JSON.stringify({
+        backup: original.id,
+        title: src.title,
+        id: active ? draft.galleryId : saved.id,
+      }),
+    );
+  } catch (error) {
+    if (active) storage.setItem("forma", current);
+    if (raw == null) storage.removeItem("formaLibrary");
+    else storage.setItem("formaLibrary", raw);
+    throw error;
   }
   return true;
 }

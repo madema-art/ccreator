@@ -23,6 +23,20 @@ New visitors start in a 19-step guide. Choose a frame, then a build, proportions
 - Open **Gallery** to see saved characters. Save named copies in this browser, download an editable `.forma.json` file or import one to continue working. The current draft autosaves locally. **Restore** returns to the single previous character saved by New or opening another draft. Save a file before clearing browser storage or moving to another device or site.
 - **Export GLB** downloads the current rigged model and its visible materials once generation finishes. Keep the Forma file for editing. GLB import and animation clips are outside the current editor.
 
+## Smile and idle animation
+
+In **Face → Mouth → Smile & lips**, choose **Upper teeth smile** to set smile, lip separation and tooth visibility together. Adjust **Upper teeth show** and **Lower teeth show** independently. Open the lips enough to see the effect. The lower row follows the jaw and its travel is limited near the upper row. Older files keep their existing bite. The smile carries through to GLB.
+
+**Poses → Idle animation** adds blinks, small changes in gaze and expression, breathing and weight shifts in the editor, poses, Motion and Disco. Switch it off to inspect a still frame. The preference stays in this browser and defaults to off for reduced motion. Idle movement is preview-only.
+
+## Optional private GitHub backup
+
+Install the current Windows launcher once for the desktop backup service. Studio auto-updates do not replace the launcher. Install [GitHub CLI](https://cli.github.com/) and run `gh auth login` for github.com, then restart FORMA. Open the desired character and select **Gallery → GitHub backup**. Verify the account in the confirmation. The launcher can create a private `forma-saves` repository under your own account if needed. The Gallery and local autosave work offline without this connection.
+
+The first backup writes the linked character to `latest.forma.json` on the default branch. Subsequent explicit **Save** clicks for that Gallery entry update it. Other characters, automatic drafts, images and music stay local. Previous versions remain in Git history. A changed remote version blocks an overwrite. Review the remote copy before reconnecting. **Gallery → Disconnect backup** stops future uploads. Give the GitHub integration access to this private repository if you want it to read those files.
+
+For character work, check the owner's private `forma-saves` default branch and latest commit for `latest.forma.json` before using any older files. Verify its title and keep private character data out of the public app and releases.
+
 ## Light the studio
 
 Open **Lighting** (the sun beside the backdrop colors). Start with **Studio**, **Soft**, **Golden hour**, **Dramatic** or **Neon**. Set color and intensity separately for **Main**, **Fill**, **Rim** and **Room**. Room illuminates the whole scene. Main and Rim also offer shadow strength when the material supports shadows.
@@ -47,7 +61,7 @@ Load a character, choose **Disco** on the studio canvas and select **Choose musi
 
 Use **Choose file** to play a single track, including when the drive is disconnected. Browsers without folder access open the single-file picker directly. MP3 and WAV are good choices. Playback and analysis stay in your browser. Closing the scene releases the track and restores the editor camera, pose and lights.
 
-- **Auto mix** plays all 24 pole moves, changing every 16 beats. **Floor mix** cycles the four studio moves every eight beats. Select an individual move to loop it. Opening Disco from an active Motion preview starts with that move and uses your current physics settings.
+- **Auto mix** plays all five studio moves and 24 pole moves, changing every 16 beats. **Floor mix** cycles the studio moves every eight beats. **Pole mix** keeps the 24-move pole routine. Select an individual move to loop it. Opening Disco from an active Motion preview starts with that move and uses your current physics settings.
 - **BPM** estimates a fixed tempo from the first 90 seconds. For irregular rhythms, tempo changes or a missed beat, type a tempo or use **Tap** in time with the song. Files above 90 MiB use manual tempo. Lighting follows the beat and, when analysis succeeds, the music’s energy.
 - Drag to orbit, scroll to zoom and double-click to frame the performer. Pause or seek on the player. With the stage focused, press **Space** to pause or resume and **F** to toggle fullscreen. Move the pointer or tap to bring back the controls. Select **Exit** to return to the editor.
 
@@ -56,6 +70,8 @@ The scene is for live playback. It does not include music or choreography in cha
 ## Preview movement
 
 Choose **Motion** at the lower left of the studio to start a looping bounce. Try **Sway** to see lateral movement or **Hop** to watch the landing. Orbit or zoom while it plays. Pause to inspect a pose and set **Strength** to zero to compare it with the underlying movement. **Rewind** returns to the start and pauses.
+
+**Motion → Studio → Runway walk** plays an in-place two-step loop with alternating foot lift, hip sway, shoulder counter-rotation and arm swing. In Disco each step follows one beat. The five **Animated poses** are also available individually in Disco, outside of Auto mix.
 
 Choose **Deep twerk** for an eight-beat dance at 112 BPM. The preview starts at a rear three-quarter angle and temporarily widens narrow stances. Drag to orbit. Adjust **Squat depth** and use **Adjust by region → Backside** to isolate the effect. Lower **Playback speed** to inspect the faster pulses.
 

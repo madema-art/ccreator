@@ -1187,6 +1187,8 @@ body.guided #top .tracker {
   gap: 4px;
 }
 #motions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 4px;
   background: #0f1418;
   border-radius: 12px;
@@ -1196,12 +1198,13 @@ body.guided #top .tracker {
   flex: 1;
 }
 #motionPanel #motions button {
+  grid-column: span 2;
   padding: 10px 3px;
   white-space: nowrap;
   font-size: 12px;
 }
-#motions button:last-child {
-  flex: 1.45;
+#motionPanel #motions button:nth-last-child(-n+2) {
+  grid-column: span 3;
 }
 #danceControls {
   padding: 20px 0 16px;

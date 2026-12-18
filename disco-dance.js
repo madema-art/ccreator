@@ -1,7 +1,8 @@
 import { MathUtils, Vector3 } from "three";
+import { poses, poseModel } from "./studio-poses.js";
 import { clips } from "./pole-moves.js";
 import { motionRig } from "./motion-rig.js";
-import { simulation } from "./motion-physics.js";
+import { simulation, walkPeriod } from "./motion-physics.js";
 import { motionSurface } from "./motion-surface.js";
 import { poleStage } from "./pole-rig.js";
 
@@ -32,20 +33,46 @@ export const routine = [
   "Arabesque",
   "Side lunge",
 ];
-export const floorMoves = ["Sway", "Bounce", "Hop", "Deep twerk"];
+export const floorMoves = [
+  "Runway walk",
+  "Sway",
+  "Bounce",
+  "Hop",
+  "Deep twerk",
+];
+// Keep connected climbs, holds and inversions together.
+export const autoMoves = [
+  floorMoves[0],
+  floorMoves[1],
+  ...routine.slice(0, 5),
+  ...floorMoves.slice(2),
+  ...routine.slice(5),
+];
+export const poseMoves = poses.filter((p) => p.apply).map((p) => p.title);
 export function danceFrame(choice, beats) {
+  if (poseMoves.includes(choice)) {
+    const seconds = Math.max(0, beats) / 1.48;
+    return { name: choice, seconds, phase: (beats % 4) / 4 };
+  }
   const floor = choice === "Floor mix";
-  const mix = floor ? floorMoves : routine;
+  const mix = floor ? floorMoves : choice === "Pole mix" ? routine : autoMoves;
   const change = floor ? 8 : 16;
   const count = Math.max(0, beats);
-  const mixed = floor || choice === "Auto mix";
+  const mixed = floor || choice === "Auto mix" || choice === "Pole mix";
   const index = Math.floor(count / change);
   const name = mixed ? mix[index % mix.length] : choice;
   const clip = clips[name];
   const period =
     clip?.duration ??
-    { Sway: 2.45, Bounce: 2.18, Hop: 1.95, "Deep twerk": 480 / 112 }[name];
-  const cycle = clip || name === "Deep twerk" ? 8 : 4;
+    {
+      "Runway walk": walkPeriod,
+      Sway: 2.45,
+      Bounce: 2.18,
+      Hop: 1.95,
+      "Deep twerk": 480 / 112,
+    }[name];
+  const cycle =
+    name === "Runway walk" ? 2 : clip || name === "Deep twerk" ? 8 : 4;
   const phase = (count % cycle) / cycle;
   const elapsed = mixed ? count % change : count;
   return { name, phase, seconds: (elapsed * period) / cycle };
@@ -53,7 +80,7 @@ export function danceFrame(choice, beats) {
 
 export function dancer(hero, data, options) {
   const root = hero.scene;
-  let undoBlend;
+  let undoBlend, posed;
   let rig,
     surface,
     removePole,
@@ -66,18 +93,31 @@ export function dancer(hero, data, options) {
     if (o.isBone) joints.push(o);
   });
   function reset() {
+    posed?.reset();
+    posed = null;
     rig?.reset();
+    rig = null;
     removePole?.();
     removePole = null;
   }
   function change(name) {
     reset();
+    const pose = poses.find((p) => p.apply && p.title === name);
+    if (pose) {
+      surface?.dispose();
+      surface = null;
+      posed = poseModel(hero, pose, data);
+      mode = name;
+      last = 0;
+      return;
+    }
     const pole = !!clips[name];
-    const stance = pole
-      ? 0
-      : name === "Deep twerk"
-        ? Math.max(0.42, data.stance ?? 0)
-        : (data.stance ?? 0);
+    const stance =
+      pole || name === "Runway walk"
+        ? 0
+        : name === "Deep twerk"
+          ? Math.max(0.42, data.stance ?? 0)
+          : (data.stance ?? 0);
     hero.pose(stance);
     rig = motionRig(hero, pole);
     if (pole) removePole = poleStage(hero);
@@ -105,7 +145,9 @@ export function dancer(hero, data, options) {
       if (!blend) transition = null;
       const { name, seconds, phase } = frame;
       if (mode !== name) {
-        transition = mode &&
+        transition = !posed &&
+          !poseMoves.includes(name) &&
+          mode &&
           blend && {
             start: beat,
             origin: root.position.clone(),
@@ -118,11 +160,26 @@ export function dancer(hero, data, options) {
       // Use the track clock, including seeks and dropped frames. Limit the
       // physics warm-up to one cycle when resuming after a long interruption.
       const delta = seconds - last;
+      if (posed) {
+        const loop = 4 / 1.48;
+        const seek = delta < 0 || delta > 0.6;
+        posed.animate(
+          seek ? 0 : delta,
+          100,
+          options.strength,
+          seek ? Math.min(seconds, loop + (seconds % loop)) : undefined,
+        );
+        last = seconds;
+        return;
+      }
       if (delta < 0 || delta > 0.6) {
         if (clips[name]) active.seek(phase);
         else {
           change(name);
-          const span = danceFrame(name, name === "Deep twerk" ? 8 : 4).seconds;
+          const span = danceFrame(
+            name,
+            name === "Deep twerk" ? 8 : name === "Runway walk" ? 2 : 4,
+          ).seconds;
           active.advance(
             seconds > 2 * span ? span + (seconds % span) : seconds,
           );

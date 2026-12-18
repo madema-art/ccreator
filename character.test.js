@@ -3142,7 +3142,7 @@ test("New contour controls displace the intended landmarks and leave the eyeball
 });
 
 import { analyzeSong } from "./disco-track.js";
-import { danceFrame, routine, floorMoves } from "./disco-dance.js";
+import { danceFrame, routine, floorMoves, autoMoves } from "./disco-dance.js";
 
 test("Disco detects tempo and beat offset without assuming 120 BPM", () => {
   const rate = 11000;
@@ -3167,8 +3167,10 @@ test("Disco detects tempo and beat offset without assuming 120 BPM", () => {
 test("Dance mixes cover the entire library, repeat and seek by song beat", async () => {
   const { clips } = await import("./pole-moves.js");
   assert.deepEqual([...routine].sort(), Object.keys(clips).sort());
+  assert.deepEqual([...autoMoves].sort(), [...floorMoves, ...routine].sort());
   for (const [choice, moves, count] of [
-    ["Auto mix", routine, 16],
+    ["Auto mix", autoMoves, 16],
+    ["Pole mix", routine, 16],
     ["Floor mix", floorMoves, 8],
   ]) {
     for (const [i, name] of moves.entries()) {
@@ -4856,4 +4858,106 @@ test("whole-look adjustments preserve custom pigment settings and round-trip wit
     ),
     warm,
   );
+});
+
+import { lifeFrame, withLife } from "./life.js";
+import { toothShow, upperSmile } from "./portrait.js";
+import { poseMoves } from "./disco-dance.js";
+
+test("Smile controls keep legacy tooth placement and control each row", () => {
+  assert.deepEqual(toothShow({ smile: 0.6, partLips: 0.3 }), {
+    upper: 0,
+    lower: 0,
+  });
+  assert(validPortrait(upperSmile));
+  assert(!validPortrait({ lowerTeeth: 2 }));
+  const { upper, lower } = toothShow(upperSmile);
+  assert(upper < -0.004 && lower < upper);
+  assert.equal(toothShow({ ...upperSmile, lowerTeeth: 0.2 }).upper, upper);
+  assert.equal(toothShow({ ...upperSmile, upperTeeth: 0.4 }).lower, lower);
+});
+test("Idle breath and blink are temporary, with fixed head and extremities", () => {
+  const hero = poleTestHero(1);
+  const scene = hero.scene,
+    head = scene.getObjectByName("Head"),
+    eye = new Bone();
+  eye.name = "LeftEye";
+  head.add(eye);
+  head.morphTargetDictionary = { eyeBlinkLeft: 0, mouthSmile: 1 };
+  head.morphTargetInfluences = [0.1, 0.6];
+  const position = (name) =>
+    scene.getObjectByName(name).getWorldPosition(new Vector3());
+  const fixed = ["Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot"];
+  const before = fixed.map(position),
+    chest = position("Spine2");
+  assert.equal(lifeFrame(1.73).blink, 1);
+  assert.equal(lifeFrame(1.94).blink, 0);
+  assert.throws(
+    () =>
+      withLife(hero, 1.74, () => {
+        assert.equal(head.morphTargetInfluences[0], 1);
+        assert(head.morphTargetInfluences[1] > 0.6);
+        assert(eye.quaternion.w < 1);
+        assert(chest.distanceTo(position("Spine2")) > 0.001);
+        fixed.forEach((n, i) =>
+          assert(before[i].distanceTo(position(n)) < 1e-8),
+        );
+        throw Error("draw failed");
+      }),
+    /draw failed/,
+  );
+  assert.equal(eye.quaternion.w, 1);
+  assert.deepEqual(head.morphTargetInfluences, [0.1, 0.6]);
+  assert(chest.distanceTo(position("Spine2")) < 1e-8);
+});
+test("Runway walk alternates feet, loops on two beats and resets after Disco", () => {
+  for (const size of [0.75, 1.7]) {
+    const { hero, bones } = fittedHero(size);
+    const walk = simulation(
+      { height: hero.height, weight: size },
+      motionDefaults,
+      "Runway walk",
+    );
+    const rig = motionRig(hero),
+      start = walk.root.clone();
+    const feet = ["LeftFoot", "RightFoot"].map((k) =>
+      hero.scene.getObjectByName(k),
+    );
+    const pos = (b) => b.getWorldPosition(new Vector3());
+    const rest = feet.map(pos);
+    for (const phase of [0.25, 0.75, 1]) {
+      walk.seek(phase);
+      rig.apply(walk);
+      feet.forEach((foot, i) =>
+        assert(
+          pos(foot).distanceTo(rest[i].clone().add(walk.stride.steps[i])) <
+            1e-6,
+        ),
+      );
+      if (phase !== 1)
+        assert(
+          walk.stride.steps[phase === 0.25 ? 1 : 0].y > 0.04 * hero.height,
+        );
+    }
+    assert(walk.root.distanceTo(start) < 1e-7);
+    assert.equal(danceFrame("Runway walk", 2).phase, 0);
+    rig.reset();
+    const dance = dancer(hero, { weight: size, stance: 0 }, motionDefaults);
+    for (const name of [
+      "Runway walk",
+      ...poseMoves,
+      "Body wave",
+      "Runway walk",
+    ]) {
+      for (const beat of [0, 0.2, 10]) {
+        dance.pose(danceFrame(name, beat), beat, true);
+        assert(bones.every((b) => Number.isFinite(pos(b).length())));
+        withLife(hero, beat, () =>
+          assert(bones.every((b) => Number.isFinite(pos(b).length()))),
+        );
+      }
+    }
+    dance.dispose();
+    assert(bones.every((b) => b.quaternion.w === 1));
+  }
 });

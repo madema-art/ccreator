@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"fmt"
 	"log"
+	"os/exec"
 )
 
 //go:embed studio.zip
@@ -20,3 +21,5 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
+func hideWindow(cmd *exec.Cmd) {}

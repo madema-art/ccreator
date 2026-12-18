@@ -1,3 +1,4 @@
+import { upperSmile } from "./portrait.js";
 export const portraitFields = {
   Face: {
     featureHeight: "Facial feature height",
@@ -33,6 +34,8 @@ export const portraitFields = {
     corners: "Corner lift",
     lipTaper: "Lip taper",
     lipPad: "Lower lip cushion",
+    upperTeeth: "Upper teeth show",
+    lowerTeeth: "Lower teeth show",
     smile: "Smile",
     partLips: "Lip separation",
   },
@@ -113,11 +116,16 @@ export function portraitPanel(
   const box = section(
     {
       Face: "Expression & silhouette",
+      Mouth: "Smile & lips",
       Skin: "Facial tissue",
       Brows: "Individual brow hairs",
     }[tab] ?? "Soft contours",
-    tab === "Brows" || tab === "Face",
+    tab === "Brows" || tab === "Face" || tab === "Mouth",
   );
+  if (tab === "Mouth")
+    button(box, "Upper teeth smile", () =>
+      change(() => Object.assign(d, upperSmile)),
+    );
   if (tab === "Brows") {
     button(
       box,
@@ -139,6 +147,8 @@ export function portraitPanel(
       title,
       {
         featureHeight: 0.5,
+        upperTeeth: 0.35,
+        lowerTeeth: 0.65,
         cheekLift: 0.5,
         elasticity: 0.5,
         arch: 0.5,

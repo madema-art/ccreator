@@ -1,3 +1,4 @@
+import { withLife } from "./life.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -21,10 +22,48 @@ export function viewport({
   orbit.minDistance = 0.22;
   orbit.maxDistance = 10;
   let dancing = false;
+  const idle = document.querySelector("#idleLife");
+  idle.checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  try {
+    const pref = localStorage.getItem("formaIdleLife");
+    if (pref !== null) idle.checked = pref === "on";
+  } catch {}
+  let last = 0,
+    tick;
+  const draw = () => renderer.render(scene, camera);
   const render = () => {
+    last = performance.now();
     lights.view(camera);
-    renderer.render(scene, camera);
+    const hero = current();
+    if (idle.checked && hero) withLife(hero, last / 1000, draw);
+    else draw();
   };
+  // Active playback already renders each frame. Only wake a still preview.
+  function loop(now) {
+    if (!idle.checked || document.hidden) return;
+    if (
+      current() &&
+      now - last >= 1000 / 30 - 1 &&
+      !document.querySelector(
+        '#poses.playing, #playMotion[data-playing="true"], .onStage #playDance[aria-label="Pause"]',
+      )
+    )
+      render();
+    tick = requestAnimationFrame(loop);
+  }
+  function schedule() {
+    cancelAnimationFrame(tick);
+    if (idle.checked && !document.hidden) tick = requestAnimationFrame(loop);
+  }
+  idle.onchange = () => {
+    try {
+      localStorage.setItem("formaIdleLife", idle.checked ? "on" : "off");
+    } catch {}
+    schedule();
+    render();
+  };
+  document.addEventListener("visibilitychange", schedule);
+  schedule();
   orbit.addEventListener("change", render);
   function resize() {
     const { clientWidth: w, clientHeight: h } = stage;

@@ -126,11 +126,12 @@ export function motionPanel({ poses, current, data, refresh, renderer }) {
     const hero = current();
     const dance = mode === "Deep twerk";
     const clip = clips[mode];
-    const stance = clip
-      ? 0
-      : dance
-        ? Math.max(0.42, originalStance)
-        : originalStance;
+    const stance =
+      clip || mode === "Runway walk"
+        ? 0
+        : dance
+          ? Math.max(0.42, originalStance)
+          : originalStance;
     // Recapture the planted ankle targets when the preview widens the stance.
     // No edits to the underlying character or exported rig.
     rig?.reset();

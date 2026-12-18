@@ -1,3 +1,4 @@
+import { idleMorphs } from "./life.js";
 import {
   pelvicContact,
   supportWeights,
@@ -460,12 +461,11 @@ export function refinePelvis(hero, settings, source) {
   geo.setIndex(index);
   // Added vertices are below the head. Carry active expression deltas
   // across the topology change and leave the new vertices at rest.
-  if (
-    settings.portrait &&
-    Object.keys(settings.portrait).length &&
-    original.morphAttributes.position
-  ) {
-    const active = mesh.morphTargetInfluences.flatMap((v, i) => (v ? [i] : []));
+  if (original.morphAttributes.position && mesh.morphTargetInfluences) {
+    const idle = idleMorphs.map((k) => mesh.morphTargetDictionary[k]);
+    const active = mesh.morphTargetInfluences.flatMap((v, i) =>
+      v || idle.includes(i) ? [i] : [],
+    );
     geo.morphTargetsRelative = original.morphTargetsRelative;
     if (active.length)
       for (const [k, targets] of Object.entries(original.morphAttributes)) {

@@ -33,12 +33,27 @@ export function headMesh(hero) {
   });
   return mesh;
 }
+export const upperSmile = {
+  smile: 0.63,
+  partLips: 0.33,
+  upperTeeth: 0.9,
+  lowerTeeth: 0,
+};
+
+// Keep the tooth rows rigid. The jaw morph still drives the bite. Offset
+// each row relative to the lip line only when the mouth is in use.
+export function toothShow(d = {}) {
+  const amount = Math.min(1, (d.smile ?? 0) + (d.partLips ?? 0));
+  const upper = amount * (0.35 - (d.upperTeeth ?? 0.35)) * 0.009;
+  const lower = amount * ((d.lowerTeeth ?? 0.65) - 0.65) * 0.0135;
+  return { upper, lower: Math.min(lower, upper + (d.partLips ?? 0) * 0.005) };
+}
 export function smileWeights(d) {
   const s = d.smile ?? 0;
   return {
     mouthSmile: s,
     jawOpen: (d.partLips ?? 0) * 0.52,
-    mouthUpperUp: s * 0.23,
+    mouthUpperUp: s * (0.23 + 0.38 * ((d.upperTeeth ?? 0.35) - 0.35)),
     eyeSquintLeft: s * 0.075,
     eyeSquintRight: s * 0.075,
     eyeBlinkLeft: 0,

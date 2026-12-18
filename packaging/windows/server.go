@@ -35,6 +35,11 @@ var types = map[string]string{
 }
 
 func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Host == address && r.URL.Path == "/_forma/backup" {
+		w.Header().Set("Cache-Control", "no-store")
+		serveBackup(w, r)
+		return
+	}
 	if r.Host != address || (r.Method != "GET" && r.Method != "HEAD") {
 		http.Error(w, "Local FORMA requests only", 403)
 		return

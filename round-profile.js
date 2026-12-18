@@ -1,3 +1,4 @@
+import { upperSmile } from "./portrait.js";
 import { startCut } from "./pixie-cuts.js";
 // This public preset contains only head styling. No saved character or photo.
 export function roundPortrait(data) {
@@ -62,8 +63,7 @@ export function roundPortrait(data) {
     breadth: 0.51,
     cheekPad: 0.42,
     lowerCheek: 0.39,
-    smile: 0.65,
-    partLips: 0.42,
+    ...upperSmile,
     cheekLift: 0.78,
     fold: 0.49,
     softness: 0.72,

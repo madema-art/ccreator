@@ -4,7 +4,11 @@ import { portraitPanel, jewelryFit, resetPortrait } from "./portrait-panel.js";
 import { dressPortrait } from "./finery.js";
 import { isLayered, startCut } from "./pixie-cuts.js";
 import { fittingPreviews } from "./portrait-preview.js";
-import { upgradePortrait, backupEntry } from "./portrait-upgrade.js";
+import {
+  upgradeSmile,
+  upgradePortrait,
+  backupEntry,
+} from "./portrait-upgrade.js";
 import { roundPortrait } from "./round-profile.js";
 import { cutPanel } from "./cut.js";
 import { fineHairPanel, fineFields } from "./mesh-hair.js";
@@ -479,6 +483,7 @@ function sync() {
 }
 try {
   await upgradePortrait(localStorage, (file) => unpack(file, base));
+  await upgradeSmile(localStorage, (file) => unpack(file, base));
 } catch (e) {
   console.warn("Left existing portrait unchanged", e);
 }

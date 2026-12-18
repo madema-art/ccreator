@@ -1,7 +1,7 @@
 import { musicLibrary } from "./music-library.js";
 import { clips, collections } from "./pole-moves.js";
 import { discoRoom } from "./disco-room.js";
-import { dancer, danceFrame, floorMoves } from "./disco-dance.js";
+import { dancer, danceFrame, floorMoves, poseMoves } from "./disco-dance.js";
 import { readRhythm } from "./disco-track.js";
 
 const stamp = (s) =>
@@ -28,8 +28,9 @@ export function disco({
     status = $("songStatus"),
     power = $("clubPower");
   for (const [label, list] of Object.entries({
-    Routines: ["Auto mix", "Floor mix"],
+    Routines: ["Auto mix", "Floor mix", "Pole mix"],
     Studio: floorMoves,
+    "Animated poses": poseMoves,
     ...collections,
   })) {
     const group = document.createElement("optgroup");
@@ -82,7 +83,10 @@ export function disco({
       clips[move.name]?.group === "Holds";
     const weight = blend ? 1 - Math.exp(-delta * 3.5) : 1;
     show.x += ((flag ? 0.4 : 0) - show.x) * weight;
-    show.y += ((elevated ? 0.6 : 0.49) - show.y) * weight;
+    const center =
+      { "Knees up": 0.27, "All fours": 0.28 }[move.name] ??
+      (elevated ? 0.6 : 0.49);
+    show.y += (center - show.y) * weight;
     refresh.followDance(show.x, show.y);
     const level =
       analysis?.levels[Math.floor(time * analysis.rate)] ??

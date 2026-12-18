@@ -1,3 +1,4 @@
+import { privateBackup } from "./private-backup.js";
 import { validPortrait } from "./portrait-panel.js";
 import { validGroom } from "./grooming.js";
 import { defaults as areolaDefaults } from "./areola.js";
@@ -249,6 +250,7 @@ export function library({ read, open, portrait, untouched, initialId }) {
     <input type="file" hidden accept=".json">
     <div class="galleryContent"><div class="creationGrid"></div></div>
     <div class="galleryBottom"><div><b data-count></b><small>Saved in this browser</small></div>
+      <button data-backup>GitHub backup</button>
       <button data-copy title="Save a separate copy of the current character"><i data-gallery-icon="copy-plus"></i>Save copy</button>
       <button data-download title="Download the current character"><i data-gallery-icon="download"></i>Download</button>
     </div><p role="status"></p>`;
@@ -269,6 +271,21 @@ export function library({ read, open, portrait, untouched, initialId }) {
     toast.hidden = false;
     toastTimer = setTimeout(() => (toast.hidden = true), 3500);
   }
+  const backup = find("[data-backup]");
+  const cloud = privateBackup(backup, message, (file) => {
+    const marker = JSON.parse(
+      localStorage.getItem("forma-upper-smile-v1") || "null",
+    );
+    if (!marker?.backup || marker.title !== file.title || marker.id !== id)
+      return;
+    const entry = store.list().find((e) => e.id === marker.backup);
+    if (entry) return preset(entry.data, marker.title);
+  });
+  backup.onclick = () => {
+    if (!id && !save(false, true)) return;
+    if (!id) return message("Save a character first.");
+    cloud.toggle(read(), id);
+  };
   function save(copy = false, automatic = false) {
     if (automatic && !id && (untouched() || removed === JSON.stringify(read())))
       return true;
@@ -286,6 +303,7 @@ export function library({ read, open, portrait, untouched, initialId }) {
         id = entry.id;
         localStorage.forma = JSON.stringify({ ...file, galleryId: id });
       }
+      if (!copy && !automatic) cloud.save(file, id);
       if (!automatic) message(copy ? "Copy saved" : "Saved to Gallery");
       return true;
     } catch {
@@ -413,6 +431,7 @@ export function library({ read, open, portrait, untouched, initialId }) {
     }
   }
   function show() {
+    cloud.refresh();
     status.textContent = "";
     search.value = "";
     dialog.showModal();

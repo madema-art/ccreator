@@ -173,6 +173,41 @@ export function drive(mode, time, height, stance, root) {
   return air;
 }
 
+// One left and one right step. The supporting foot sweeps back while
+// the other clears the floor. Keep travel centered for the studio camera.
+export const walkPeriod = 1.2;
+function runway(time, height, stride, root) {
+  const angle = (time * 2 * Math.PI) / walkPeriod;
+  const load = Math.sin(angle),
+    reach = Math.cos(angle);
+  const lift = Math.cos(2 * angle);
+  const width = stride.clearance;
+  stride.pitch = -0.034 + 0.018 * lift;
+  stride.lean = -0.024 + 0.014 * lift;
+  stride.yaw = -0.183 * reach;
+  stride.roll = -0.104 * load;
+  stride.swing = Math.cos(angle - 0.24);
+  root
+    .set(
+      (0.031 + 0.006 * width) * load,
+      -0.023 - 0.009 * lift,
+      0.006 * Math.sin(angle * 2),
+    )
+    .multiplyScalar(height);
+  stride.steps.forEach((foot, i) => {
+    const sign = i ? -1 : 1;
+    const flight = Math.max(0, -sign * load) ** 2;
+    foot
+      .set(
+        sign * (-0.032 + 0.037 * width + 0.012 * flight),
+        0.045 * flight,
+        sign * reach * (0.119 - 0.017 * width),
+      )
+      .multiplyScalar(height);
+    stride.tilt[i] = flight * (0.16 - 0.19 * sign * reach);
+  });
+}
+
 export function simulation(data, options, mode) {
   const { height, weight = 0.5, muscle = 0.5, stance = 0 } = data;
   const mass = MathUtils.clamp(weight / 1.8, 0, 1);
@@ -227,7 +262,20 @@ export function simulation(data, options, mode) {
       output: new Vector3(),
     };
   });
-  const driver = typeof mode === "function" ? mode : null;
+  const stride =
+    mode === "Runway walk"
+      ? {
+          steps: [new Vector3(), new Vector3()],
+          tilt: [0, 0],
+          clearance: MathUtils.smoothstep(weight, 0.68, 1.72),
+          down: 1,
+        }
+      : null;
+  const driver = stride
+    ? (time, target) => runway(time, height, stride, target)
+    : typeof mode === "function"
+      ? mode
+      : null;
   const clip = driver ? null : clips[mode];
   const build = MathUtils.smoothstep(weight, 0.72, 1.8);
   const yAxis = new Vector3(0, 1, 0);
@@ -251,6 +299,7 @@ export function simulation(data, options, mode) {
     air = 0;
   return {
     root,
+    stride,
     pose,
     split,
     apron,
@@ -261,13 +310,17 @@ export function simulation(data, options, mode) {
       return tick * step;
     },
     get phase() {
-      return clip ? ((tick * step) / clip.duration) % 1 : 0;
+      return clip || stride
+        ? ((tick * step) / (clip?.duration ?? walkPeriod)) % 1
+        : 0;
     },
     seek(fraction) {
       if (!clip && !driver) return;
       // Integrate a short pre-roll, so the paused secondary motion at a
       // frame is independent of the direction of the previous seek.
-      const target = Math.round((fraction * (clip?.duration ?? 1)) / step);
+      const target = Math.round(
+        (fraction * (clip?.duration ?? (stride ? walkPeriod : 1))) / step,
+      );
       // A pose starts at rest, so an early edit must not add motion
       // from the part of a loop before playback started.
       const steps = driver ? Math.min(target, 360) : 120;

@@ -126,3 +126,5 @@ func main() {
 		os.Exit(1)
 	}
 }
+
+func hideWindow(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true} }
