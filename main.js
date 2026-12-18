@@ -271,6 +271,9 @@ const club = disco({
   lighting,
 });
 livingPanel({
+  poses,
+  motion,
+  data,
   refresh,
   current: () => hero,
   lighting,
@@ -380,6 +383,7 @@ async function buildModel(settings, inStudy = false, stale = () => false) {
   }
 }
 async function update() {
+  refresh.stopShow?.();
   revision++;
   if (busy) return;
   busy = true;

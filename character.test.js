@@ -5504,7 +5504,7 @@ test("Live rig restores expression, eye, head and accessories after an interrupt
     () =>
       withLife(
         hero,
-        0.01,
+        1.55,
         () => {
           assert.equal(salon.parent, head);
           assert(head.morphTargetInfluences[0] > 0.1);
@@ -5559,4 +5559,112 @@ test("Detailed skin and the portrait kit require complete clothing and the regul
   for (const top of [undefined, "bikini_top", "none"])
     assert(!fullyDressed({ params: { ...params, top } }));
   assert(!fullyDressed({ params: { ...params, bottom: "bikini_bottom" } }));
+});
+
+import { actFrame, routines, stageShow } from "./routine.js";
+import { speechKeys, phonemes, syllables } from "./speech.js";
+
+test("Smile passes through closed lips, leads with eyes, opens and fully releases authored weights", () => {
+  const hero = poleTestHero(1),
+    head = hero.scene.getObjectByName("Head");
+  const keys = ["mouthSmile", "mouthUpperUp", "jawOpen", "eyeSquintRight"];
+  const base = [0.61, 0.23, 0.31, 0.05];
+  head.morphTargetDictionary = Object.fromEntries(keys.map((k, i) => [k, i]));
+  head.morphTargetInfluences = base.slice();
+  const s = {
+    ...livingDefaults({ expression: "Smile", intensity: 100, speech: "Off" }),
+    animate: true,
+  };
+  function read(cueTime) {
+    const sample = withLife(hero, 2, () => head.morphTargetInfluences.slice(), {
+      ...s,
+      cueTime,
+    });
+    assert.deepEqual(head.morphTargetInfluences, base);
+    return sample;
+  }
+  assert.deepEqual(read(0), base);
+  assert.deepEqual(read(0.36).slice(0, 3), [0, 0, 0]);
+  assert(read(0.36)[3] > base[3]);
+  assert(read(0.63)[0] > 0 && read(0.63)[2] === 0);
+  assert(read(1.55)[2] > 0.16);
+  assert.deepEqual(read(3.5), base);
+  assert.deepEqual(read(600), base);
+});
+test("Held vowels and consonants use independent native targets, with bounded crossfades and silence", () => {
+  for (const [speech, id] of Object.entries(phonemes)) {
+    const s = {
+      ...livingDefaults({ speech, expression: "Smile", articulation: 100 }),
+      animate: true,
+    };
+    const f = performanceFrame(s, 1.5, lifeFrame(1.5), lifeFrame(1.484));
+    assert.equal(f.values["viseme_" + id], 1);
+    assert.equal(f.values.mouthSmile, 0);
+    assert.equal(f.blend.jawOpen, 1);
+  }
+  for (let phrase = 0; phrase < 4; phrase++) {
+    for (let i = -10; i <= 300; i++) {
+      const blend = syllables(i / 100, phrase);
+      assert(Object.keys(blend).every((k) => speechKeys.includes(k)));
+      const sum = Object.values(blend).reduce((a, b) => a + b, 0);
+      assert(sum >= 0 && sum <= 1);
+      if (i <= 0 || i >= 225) assert.equal(sum, 0);
+    }
+  }
+});
+test("Live phrases share a rest stance, walk plants one foot and the mixed performance includes all acts", () => {
+  const s = livingDefaults({ personality: "Friendly + flirty" });
+  const feet = [new Vector3(0.07, 0, 0), new Vector3(-0.07, 0, 0)];
+  const names = new Set();
+  for (let i = 0; i < 9; i++) {
+    const frame = actFrame(i * 6, s, true, feet);
+    names.add(frame.name);
+    assert(
+      frame.root.length() < 1e-6 && frame.steps.every((p) => p.length() < 1e-6),
+    );
+    assert.equal(frame.turn, 0);
+  }
+  assert.deepEqual(names, new Set(routines.slice(1)));
+  s.routine = "Fabric caress";
+  assert.equal(actFrame(1, s, false, feet).name, "Hands on hips");
+  s.routine = "Sway walk";
+  let last = actFrame(0, s, true, feet);
+  for (let i = 1; i <= 600; i++) {
+    const frame = actFrame(i / 100, s, true, feet);
+    assert(
+      frame.steps.some(
+        (p, j) => p.y === 0 && p.distanceTo(last.steps[j]) < 1e-4,
+      ),
+    );
+    assert(frame.root.distanceTo(last.root) < 0.005);
+    last = frame;
+  }
+});
+test("Live sequence drives the fitted rig and releases pose, accessories and material patches on stop", () => {
+  for (const size of [0.7, 1.62]) {
+    const { hero, bones, body } = fittedHero(size);
+    hero.liveDressed = true;
+    const hair = (hero.salon = new Mesh());
+    hero.scene.add(hair);
+    const original = bones.map((b) => b.quaternion.clone()),
+      patch = body.material.onBeforeCompile;
+    const s = livingDefaults({ personality: "Friendly + flirty" });
+    const show = stageShow(hero, { weight: size }, s);
+    let turned = false;
+    for (let i = 0; i < 540; i++) {
+      const cue = show.advance(0.1);
+      if (
+        cue.name === "Turn & shake" &&
+        Math.abs(hero.scene.quaternion.y) > 0.99
+      )
+        turned = true;
+      assert(bones.every((b) => b.matrixWorld.elements.every(Number.isFinite)));
+    }
+    assert(turned);
+    show.reset();
+    assert.equal(hero.liveMotion, undefined);
+    assert.equal(body.material.onBeforeCompile, patch);
+    assert.equal(hair.parent, hero.scene);
+    assert(bones.every((b, i) => original[i].equals(b.quaternion)));
+  }
 });

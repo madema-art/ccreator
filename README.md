@@ -41,7 +41,17 @@ Choose **Living** beside **Lighting** above the viewport. On small screens use t
 | Cinematic | Studio plus depth-based focus blur and optional frame blending for motion trails |
 | Pencil Study | Open from Lab to inspect the shape in graphite. Exit to return to the outfit. |
 
-**Presence** has eight personality profiles, eight expression choices including Rest, independent facial controls, camera attention and eye settings. Turn on **Idle animation** to see the glances, staggered blinks, breathing, head movement and changes after exertion. The toggle is shared with Poses. It defaults off for reduced motion. Expression choices affect preview, including during playback. Disco keeps its own stage, camera and musical timing.
+### Go Live
+
+Under **Living → Presence**, choose **Friendly + flirty** with **Auto mix** and **Rest**, then press **Go Live**. The full-body preview temporarily takes over from the pose or motion editor. **Stop live** restores the previous view and selected pose. Closing Living, opening another playback tool or rebuilding the character stops the routine too.
+
+- **Friendly** starts with a greeting and conversation. **Seductress** opens with hands on hips and a swaying walk. **Friendly + flirty** combines both and cycles through all nine routines, including Latin sway, Disco step, Body roll and Turn & shake. Choose a single routine to repeat it. **Fabric caress** is a chest gesture over a complete outfit like Tank & shorts. It switches to hands on hips with other outfits.
+- **Movement controls** lets you set the pace, hip sway and gesture size. Steps and wrist targets use the current rig. Hand contact, foot pivots and clothing response are approximate. Extreme builds may clip.
+- **Idle animation** keeps breathing, glances, blinks and small expressions in your chosen pose. Its preference is shared with Poses and defaults off for reduced motion. Explicitly starting Go Live works even when idle is off.
+- **Rest** lets the personality choose expressions during animation. Pick **Smile** to watch the lips close, cheeks lift and jaw open before the face settles back. Click it again to replay. Choose **Hold** to inspect a peak. Fine controls adjust lip rounding, stretch, lift, pressure, jaw, brows and eyes. Disable idle and choose Rest for the saved expression with no automatic cues.
+- **Speech & mouth shapes** offers occasional speech, conversation, Off and 14 held mouth positions. Choose **O** to inspect rounded lips. Articulation controls strength. Speech speed changes the timing of silent phrases. There is no audio generation or microphone sync.
+
+Living preferences are shared locally across characters. Playback leaves character settings and GLB exports unchanged. Disco keeps its own choreography and music timing.
 
 **Surface** controls the skin finish, hair highlights and secondary movement, garment finish and soft tissue. A regular full outfit enables the added skin detail and textile treatments. Select a fabric to preview the weave, lighting and small movements on supported separate garments. Ease offsets the garment surface. Salon hair with strand coordinates supports root shadow and tip sway. The clothing and hair geometry in a save remain unchanged.
 

@@ -3,6 +3,9 @@ import { rooms } from "./optics.js";
 import { cyclesKit } from "./render-kit.js";
 
 export function livingPanel({
+  poses,
+  motion,
+  data,
   refresh,
   current,
   lighting,
@@ -29,7 +32,42 @@ export function livingPanel({
     if (selected != null) b.setAttribute("aria-pressed", selected);
     return b;
   }
-  let page = "Presence";
+  let page = "Presence",
+    restore;
+  function begin() {
+    if (!current() || $("#motion").disabled || restore) return;
+    motion.close();
+    restore = refresh.bookmark();
+    poses.suspend();
+    refresh.live.begin(current(), data);
+    show();
+    refresh.focus("body");
+    refresh.schedule();
+  }
+  function stop() {
+    if (!restore) return;
+    const camera = restore;
+    restore = null;
+    refresh.live.end();
+    poses.resume();
+    camera();
+    refresh.schedule();
+    if (!panel.hidden) show();
+  }
+  refresh.stopShow = stop;
+  for (const id of [
+    "save",
+    "export",
+    "poses",
+    "motion",
+    "playPose",
+    "disco",
+    "library",
+    "new",
+  ])
+    $("#" + id)?.addEventListener("click", stop, true);
+  $("#modelView").addEventListener("dblclick", stop, true);
+
   const heading = create(panel, "div", null, "liveHeading");
   create(heading, "h1", "Living");
   const fps = create(heading, "span", "Ready");
@@ -45,6 +83,7 @@ export function livingPanel({
   const footer = create(panel, "div", null, "liveFoot");
   create(footer, "span", "Local preview · all characters");
   button(footer, "Reset studio", () => {
+    stop();
     Object.assign(s, settings());
     clearLab();
     redraw();
@@ -71,6 +110,12 @@ export function livingPanel({
       list.add(new Option(name, name, false, s[k] === name));
     list.onchange = () => {
       s[k] = list.value;
+      if (restore && (k === "routine" || k === "personality")) {
+        refresh.live.end();
+        refresh.live.begin(current(), data);
+      }
+      if (k === "routine") updateFitNote();
+      if (k === "delivery") refresh.live.replay();
       redraw();
     };
   }
@@ -83,6 +128,7 @@ export function livingPanel({
         name,
         () => {
           s[k] = name;
+          if (k === "expression") refresh.live.replay();
           for (const n of r.children) n.setAttribute("aria-pressed", n === b);
           redraw();
         },
@@ -148,9 +194,17 @@ export function livingPanel({
   function chooseMode(name) {
     if (study.active) toggleStudy(false);
     s.quality = name;
-    if (name === "Edit") clearLab();
+    if (name === "Edit") {
+      stop();
+      clearLab();
+    }
     redraw();
     show();
+  }
+  function updateFitNote() {
+    const hint = $("#liveFitNote");
+    if (hint)
+      hint.hidden = !!current()?.liveDressed || s.routine !== "Fabric caress";
   }
   function show() {
     const top = body.scrollTop;
@@ -169,6 +223,7 @@ export function livingPanel({
         nav,
         name,
         () => {
+          if (name === "Lab") stop();
           page = name;
           show();
           body.scrollTop = 0;
@@ -185,17 +240,52 @@ export function livingPanel({
       button(row(), "Switch to Live", () => chooseMode("Live"));
       return;
     }
+    if (page === "Presence" || restore) {
+      const control = row(body, "liveTransport");
+      const play = button(
+        control,
+        restore ? "Stop live" : "Go Live",
+        restore ? stop : begin,
+        !!restore,
+      );
+      play.id = "livePerform";
+      const status = create(
+        control,
+        "span",
+        restore ? "Starting…" : "Full body preview",
+      );
+      status.id = "liveCue";
+    }
     if (page === "Presence") {
+      select("personality", "Personality");
+      select("routine", "Routine");
+      note(
+        "Choose a complete outfit such as Tank & shorts for this gesture. Otherwise hands rest on hips.",
+      ).id = "liveFitNote";
+      updateFitNote();
+      dials("pace hips gesture", details("Movement controls"));
+      group("Everyday idle");
       check("Idle animation", idle.checked, (on) => {
         idle.checked = on;
         idle.dispatchEvent(new Event("change"));
       });
-      select("personality", "Personality");
+
       dials("vitality attention");
       options("expression", "Expression", "pair");
-      dials("intensity");
+      note(
+        "Rest lets the personality choose. Select a look to replay it, or hold the peak. Turn on Idle animation or Go Live for movement.",
+      );
+      select("delivery", "Expression playback");
+      dials("intensity expressionSpeed");
+      group("Speech & mouth shapes");
+      select("speech", "Mouth");
+      note(
+        "Conversation silently strings sounds together. Choose a vowel or consonant to hold its shape.",
+      );
+      dials("articulation speechSpeed");
+
       dials(
-        "asymmetry browInnerUp eyeSquintLeft eyeSquintRight mouthSmile mouthPress jawOpen",
+        "asymmetry browInnerUp eyeSquintLeft eyeSquintRight mouthSmile mouthPress jawOpen mouthPucker mouthStretch mouthUpperUp eyeWideLeft eyeWideRight browOuterUpLeft browOuterUpRight",
         details("Fine expression controls"),
       );
       dials("wet depth pupil", details("Eyes & pupils"));
@@ -262,6 +352,7 @@ export function livingPanel({
             "Use your original build with a complete outfit and wait for the preview to finish.";
           return;
         }
+        stop();
         b.disabled = true;
         status.textContent = "Preparing local files…";
         try {
@@ -381,6 +472,7 @@ export function livingPanel({
   function hide() {
     if (panel.hidden) return;
     panel.hidden = true;
+    stop();
     toggle.setAttribute("aria-expanded", "false");
     clearLab();
     refresh.render();

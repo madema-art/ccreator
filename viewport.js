@@ -47,20 +47,22 @@ export function viewport({
   };
   // Active playback already renders each frame. Only wake a still preview.
   function loop(now) {
-    if (studyScale || !idle.checked || document.hidden) return;
+    if (studyScale || (!idle.checked && !live.performing) || document.hidden)
+      return;
     if (
       current() &&
       now - last >= 1000 / 30 - 1 &&
-      !document.querySelector(
-        '#poses.playing, #playMotion[data-playing="true"], .onStage #playDance[aria-label="Pause"]',
-      )
+      (live.performing ||
+        !document.querySelector(
+          '#poses.playing, #playMotion[data-playing="true"], .onStage #playDance[aria-label="Pause"]',
+        ))
     )
       render();
     tick = requestAnimationFrame(loop);
   }
   function schedule() {
     cancelAnimationFrame(tick);
-    if (!studyScale && idle.checked && !document.hidden)
+    if (!studyScale && (idle.checked || live.performing) && !document.hidden)
       tick = requestAnimationFrame(loop);
   }
   idle.onchange = () => {
@@ -107,6 +109,19 @@ export function viewport({
     )
       return refresh.focus("pole");
     const h = current()?.height || 1.7;
+    if (live.performing) {
+      // Reserve space for the camera bar and the forward step.
+      const usable = Math.max(0.61, 1 - 138 / stage.clientHeight);
+      const distance =
+        0.24 +
+        (0.5 / Math.tan(T.MathUtils.degToRad(camera.fov / 2))) *
+          Math.max(1 / usable, 0.79 / camera.aspect);
+      return frame(
+        new T.Vector3(0, h * 0.454, 0),
+        new T.Vector3(0, 0, 1),
+        h * distance,
+      );
+    }
     frame(
       new T.Vector3(0, h * 0.5, 0),
       new T.Vector3(0, 0, 1),
@@ -361,6 +376,7 @@ export function viewport({
     resize();
   };
   refresh.live = live;
+  refresh.schedule = schedule;
   let spin;
   refresh.turn = () => {
     cancelAnimationFrame(spin);

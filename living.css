@@ -305,3 +305,23 @@ body:has(#livingPanel:not([hidden])) :is(#inspector, #motionPanel) {
     display: none;
   }
 }
+.liveTransport {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.liveTransport #livePerform {
+  flex: 0 0 42%;
+  color: #112e2b;
+  background: var(--gold);
+  font-weight: 750;
+  min-height: 40px;
+}
+.liveTransport #livePerform[aria-pressed="true"] {
+  color: var(--gold);
+  background: #183732;
+}
+.liveTransport #liveCue {
+  font-size: 13px;
+  padding-left: 6px;
+}

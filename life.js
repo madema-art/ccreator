@@ -5,7 +5,9 @@ import {
 } from "./performance.js";
 import { MathUtils, Vector3, Quaternion } from "three";
 
-export const idleMorphs = ["eyeBlinkLeft", "eyeBlinkRight", ...expressionKeys];
+export const idleMorphs = [
+  ...new Set(["eyeBlinkLeft", "eyeBlinkRight", ...expressionKeys]),
+];
 const fixations = [
   [0, 0, 0],
   [1.7, 0.071, 0.021],
@@ -158,9 +160,11 @@ export function withLife(hero, time, draw, settings, camera, effort = 0) {
       const values = m.morphTargetInfluences;
       idleMorphs.forEach((key) => {
         const index = m.morphTargetDictionary[key];
-        if (index == null || !weights[key]) return;
+        const relax = f.blend?.[key] ?? 0;
+        if (index == null || (!weights[key] && !relax)) return;
         const base = values[index];
-        values[index] = base + (1 - base) * weights[key];
+        const rest = base * (1 - relax);
+        values[index] = rest + (1 - rest) * (weights[key] ?? 0);
         undo.push(() => {
           values[index] = base;
         });
